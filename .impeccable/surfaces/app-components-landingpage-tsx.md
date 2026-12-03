@@ -17,7 +17,7 @@ THESIS: A digital exhibition of a living neighborhood: the real map and actual c
 
 OWN-WORLD: A continuous white canvas, black headings and actions, gray supporting text and fine neutral dividers. No alternating dark sections. Clear hierarchy through typography, whitespace and real screenshots; disciplined sans typography from the existing bilingual font stack. Large rectangular imagery and open editorial rows. No decorative dashboard metrics. User's latest requirement prioritizes clarity and simplicity.
 
-STORY: Introduce the WeChat AR experience, show the three settings where teams can use it, then explain the four production steps alongside the Dongming map. Visitors can explore the five workspaces, see the on-site experience, read about collaboration and find answers before creating an account.
+STORY: Introduce the WeChat AR experience, show the three settings where teams can use it, then explain the four production steps alongside the Dongming map. Visitors can explore the five workspaces, see the on-site experience and read about collaboration before creating an account.
 
 Operations refinement: Keep its heading and introduction together, then group team collaboration and Agent assistance into two white outlined modules. Use title, explanation and compact facts in each. Roles are plain text; ordered workflow labels and arrows stay together without detached numbers or standalone icons.
 

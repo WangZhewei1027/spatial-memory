@@ -34,7 +34,6 @@ const groups = [
       { label: "home.nav.sceneGuide", href: "/instructions#scenes" },
       { label: "home.nav.mapGuide", href: "/instructions#placements" },
       { label: "home.nav.wechatGuide", href: "/instructions#mini-program" },
-      { label: "home.faq.title", href: "/#faq-title" },
     ],
   },
   {

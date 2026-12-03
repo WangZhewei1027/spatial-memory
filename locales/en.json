@@ -179,9 +179,7 @@
       "description": "From a storefront to an entire neighborhood. Bring images, sound and 3D creations into real spaces with Spatial Memory, connecting your content to the people who visit.",
       "project": "Dongming · Street spaces",
       "real": "Inside the product",
-      "phone": "AR in WeChat",
-      "caption": "Create and manage on the web. Discover and experience in WeChat.",
-      "scroll": "Explore the workflow"
+      "phone": "AR in WeChat"
     },
     "cta": {
       "signIn": "Start creating",
@@ -302,7 +300,6 @@
       "title": "For tourism, retail and public culture.",
       "description": "Organize content around real locations and shape an exploration that fits the setting.",
       "imageAlt": "A real neighborhood photograph showing a place that can host digital content",
-      "imageCaption": "Real places. New ways to discover them.",
       "culture": {
         "title": "Tourism & cultural heritage",
         "desc": "Place historical images, oral histories and 3D content where the stories happened, inviting visitors to explore the memories of a place.",
@@ -317,26 +314,6 @@
         "title": "Communities & public culture",
         "desc": "Collect street stories and create local works together. Invite residents and visitors to contribute through messages, images and sound.",
         "tags": "Co-creation / Local archives / Public participation"
-      }
-    },
-    "faq": {
-      "title": "Frequently asked questions",
-      "description": "Common questions about creating, placing and experiencing content.",
-      "download": {
-        "q": "Do visitors need a separate app?",
-        "a": "No additional app is required. Visitors scan into the WeChat mini program and use camera and location features when prompted. AR results depend on the device, environment and content settings."
-      },
-      "content": {
-        "q": "What kinds of content can I use?",
-        "a": "The library supports images, video, audio, text and 3D models. The scene editor combines models and media with scene text, spatial transforms and timeline animation."
-      },
-      "update": {
-        "q": "Do I need to place content again after an update?",
-        "a": "Existing placements reference the latest saved asset or scene, so you do not need to create them again. Map positions, display settings and placement status are managed separately. Activity rules and map associations are maintained in the activity workspace."
-      },
-      "collaborate": {
-        "q": "How do teams collaborate and reuse content?",
-        "a": "Teams share assets, scenes and activities. Owners, admins and members can edit according to their permissions; viewers have read-only access. Assets and scenes can be placed on multiple maps. An activity can currently be associated with one map at a time."
       }
     },
     "bottomCta": {

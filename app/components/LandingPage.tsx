@@ -7,7 +7,6 @@ import { ArrowDown, ArrowRight, ArrowUpRight, Box, Camera, Check, MapPin, Messag
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/typography";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import "./landing-page.css";
 
 const CHAPTERS = [
@@ -23,7 +22,6 @@ const USE_CASES = [
   { key: "commerce", image: "ar-street-1-still" },
   { key: "community", image: "street" },
 ] as const;
-const QUESTIONS = ["download", "content", "update", "collaborate"] as const;
 
 function ArPhoto({ name, alt, width, height, sizes, priority = false }: {
   name: "ar-phone-1" | "ar-street-1" | "ar-street-2";
@@ -72,10 +70,6 @@ export function LandingPage({ cta }: { cta: React.ReactNode }) {
             </figure>
           </div>
         </div>
-        <div className="landing-hero-footer">
-          <Text as="p" variant="bodySm">{t("home.hero.caption")}</Text>
-          <a href="#workflow">{t("home.hero.scroll")}<ArrowDown className="h-4 w-4" aria-hidden /></a>
-        </div>
       </section>
 
       <section className="landing-usecases landing-shell landing-section" id="solutions" aria-labelledby="solutions-title">
@@ -83,23 +77,20 @@ export function LandingPage({ cta }: { cta: React.ReactNode }) {
           <h2 id="solutions-title" className="text-display md:text-display-lg font-semibold">{t("home.solutions.title")}</h2>
           <Text as="p" variant="bodyMd" tone="subdued">{t("home.solutions.description")}</Text>
         </div>
-        <figure>
-          <div className="landing-case-gallery">
-            {USE_CASES.map(({ key, image }) => (
-              <article key={key}>
-                <div className="landing-case-image">
-                  <Image src={`/images/landing/${image}.webp`} fill
-                    alt={key === "community" ? t("home.solutions.imageAlt") : ""}
-                    sizes="(max-width: 639px) 100vw, 32vw" />
-                </div>
-                <Text as="h3" variant="headingLg">{t(`home.solutions.${key}.title`)}</Text>
-                <Text as="p" variant="bodyMd" tone="subdued">{t(`home.solutions.${key}.desc`)}</Text>
-                <Text as="p" variant="bodyXs" fontWeight="medium">{t(`home.solutions.${key}.tags`)}</Text>
-              </article>
-            ))}
-          </div>
-          <figcaption className="landing-case-caption">{t("home.solutions.imageCaption")}</figcaption>
-        </figure>
+        <div className="landing-case-gallery">
+          {USE_CASES.map(({ key, image }) => (
+            <article key={key}>
+              <div className="landing-case-image">
+                <Image src={`/images/landing/${image}.webp`} fill
+                  alt={key === "community" ? t("home.solutions.imageAlt") : ""}
+                  sizes="(max-width: 639px) 100vw, 32vw" />
+              </div>
+              <Text as="h3" variant="headingLg">{t(`home.solutions.${key}.title`)}</Text>
+              <Text as="p" variant="bodyMd" tone="subdued">{t(`home.solutions.${key}.desc`)}</Text>
+              <Text as="p" variant="bodyXs" fontWeight="medium">{t(`home.solutions.${key}.tags`)}</Text>
+            </article>
+          ))}
+        </div>
       </section>
 
       <section className="landing-workflow landing-shell landing-section" id="workflow" aria-labelledby="workflow-title">
@@ -207,11 +198,6 @@ export function LandingPage({ cta }: { cta: React.ReactNode }) {
             <Link href="/instructions" className="landing-text-link">{t("home.operations.agent.link")}<ArrowUpRight className="h-4 w-4" aria-hidden /></Link>
           </article>
         </div>
-      </section>
-
-      <section className="landing-faq landing-shell landing-section" aria-labelledby="faq-title">
-        <div><h2 id="faq-title" className="text-display font-semibold">{t("home.faq.title")}</h2><Text as="p" variant="bodyMd" tone="subdued" className="mt-5">{t("home.faq.description")}</Text><Link href="/instructions" className="landing-text-link">{t("home.cta.instructions")}<ArrowUpRight className="h-4 w-4" aria-hidden /></Link></div>
-        <Accordion type="single" collapsible>{QUESTIONS.map(key => <AccordionItem value={key} key={key}><AccordionTrigger className="landing-faq-question">{t(`home.faq.${key}.q`)}</AccordionTrigger><AccordionContent><Text as="p" variant="bodyMd" tone="subdued">{t(`home.faq.${key}.a`)}</Text></AccordionContent></AccordionItem>)}</Accordion>
       </section>
 
       <section className="landing-final" aria-labelledby="start-title"><div className="landing-shell">

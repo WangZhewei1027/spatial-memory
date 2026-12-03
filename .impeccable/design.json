@@ -142,7 +142,7 @@
       },
       "display": {
         "displayName": "Compact display",
-        "purpose": "Mobile display text and the operations and FAQ headings."
+        "purpose": "Mobile display text and the operations heading."
       },
       "heading-lg": {
         "displayName": "Module title",
@@ -154,7 +154,7 @@
       },
       "body-md": {
         "displayName": "Body",
-        "purpose": "Paragraph descriptions and FAQ answers."
+        "purpose": "Paragraph descriptions."
       },
       "body-sm": {
         "displayName": "Supporting text",
@@ -205,17 +205,12 @@
       {
         "name": "shared-state-duration",
         "value": "150ms",
-        "purpose": "Shared button, tab and accordion-trigger state transitions."
+        "purpose": "Shared button and tab state transitions."
       },
       {
         "name": "shared-state-easing",
         "value": "cubic-bezier(0.4, 0, 0.2, 1)",
         "purpose": "Existing Tailwind transition easing for shared controls."
-      },
-      {
-        "name": "faq-chevron-duration",
-        "value": "200ms",
-        "purpose": "Existing accordion chevron rotation."
       }
     ],
     "breakpoints": [
@@ -293,14 +288,6 @@
       "description": "The simple navigation inside the homepage footer; the global navbar is outside this scoped record and remains unchanged.",
       "html": "<nav class=\"ds-footer-nav\" aria-label=\"页脚导航\"><a href=\"/instructions/zh\">使用指南</a><a href=\"/auth/login\">登录</a><a href=\"/auth/sign-up\">注册</a></nav>",
       "css": ".ds-footer-nav{--background:0 0% 100%;--foreground:0 0% 10%;--primary:0 0% 10%;--primary-foreground:0 0% 100%;--secondary:0 0% 96%;--muted-foreground:0 0% 40%;--accent:0 0% 94%;--accent-foreground:0 0% 10%;--border:0 0% 88%;--ring:0 0% 25%;display:flex;align-items:flex-start;gap:28px;font-family:var(--font-geist-sans), \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Noto Sans SC\", ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\";font-size:.875rem;line-height:1.5;color:hsl(var(--muted-foreground));}.ds-footer-nav a{color:inherit;text-decoration:none;text-underline-offset:.3em;}.ds-footer-nav a:hover{color:hsl(var(--foreground));}.ds-footer-nav a:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:5px;}@media(max-width:767px){.ds-footer-nav{gap:24px;}}"
-    },
-    {
-      "name": "FAQ disclosure",
-      "kind": "custom",
-      "refersTo": "faq-trigger",
-      "description": "Self-contained native disclosure preview of the FAQ appearance. The application retains its shared Radix Accordion with single-item expansion.",
-      "html": "<details class=\"ds-faq\"><summary>观众需要下载专门的 App 吗？<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m6 9 6 6 6-6\"/></svg></summary><p>不需要额外下载 App。观众通过微信扫码进入小程序，再按提示使用相机和位置能力。实际 AR 效果取决于设备、现场环境与内容设置。</p></details>",
-      "css": ".ds-faq{--background:0 0% 100%;--foreground:0 0% 10%;--primary:0 0% 10%;--primary-foreground:0 0% 100%;--secondary:0 0% 96%;--muted-foreground:0 0% 40%;--accent:0 0% 94%;--accent-foreground:0 0% 10%;--border:0 0% 88%;--ring:0 0% 25%;font-family:var(--font-geist-sans), \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Noto Sans SC\", ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\";color:hsl(var(--foreground));}.ds-faq summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:72px;padding:16px 0;border-radius:6px;font-size:1rem;font-weight:500;line-height:1.25rem;list-style:none;cursor:pointer;transition:all 150ms cubic-bezier(.4,0,.2,1);}.ds-faq summary::-webkit-details-marker{display:none;}.ds-faq summary:hover{text-decoration:underline;}.ds-faq summary svg{flex-shrink:0;color:hsl(var(--muted-foreground));transform:translateY(2px);transition:transform 200ms cubic-bezier(.4,0,.2,1);}.ds-faq[open] summary svg{transform:translateY(2px) rotate(180deg);}.ds-faq p{margin:0;padding:0 0 16px;color:hsl(var(--muted-foreground));font-size:1rem;line-height:1.75rem;}.ds-faq summary:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:5px;}.ds-faq summary:focus-visible{box-shadow:0 0 0 3px hsl(var(--ring) / .5);}"
     }
   ],
   "narrative": {
@@ -338,7 +325,7 @@
     "dos": [
       "**Do** use the shared navigation island and account controls for the public resource menu.",
       "**Do** keep homepage section backgrounds white and use typography, spacing and neutral dividers for hierarchy.",
-      "**Do** reuse shared Text, Button, Tabs and Accordion components and preserve their keyboard behavior.",
+      "**Do** reuse shared Text, Button and Tabs components and preserve their keyboard behavior.",
       "**Do** verify both Chinese and English layouts at desktop and mobile widths.",
       "**Do** preserve real screenshot proportions, attribution, mobile AR imagery and the lab credit."
     ],

@@ -73,17 +73,6 @@
   white-space: nowrap;
   transform: rotate(-7deg);
 }
-.landing-hero-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding-block: 18px;
-  border-block: 1px solid hsl(var(--border));
-  color: hsl(var(--muted-foreground));
-}
-.landing-hero-footer a { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; font-size: .875rem; color: hsl(var(--foreground)); }
-.landing-hero-footer a:hover { text-decoration: underline; }
 .landing-section { padding-block: clamp(60px, 6.5vw, 96px); }
 .landing-section-top { display: grid; justify-items: center; gap: 16px; text-align: center; margin-bottom: 44px; }
 .landing-section-top > p { max-width: 68ch; }
@@ -92,8 +81,6 @@
 .landing-case-image img { object-fit: cover; }
 .landing-case-gallery h3 { margin-top: 20px; }
 .landing-case-gallery p { margin-top: 12px; }
-.landing-case-caption { display: flex; align-items: center; gap: 12px; margin-top: 24px; color: hsl(var(--muted-foreground)); font-size: .875rem; }
-.landing-case-caption::before { content: ""; width: 32px; border-top: 1px solid hsl(var(--border)); }
 .landing-workflow, .landing-platform { border-top: 1px solid hsl(var(--border)); }
 .landing-workflow-layout, .landing-tab-panel[data-state=active] {
   display: grid;
@@ -173,8 +160,6 @@
 .landing-agent-flow svg { flex-shrink: 0; color: hsl(var(--muted-foreground)); }
 .landing-text-link { display: inline-flex; gap: 10px; align-items: center; margin-top: 24px; font-size: .875rem; color: hsl(var(--primary)); }
 .landing-text-link:hover { text-decoration: underline; }
-.landing-faq { display: grid; grid-template-columns: 1fr 1.3fr; gap: 100px; border-top: 1px solid hsl(var(--border)); }
-.landing-faq-question { font-size: 1rem; min-height: 72px; align-items: center; }
 .landing-final { border-top: 1px solid hsl(var(--border)); padding-block: 84px; }
 .landing-final .landing-shell { display: grid; justify-items: center; text-align: center; }
 .landing-final .landing-actions { justify-content: center; }
@@ -197,7 +182,7 @@
 }
 @media (max-width: 1100px) {
   .landing-shell { width: calc(100% - 64px); }
-  .landing-experience-grid, .landing-faq { gap: 40px; }
+  .landing-experience-grid { gap: 40px; }
 }
 @media (max-width: 900px) {
   .landing-workflow-layout, .landing-tab-panel[data-state=active] { grid-template-columns: 1fr; }
@@ -217,8 +202,6 @@
   .landing-hero-phone img, .landing-ar-phone img { border-radius: 12px; }
   .landing-actions { gap: 8px; margin-top: 20px; }
   .landing-actions > a { padding-inline: 16px; }
-  .landing-hero-footer { flex-wrap: wrap; gap: 12px; }
-  .landing-hero-footer a { min-height: 36px; }
   .landing-section-top { gap: 14px; margin-bottom: 28px; }
   .landing-experience { padding-block: 60px; }
   .landing-experience-grid { grid-template-columns: 1fr; gap: 32px; }
@@ -229,7 +212,6 @@
   .landing-operations-grid article { padding: 24px; }
   .landing-operation-details > div { grid-template-columns: 1fr; gap: 6px; }
   .landing-agent-flow { gap: 8px 10px; }
-  .landing-faq { grid-template-columns: 1fr; gap: 24px; }
   .landing-final { padding-block: 60px; }
   .landing-footer { padding-top: 42px; }
   .landing-footer-top, .landing-footer-bottom { flex-direction: column; align-items: flex-start; gap: 28px; }

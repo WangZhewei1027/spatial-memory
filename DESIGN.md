@@ -107,11 +107,6 @@ components:
     padding: "0"
   footer-nav:
     textColor: "{colors.muted-foreground}"
-  faq-trigger:
-    backgroundColor: "transparent"
-    textColor: "{colors.primary}"
-    rounded: "{rounded.control}"
-    padding: "16px 0"
 ---
 
 # Design System: Spatial Memory — Homepage
@@ -210,9 +205,9 @@ Team and Agent information use two equal white outlined modules, with a gap (24p
 
 The workflow uses small numbered markers beside each step. The use-case gallery pairs existing project imagery with the descriptions and tags for tourism, commercial districts and communities.
 
-### FAQ and footer navigation
+### Footer navigation
 
-The FAQ reuses the shared Accordion with one item open at a time and supports collapsing it. Question triggers have a minimum height (72px), normal body-size text and the existing chevron state. Answers use the shared body Text style. Footer navigation is a simple row of translated links with subdued text that darkens on hover; it remains a row as the surrounding footer stacks on mobile. The lab identity, credit and filing link are preserved.
+Footer navigation is a simple row of translated links with subdued text that darkens on hover and wraps as needed on mobile. The footer includes the lab identity, credit and filing link.
 
 ## Do's and Don'ts
 
@@ -220,7 +215,7 @@ The FAQ reuses the shared Accordion with one item open at a time and supports co
 
 - **Do** use the shared navigation island and account controls for the public resource menu.
 - **Do** keep homepage section backgrounds white and use typography, spacing and neutral dividers for hierarchy.
-- **Do** reuse shared Text, Button, Tabs and Accordion components and preserve their keyboard behavior.
+- **Do** reuse shared Text, Button and Tabs components and preserve their keyboard behavior.
 - **Do** verify both Chinese and English layouts at desktop and mobile widths.
 - **Do** preserve real screenshot proportions, attribution, mobile AR imagery and the lab credit.
 
