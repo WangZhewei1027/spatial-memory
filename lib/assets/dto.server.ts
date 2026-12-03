@@ -90,7 +90,7 @@ export function primaryResource(content: AssetContentDto | undefined | null): As
 
 // ───────────────────────── assets ─────────────────────────
 
-/** Visible + restricted dependency count per asset (scenes + placements). */
+/** Visible + restricted dependency count per asset (scenes, placements, mounted content, activity points). */
 async function usageCounts(exec: Executor, assetIds: string[]): Promise<Map<string, number>> {
   if (!assetIds.length) return new Map();
   const { rows } = await sql<{ asset_id: string; n: number }>`
@@ -98,6 +98,9 @@ async function usageCounts(exec: Executor, assetIds: string[]): Promise<Map<stri
       select asset_id, count(*) as n from scene_asset_ref where asset_id = any(${assetIds}::uuid[]) group by asset_id
       union all
       select asset_id, count(*) from placement where asset_id = any(${assetIds}::uuid[]) and status <> 'archived' group by asset_id
+      union all
+      -- Content mounted on a recognition target (ADR 0003).
+      select anchor_id, count(*) from placement where anchor_id = any(${assetIds}::uuid[]) and status <> 'archived' group by anchor_id
       union all
       select asset_id, count(*) from (
         select id, image_asset_id as asset_id from activity_point where image_asset_id = any(${assetIds}::uuid[])

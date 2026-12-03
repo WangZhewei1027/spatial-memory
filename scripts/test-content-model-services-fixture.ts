@@ -66,12 +66,15 @@ export async function seedRuntimeProjectionFixture(client: Client, f: ServicesFi
       await client.query("insert into asset_resource(asset_id,role,external_url,storage_key,content_hash) values($1,$2,$3,$4,$5)",
         [ids.asset, resource.role, resource.url ?? null, resource.storageKey ?? null, resource.contentHash ?? null]);
     }
-    // A recognition target carries its own coordinate; its placement is only the map association (ADR 0002).
-    const target = input.kind === "anchor";
-    if (target && (input.location ?? true)) await client.query("update asset set location=ST_SetSRID(ST_MakePoint(121.5,31.2),4326) where id=$1", [ids.asset]);
-    await client.query(`insert into placement(id,organization_id,workspace_id,name,asset_id,location,anchor_id,render_config,status)
-      values($1,$2,$3,'runtime migrated placement',$4,case when $5 then ST_SetSRID(ST_MakePoint(121.5,31.2),4326) else null end,$6,$7,'active')`,
-    [ids.placement, f.organizations.team, f.workspaces.a, ids.asset, !target && (input.location ?? true), input.anchorId ?? null, input.renderConfig ?? {}]);
+    // A recognition target carries its own coordinate and is mounted by content,
+    // never placed on a map itself (ADR 0002, ADR 0003): it gets no placement.
+    if (input.kind === "anchor") {
+      if (input.location ?? true) await client.query("update asset set location=ST_SetSRID(ST_MakePoint(121.5,31.2),4326) where id=$1", [ids.asset]);
+    } else {
+      await client.query(`insert into placement(id,organization_id,workspace_id,name,asset_id,location,anchor_id,render_config,status)
+        values($1,$2,$3,'runtime migrated placement',$4,case when $5 then ST_SetSRID(ST_MakePoint(121.5,31.2),4326) else null end,$6,$7,'active')`,
+      [ids.placement, f.organizations.team, f.workspaces.a, ids.asset, input.location ?? true, input.anchorId ?? null, input.renderConfig ?? {}]);
+    }
     await client.query("commit");
     return ids;
   } catch (error) { await client.query("rollback"); throw error; }

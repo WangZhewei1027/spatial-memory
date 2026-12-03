@@ -476,12 +476,14 @@ async function main(): Promise<void> {
       expect(await discover({ ...input(), accuracy: 101 }), 400);
       expect(await discover({ ...input(), gps_timestamp: Date.now() - 60000 }), 400);
       expect(await discover({ ...input(), latitude: true }), 400);
+      // A target is recognized in a map only while enabled content there is mounted on it (ADR 0003).
+      const other = await seedRuntimeProjectionFixture(client, f, { kind: "text", payload: { kind: "text", text: "More content" }, anchorId: anchor.asset });
       await client.query("update placement set status='paused' where id=$1", [attached.placement]);
       assert.equal(expect(await content(), 200).assets.some((row: Body) => row.id === attached.placement), false);
-      await client.query("update placement set status='paused' where id=$1", [anchor.placement]);
+      await client.query("update placement set status='paused' where id=$1", [other.placement]);
       assert.equal(expect(await discover(), 200).candidates.some((row: Body) => row.id === anchor.asset), false);
       expect(await content(), 404);
-      await client.query("update placement set status='active' where id=$1", [anchor.placement]);
+      await client.query("update placement set status='active' where id=$1", [attached.placement]);
       try {
         await client.query("update workspace set archived_at=now() where id=$1", [f.workspaces.a]);
         assert.deepEqual(expect(await discover(), 200).candidates, []);

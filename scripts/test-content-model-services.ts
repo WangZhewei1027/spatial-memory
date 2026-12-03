@@ -816,22 +816,20 @@ async function main(): Promise<void> {
 
     // Activity submission and archival races are covered in test-activities.ts.
 
-    await check("T02 boundary-regression: same organization alone does not register an Anchor in a different collection", async () => {
+    await check("T02 boundary-regression: content in any collection mounts a team target, never another team's", async () => {
       const anchor = await seedRuntimeProjectionFixture(client, f, { kind: "anchor", payload: { kind: "anchor" }, location: false });
-      const permitted = await placementService.createPlacement(actors.maintainer, f.workspaces.a, {
-        target: { kind: "asset", assetId: f.assets.shared }, anchorId: anchor.asset,
-      });
-      assert.equal(permitted.placement.anchor_id, anchor.asset, "the Anchor is usable in its actual collection A");
+      for (const workspace of [f.workspaces.a, f.workspaces.b]) {
+        const mounted = await placementService.createPlacement(actors.maintainer, workspace, { target: { kind: "asset", assetId: f.assets.shared }, anchorId: anchor.asset });
+        assert.equal(mounted.placement.anchor_id, anchor.asset, "a team target needs no association with the map (ADR 0003)");
+      }
+      const foreign = randomUUID();
+      await client.query("insert into asset(id,organization_id,name,file_type,payload) values($1,$2,'foreign target','anchor',$3)", [foreign, f.organizations.foreign, { kind: "anchor" }]);
       const before = await db.selectFrom("placement").select("id").where("workspace_id", "=", f.workspaces.b).execute();
-      let rejection: unknown;
-      try {
-        await placementService.createPlacement(actors.editor, f.workspaces.b, {
-          target: { kind: "asset", assetId: f.assets.shared }, anchorId: anchor.asset,
-        });
-      } catch (error) { rejection = error; }
+      for (const anchorId of [foreign, f.assets.shared]) {
+        await rejectCode(() => placementService.createPlacement(actors.editor, f.workspaces.b, { target: { kind: "asset", assetId: f.assets.shared }, anchorId }), "VALIDATION_FAILED");
+      }
       const after = await db.selectFrom("placement").select("id").where("workspace_id", "=", f.workspaces.b).execute();
-      assert.equal(after.length, before.length, "collection B must not gain an anchored Placement for an Anchor recognition never searches there");
-      assert.ok(rejection instanceof ContentError && rejection.code === "VALIDATION_FAILED", "an Anchor outside the collection is rejected by the service");
+      assert.equal(after.length, before.length, "another team's target, or an asset that is not a target, is never mounted");
     });
 
     await check("T12 anchor edits update every collection and invalidate in-flight descriptors", async () => {
@@ -840,10 +838,11 @@ async function main(): Promise<void> {
       const anchor = await assetService.createAssetForCollection(actors.editor, f.workspaces.a, {
         name: "live anchor", fileType: "anchor", payload: { kind: "anchor" },
         resources: [{ role: "reference", externalUrl: "https://fixture.invalid/anchor-before.jpg" }],
-        idempotencyKey: `${f.run}-live-anchor`, placement: {},
+        idempotencyKey: `${f.run}-live-anchor`,
       });
       const located = await assetService.updateAsset(actors.editor, anchor.asset.id, {expectedLockVersion:anchor.asset.lock_version,location:{longitude:120,latitude:30}});
-      await placementService.createPlacement(actors.editor, f.workspaces.b, {target:{kind:"asset",assetId:anchor.asset.id}});
+      for (const workspace of [f.workspaces.a, f.workspaces.b])
+        await placementService.createPlacement(actors.editor, workspace, {target:{kind:"asset",assetId:f.assets.shared},anchorId:anchor.asset.id});
       const generation = randomUUID();
       await client.query("insert into anchor_embedding(anchor_id,image_url,status,generation) values($1,$2,'pending',$3)",
         [anchor.asset.id,"https://fixture.invalid/anchor-before.jpg",generation]);
@@ -859,57 +858,83 @@ async function main(): Promise<void> {
       assert.equal((await client.query("update anchor_embedding set status='failed' where anchor_id=$1 and generation=$2",[anchor.asset.id,generation])).rowCount,0);
     });
 
-    await check("ADR 0002 a recognition target owns one coordinate; maps only associate, enable and pause it", async () => {
+    await check("ADR 0002/0003 a recognition target owns one coordinate and is recognized where enabled content mounts it", async () => {
       const { findNearbyAnchors } = await import("../lib/anchor/nearby.server");
-      const near = (workspace: string) => findNearbyAnchors(workspace, { longitude: 121.3, latitude: 31.1, radius: 100 });
+      const { computeImpact } = await import("../lib/assets/usage.server");
+      const near = async (workspace: string) => (await findNearbyAnchors(workspace, { longitude: 121.3, latitude: 31.1, radius: 100 })).map((row) => row.id);
+      const content = { kind: "asset" as const, assetId: f.assets.shared };
       const created = await assetService.createAssetForCollection(actors.editor, f.workspaces.a, {
         name: "storefront", fileType: "anchor", payload: { kind: "anchor" },
         resources: [{ role: "reference", externalUrl: "https://fixture.invalid/storefront.jpg" }],
-        idempotencyKey: `${f.run}-owned-anchor`, placement: {},
+        idempotencyKey: `${f.run}-owned-anchor`,
       });
       const target = created.asset.id;
-      const inA = created.placement!;
       assert.equal(created.asset.location, null);
-      assert.equal(inA.status, "active", "an association may be enabled before the target has a coordinate");
-      assert.deepEqual(await near(f.workspaces.a), [], "a target without a coordinate is never a candidate");
+      // Targets are mounted by content, never placed on a map themselves.
+      await rejectCode(() => assetService.createAssetForCollection(actors.editor, f.workspaces.a, {
+        name: "placed target", fileType: "anchor", payload: { kind: "anchor" },
+        resources: [{ role: "reference", externalUrl: "https://fixture.invalid/placed.jpg" }],
+        idempotencyKey: `${f.run}-placed-anchor`, placement: {},
+      }), "VALIDATION_FAILED");
       await rejectCode(() => placementService.createPlacement(actors.editor, f.workspaces.a, { target: { kind: "asset", assetId: target } }), "VALIDATION_FAILED");
       await rejectCode(() => placementService.createPlacement(actors.editor, f.workspaces.b, { target: { kind: "asset", assetId: target }, location: { longitude: 121.3, latitude: 31.1 } }), "VALIDATION_FAILED");
-      const inB = (await placementService.createPlacement(actors.editor, f.workspaces.b, { target: { kind: "asset", assetId: target } })).placement;
+
+      const inA = (await placementService.createPlacement(actors.editor, f.workspaces.a, { target: content, anchorId: target })).placement;
+      assert.deepEqual(inA.anchor, { id: target, name: "storefront", location: null, archived: false });
+      assert.deepEqual(await near(f.workspaces.a), [], "a target without a coordinate is never a candidate");
 
       const located = await assetService.updateAsset(actors.editor, target, { expectedLockVersion: created.asset.lock_version, location: { longitude: 121.3, latitude: 31.1 } });
       assert.deepEqual(located.location, { longitude: 121.3, latitude: 31.1 });
       assert.equal(located.updated_at, created.asset.updated_at, "the coordinate never refreshes updated_at");
-      const [first] = await near(f.workspaces.a);
+      const [first] = await findNearbyAnchors(f.workspaces.a, { longitude: 121.3, latitude: 31.1, radius: 100 });
       assert.equal(first.id, target);
+      assert.equal(first.name, "storefront", "the mini-program reads the target's own name");
       assert.ok(first.distance_meters < 1);
-      for (const id of [inA.id, inB.id]) assert.deepEqual((await placementService.getPlacement(actors.editor, id)).location, { longitude: 121.3, latitude: 31.1, altitude: null });
+      assert.deepEqual((await placementService.getPlacement(actors.editor, inA.id)).anchor?.location, { longitude: 121.3, latitude: 31.1 });
+      assert.deepEqual(await near(f.workspaces.b), [], "a map without mounted content never searches the target");
+
+      const inB = (await placementService.createPlacement(actors.editor, f.workspaces.b, { target: content, anchorId: target, status: "paused" })).placement;
+      assert.deepEqual(await near(f.workspaces.b), [], "paused content does not enable recognition");
+      const enabledB = await placementService.updatePlacement(actors.editor, inB.id, { expectedLockVersion: inB.lock_version, status: "active" });
+      assert.deepEqual(await near(f.workspaces.b), [target]);
       const moved = await assetService.updateAsset(actors.editor, target, { expectedLockVersion: located.lock_version, location: { longitude: 121.3002, latitude: 31.1 } });
-      const [after] = await near(f.workspaces.b);
+      const [after] = await findNearbyAnchors(f.workspaces.b, { longitude: 121.3, latitude: 31.1, radius: 100 });
       assert.equal(after.reference_version, first.reference_version, "moving the target keeps cached descriptors valid");
       assert.ok(after.distance_meters > 15 && after.distance_meters < 25);
       await rejectCode(() => assetService.updateAsset(actors.editor, target, { expectedLockVersion: moved.lock_version, location: { longitude: 1, latitude: 2, altitude: 3 } }), "VALIDATION_FAILED");
       await rejectCode(() => assetService.updateAsset(actors.editor, f.assets.shared, { expectedLockVersion: 1, location: { longitude: 1, latitude: 2 } }), "VALIDATION_FAILED");
 
-      const current = await placementService.getPlacement(actors.editor, inA.id);
-      await rejectCode(() => placementService.movePlacements(actors.editor, { moves: [{ placementId: inA.id, expectedLockVersion: current.lock_version, longitude: 121, latitude: 31 }] }), "VALIDATION_FAILED");
-      await rejectCode(() => placementService.updatePlacement(actors.editor, inA.id, { expectedLockVersion: current.lock_version, location: { longitude: 121, latitude: 31 } }), "VALIDATION_FAILED");
-      await rejectCode(() => placementService.copyPlacement(actors.editor, inA.id, {}), "VALIDATION_FAILED");
-
-      const paused = await placementService.updatePlacement(actors.editor, inA.id, { expectedLockVersion: current.lock_version, status: "paused" });
-      assert.deepEqual(await near(f.workspaces.a), [], "a paused association removes the target from that map only");
-      assert.deepEqual((await near(f.workspaces.b)).map((row) => row.id), [target]);
-      const mounted = await placementService.createPlacement(actors.editor, f.workspaces.a, { target: { kind: "asset", assetId: f.assets.shared }, anchorId: target });
-      assert.equal(mounted.placement.anchor_id, target, "content mounts on a paused association");
-
-      const unlinked = await placementService.archivePlacement(actors.editor, paused.id, paused.lock_version);
-      await rejectCode(() => placementService.createPlacement(actors.editor, f.workspaces.a, { target: { kind: "asset", assetId: f.assets.shared }, anchorId: target }), "VALIDATION_FAILED");
-      const again = (await placementService.createPlacement(actors.editor, f.workspaces.a, { target: { kind: "asset", assetId: target }, status: "paused" })).placement;
-      await rejectCode(() => placementService.updatePlacement(actors.editor, unlinked.id, { expectedLockVersion: unlinked.lock_version, status: "active" }), "VALIDATION_FAILED");
-      await placementService.archivePlacement(actors.editor, again.id, again.lock_version);
-      assert.equal((await placementService.updatePlacement(actors.editor, unlinked.id, { expectedLockVersion: unlinked.lock_version, status: "active" })).status, "active");
+      const pausedA = await placementService.updatePlacement(actors.editor, inA.id, { expectedLockVersion: inA.lock_version, status: "paused" });
+      assert.deepEqual(await near(f.workspaces.a), [], "pausing the mounted content stops recognition in that map only");
+      assert.deepEqual(await near(f.workspaces.b), [target]);
+      const impact = await computeImpact(db, actors.editor, target);
+      assert.deepEqual(impact.items.flatMap((item) => item.kind === "placement" ? [item.placement_id] : []).sort(), [inA.id, inB.id].sort(), "a target's usage is the content mounted on it");
+      assert.equal((await assetService.getAssetDetail(actors.editor, target)).usage_count, 2);
 
       const copy = await assetService.duplicateAsset(actors.editor, target, { idempotencyKey: `${f.run}-owned-anchor-copy` });
       assert.deepEqual(copy.asset.location, { longitude: 121.3002, latitude: 31.1 }, "a copied target starts at the same spot");
+
+      // Archiving keeps existing mounts working but takes no new ones.
+      const current = await assetService.getAssetDetail(actors.editor, target);
+      await assetService.archiveAsset(actors.editor, target, current.lock_version);
+      assert.deepEqual(await near(f.workspaces.b), [target]);
+      assert.equal((await placementService.getPlacement(actors.editor, inB.id)).anchor?.archived, true);
+      await rejectCode(() => placementService.createPlacement(actors.editor, f.workspaces.a, { target: content, anchorId: target }), "VALIDATION_FAILED");
+      const renamed = await placementService.updatePlacement(actors.editor, inB.id, { expectedLockVersion: enabledB.lock_version, name: "kept mount", anchorId: target });
+      assert.equal(renamed.anchor_id, target, "keeping the current mount works after the target is archived");
+      const copied = await placementService.copyPlacement(actors.editor, pausedA.id, { targetWorkspaceId: f.workspaces.b });
+      assert.equal(copied.placement.anchor_id, target, "a copy carries its mount over");
+
+      // A retired association row stays stored but is never listed, edited or restored.
+      const retired = randomUUID();
+      await client.query("insert into placement(id,organization_id,workspace_id,asset_id,status) values($1,$2,$3,$4,'archived')", [retired, f.organizations.team, f.workspaces.b, target]);
+      const lock = (await client.query("select lock_version from placement where id=$1", [retired])).rows[0].lock_version as number;
+      assert.ok(!(await placementService.listWorkspacePlacements(actors.editor, f.workspaces.b)).some((row) => row.id === retired));
+      assert.ok(!(await placementService.listOrganizationPlacements(actors.editor, f.organizations.team)).some((row) => row.id === retired));
+      await rejectCode(() => placementService.updatePlacement(actors.editor, retired, { expectedLockVersion: lock, status: "active" }), "VALIDATION_FAILED");
+      await rejectCode(() => placementService.copyPlacement(actors.editor, retired, {}), "VALIDATION_FAILED");
+      await rejectCode(() => placementService.movePlacements(actors.editor, { moves: [{ placementId: retired, expectedLockVersion: lock, longitude: 121, latitude: 31 }] }), "VALIDATION_FAILED");
+
       await rejectSql("update asset set location=st_setsrid(st_makepoint(1,2),4326) where id=$1", [f.assets.shared], "23514");
     });
 

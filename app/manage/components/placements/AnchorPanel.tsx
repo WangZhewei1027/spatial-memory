@@ -14,30 +14,37 @@ import { thumbnailOf } from "../../lib/content-mappers";
 import { placementApi } from "../../lib/content-api";
 import { errorMessage } from "../../lib/content-errors";
 import { usePlacementStore } from "../../lib/placement-store";
-import { placementDisplayName, placementFileType } from "../../lib/placement-to-viewer";
+import { placementDisplayName } from "../../lib/placement-to-viewer";
 import { MatchingPointAttachments } from "../AssetEditor/MatchingPointAttachments";
 import { AnchorLocationSummary } from "./AnchorLocationSummary";
 import { usePlacementMap } from "./PlacementMapContext";
 import { anchorChangeRequest } from "./placement-utils";
 
 /**
- * Collection-only associations. The target's identity, reference photos and
- * lifecycle are edited in its independent team library.
+ * A team recognition target as this map uses it (ADR 0003): its own coordinate
+ * and the content of this map mounted on it. The target's identity, reference
+ * photos, coordinate and lifecycle are edited in its team library.
  */
 export function AnchorPanel({ anchorId }: { anchorId: string }) {
   const { t } = useTranslation();
   const { tx, organizationId, anchors, workspaceCanEdit, canWrite } = usePlacementMap();
   const placements = usePlacementStore((state) => state.placements);
   const detail = usePlacementStore((state) => state.assetDetails[anchorId]);
-  const anchor = detail ?? anchors.find((item) => item.id === anchorId) ?? null;
   const [attaching, setAttaching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const associations = useMemo(() => placements.filter((p) => p.target.kind === "asset" && p.target.asset_id === anchorId && p.status !== "archived"), [placements, anchorId]);
-  const paused = associations.length > 0 && associations.every((p) => p.status !== "active");
+  // The library list holds unarchived targets; a mount also carries its target's summary.
+  const listed = anchors.find((item) => item.id === anchorId) ?? null;
+  const summary = useMemo(() => placements.find((placement) => placement.anchor?.id === anchorId)?.anchor ?? null, [placements, anchorId]);
+  const target = detail ?? listed;
+  const name = target?.name ?? summary?.name ?? null;
+  const location = target ? target.location ?? null : summary?.location ?? null;
+  const archived = target ? target.state === "archived" : !!summary?.archived;
+  const known = !!target || !!summary;
+
   const children = useMemo(() => placements.filter((placement) => placement.anchor_id === anchorId && placement.status !== "archived"), [placements, anchorId]);
   const available = useMemo(
-    () => placements.filter((placement) => !placement.anchor_id && placement.status !== "archived" && canWrite(placement) && placementFileType(placement) !== "anchor"),
+    () => placements.filter((placement) => !placement.anchor_id && placement.status !== "archived" && canWrite(placement)),
     [placements, canWrite],
   );
 
@@ -67,12 +74,12 @@ export function AnchorPanel({ anchorId }: { anchorId: string }) {
   const label = (placement: (typeof placements)[number]) => ({ id: placement.id, name: placementDisplayName(placement) });
 
   return (
-    <Card className="overflow-hidden" data-anchor-associations>
+    <Card className="overflow-hidden" data-anchor-panel>
       <div className="flex items-center gap-2 border-b p-2">
-        <ContentThumbnail type="anchor" name={anchor?.name || ""} thumbnailUrl={thumbnailOf(anchor)} className="size-10" />
+        <ContentThumbnail type="anchor" name={name || ""} thumbnailUrl={thumbnailOf(target)} className="size-10" />
         <div className="min-w-0 flex-1">
-          <Text as="h2" variant="bodySm" fontWeight="semibold" truncate>{anchor?.name || tx("contentModel.integration.map.anchors.unnamed")}</Text>
-          <Text as="p" variant="bodyXs" tone="subdued">{t("contentModel.library.anchor.mapAssociations")}</Text>
+          <Text as="h2" variant="bodySm" fontWeight="semibold" truncate>{name || tx("contentModel.integration.map.anchors.unnamed")}</Text>
+          <Text as="p" variant="bodyXs" tone="subdued">{t("contentModel.library.anchor.mapMounts")}</Text>
         </div>
         <Button variant="ghost" size="icon" asChild><Link href={teamHref(`/manage/anchors/${anchorId}`, organizationId)} target="_blank" rel="noopener noreferrer" aria-label={t("contentModel.library.anchor.edit")} title={t("contentModel.library.anchor.edit")}><ExternalLink className="size-4" aria-hidden /></Link></Button>
         <Button variant="ghost" size="icon" onClick={() => usePlacementStore.getState().selectAnchor(null)} aria-label={tx("contentModel.integration.map.action.close")}>
@@ -80,21 +87,18 @@ export function AnchorPanel({ anchorId }: { anchorId: string }) {
         </Button>
       </div>
       <div className="space-y-3 p-2">
-        {!anchor && <ContentNotice title={tx("contentModel.integration.map.anchors.missing")} />}
-        {(anchor || associations[0]) && <AnchorLocationSummary assetId={anchorId} location={anchor ? anchor.location ?? null : associations[0].location} />}
-        {paused && <ContentNotice tone="warning" title={tx("contentModel.integration.map.anchors.associationPaused")} />}
-        {associations.map((p) => (
-          <Button key={p.id} variant="outline" size="sm" className="w-full" onClick={() => usePlacementStore.getState().selectPlacement(p.id)}>{t("contentModel.library.anchor.editPlacement")}</Button>
-        ))}
-          <MatchingPointAttachments
-            canManage={workspaceCanEdit && !!anchor}
-            childrenAssets={children.map(label)}
-            availableAssets={available.map(label)}
-            attaching={attaching}
-            error={error}
-            onAttach={(id) => void attach(id, anchorId)}
-            onDetach={(id) => void attach(id, null)}
-          />
+        {!known && <ContentNotice title={tx("contentModel.integration.map.anchors.missing")} />}
+        {known && <AnchorLocationSummary assetId={anchorId} location={location} />}
+        {archived && <ContentNotice tone="warning" title={tx("contentModel.integration.map.anchors.archived")} />}
+        <MatchingPointAttachments
+          canManage={workspaceCanEdit && known && !archived}
+          childrenAssets={children.map(label)}
+          availableAssets={available.map(label)}
+          attaching={attaching}
+          error={error}
+          onAttach={(id) => void attach(id, anchorId)}
+          onDetach={(id) => void attach(id, null)}
+        />
       </div>
     </Card>
   );

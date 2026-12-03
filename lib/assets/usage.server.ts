@@ -10,11 +10,13 @@ const asStatus = (value: string): PlacementStatus =>
 /**
  * Everything that references the asset (scenes and
  * placements of every status), optionally limited to one collection (scene
- * origin / placement owner). Dependencies always belong to the asset's
+ * origin / placement owner). A recognition target is referenced by the content
+ * mounted on it (ADR 0003). Dependencies always belong to the asset's
  * organization (tenant FKs), so a team member sees every item; anyone else
  * only gets the counts.
  */
 export async function computeImpact(exec: Executor, actor: Actor, assetId: string, workspaceId?: string): Promise<DependencyImpact> {
+  const owner = await exec.selectFrom("asset").select(["organization_id", "file_type"]).where("id", "=", assetId).executeTakeFirst();
   let scenes = exec
     .selectFrom("scene_asset_ref as r")
     .innerJoin("scene as s", "s.id", "r.scene_id")
@@ -25,7 +27,7 @@ export async function computeImpact(exec: Executor, actor: Actor, assetId: strin
     .selectFrom("placement as p")
     .innerJoin("workspace as w", "w.id", "p.workspace_id")
     .select(["p.id as placement_id", "p.name as placement_name", "p.status", "w.id as workspace_id", "w.name as workspace_name"])
-    .where("p.asset_id", "=", assetId);
+    .where(owner?.file_type === "anchor" ? "p.anchor_id" : "p.asset_id", "=", assetId);
   if (workspaceId) {
     scenes = scenes.where("s.workspace_id", "=", workspaceId);
     placements = placements.where("p.workspace_id", "=", workspaceId);
@@ -34,11 +36,10 @@ export async function computeImpact(exec: Executor, actor: Actor, assetId: strin
     .select(["a.id as activity_id", "a.name as activity_name", "point.id as point_id", "point.name as point_name"])
     .where((eb) => eb.or([eb("point.image_asset_id", "=", assetId), eb("point.reward_asset_id", "=", assetId)]));
   if (workspaceId) activities = activities.where((eb) => eb.exists(eb.selectFrom("activity_placement as ap").select("ap.id").whereRef("ap.activity_id", "=", "a.id").where("ap.workspace_id", "=", workspaceId)));
-  const [sceneRows, placementRows, activityRows, owner] = await Promise.all([
+  const [sceneRows, placementRows, activityRows] = await Promise.all([
     scenes.execute(),
     placements.execute(),
     activities.execute(),
-    exec.selectFrom("asset").select("organization_id").where("id", "=", assetId).executeTakeFirst(),
   ]);
   const total = sceneRows.length + placementRows.length + activityRows.length;
   const org = owner?.organization_id ? await loadOrgAccess(exec, actor, owner.organization_id) : null;

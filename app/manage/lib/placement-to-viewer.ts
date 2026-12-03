@@ -6,25 +6,28 @@
  * ASSETS_MOVED …) and reads `id, file_type, file_url, text_content, name,
  * anchor_id, metadata.{longitude,latitude,height}`. Content ids identify a
  * Placement; activity point markers combine their association and fixed point
- * ids. Source identities travel alongside for the React side only.
+ * ids; recognition-target markers derive theirs from the target. Source
+ * identities travel alongside for the React side only.
  */
 import type { ActivityDto, ActivityPlacementDto } from "@/lib/activities/contracts";
 import type { PlacementAssetContentDto, PlacementContentDto, PlacementDto } from "@/lib/content-model/contracts";
 import { ALL_WORKSPACES_ID } from "../constants";
 
 export interface ViewerPlacementItem {
-  /** Content placement ID or activity marker identity (the only ID the viewer knows). */
+  /** Content placement ID, or an activity or recognition-target marker identity (the only ID the viewer knows). */
   id: string;
   file_type: string;
   file_url: string | null;
   text_content: string | null;
   name: string | null;
-  /** Placement id of the anchor's own placement in the same list, else null. */
+  /** Marker id of the mounted recognition target in the same list, else null. */
   anchor_id: string | null;
   metadata: { longitude: number; latitude: number; height: number; duration?: number };
   sourceAssetId: string | null;
   /** Activity placement owning this map marker; absent for content placements. */
   activityPlacementId?: string;
+  /** Recognition target shown by this read-only marker (ADR 0003); absent otherwise. */
+  anchorTargetId?: string;
   sceneId: string | null;
   workspace_id: string;
 }
@@ -91,15 +94,25 @@ export function isMappable(placement: PlacementDto): placement is PlacementDto &
   return !!placement.location;
 }
 
+/** Map marker identity of a mounted recognition target; never a placement id. */
+export const anchorMarkerId = (assetId: string) => `anchor:${assetId}`;
+
+/**
+ * Content placements, plus one read-only marker per recognition target they
+ * mount, at the target's own coordinate (ADR 0003).
+ */
 export function toViewerItems(placements: readonly PlacementDto[], contents: PlacementContentIndex, scopeKey: string | null): ViewerPlacementItem[] {
-  // anchor asset id → the placement that puts that anchor on the map
-  const anchorPlacementByAsset = new Map<string, string>();
+  const targets = new Map<string, ViewerPlacementItem>();
   for (const placement of placements) {
-    if (placement.target.kind === "asset" && placement.target.file_type === "anchor" && isMappable(placement)) {
-      if (!anchorPlacementByAsset.has(placement.target.asset_id)) anchorPlacementByAsset.set(placement.target.asset_id, placement.id);
-    }
+    const anchor = placement.anchor;
+    if (!anchor?.location || targets.has(anchor.id)) continue;
+    targets.set(anchor.id, {
+      id: anchorMarkerId(anchor.id), file_type: "anchor", file_url: null, text_content: null, name: anchor.name,
+      anchor_id: null, metadata: { ...anchor.location, height: 0 }, sourceAssetId: anchor.id, anchorTargetId: anchor.id,
+      sceneId: null, workspace_id: placement.workspace_id,
+    });
   }
-  const items: ViewerPlacementItem[] = [];
+  const items: ViewerPlacementItem[] = [...targets.values()];
   for (const placement of placements) {
     if (!isMappable(placement)) continue;
     const content = resolvedContentOf(placement, contents, scopeKey);
@@ -110,7 +123,7 @@ export function toViewerItems(placements: readonly PlacementDto[], contents: Pla
       file_url: content.url,
       text_content: content.text,
       name: placementDisplayName(placement),
-      anchor_id: placement.anchor_id ? anchorPlacementByAsset.get(placement.anchor_id) ?? null : null,
+      anchor_id: placement.anchor_id && targets.has(placement.anchor_id) ? anchorMarkerId(placement.anchor_id) : null,
       metadata: {
         longitude: placement.location.longitude,
         latitude: placement.location.latitude,

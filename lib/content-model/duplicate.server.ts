@@ -42,7 +42,6 @@ class DuplicateGraph {
   private readonly activities = new Map<string, string>();
   private readonly placements = new Map<string, string>();
   private readonly tags = new Map<string, string>();
-  private readonly visitingPlacements = new Set<string>();
 
   constructor(
     private readonly trx: Trx,
@@ -177,23 +176,14 @@ class DuplicateGraph {
     const previous = this.placements.get(sourceId);
     if (previous) return previous;
     if (!this.workspace) throw invalid("复制投放需要目标合集");
-    if (this.visitingPlacements.has(sourceId)) throw invalid("来源识别目标挂载关系形成循环，无法复制");
-    this.visitingPlacements.add(sourceId);
     const source = await this.trx.selectFrom("placement").selectAll()
       .select([sql<number | null>`ST_X(location)`.as("longitude"), sql<number | null>`ST_Y(location)`.as("latitude")])
       .where("id", "=", sourceId).forShare().executeTakeFirst();
     this.assertSource(source);
     if (!source) throw notFound();
     await this.sourceWorkspace(source.workspace_id);
-    let anchorId: string | null = null;
-    if (source.anchor_id) {
-      anchorId = await this.asset(source.anchor_id);
-      const anchorPlacement = await this.trx.selectFrom("placement").select("id")
-        .where("workspace_id", "=", source.workspace_id).where("asset_id", "=", source.anchor_id)
-        .where("status", "!=", "archived").orderBy("id").executeTakeFirst();
-      if (!anchorPlacement) throw invalid("来源识别目标必须已关联到来源合集");
-      await this.placement(anchorPlacement.id);
-    }
+    // The mounted target is team content: it is copied with its coordinate (ADR 0003).
+    const anchorId = source.anchor_id ? await this.asset(source.anchor_id) : null;
     const target = source.asset_id
       ? { kind: "asset" as const, assetId: await this.asset(source.asset_id) }
       : source.scene_id ? { kind: "scene" as const, sceneId: await this.scene(source.scene_id) } : null;
@@ -211,7 +201,6 @@ class DuplicateGraph {
       status: asPlacementStatus(source.status), tagIds,
     });
     this.placements.set(sourceId, id);
-    this.visitingPlacements.delete(sourceId);
     await this.log("placement", sourceId, id);
     return id;
   }
@@ -225,8 +214,11 @@ class DuplicateGraph {
     this.workspace = await requireWorkspaceEdit(this.trx, this.actor, created.id);
     const tags = await this.trx.selectFrom("tag").select("id").where("workspace_id", "=", sourceId).orderBy("id").execute();
     for (const tag of tags) await this.tag(tag.id);
-    const placements = await this.trx.selectFrom("placement").select("id").where("workspace_id", "=", sourceId)
-      .where("status", "!=", "archived").orderBy("id").execute();
+    // Retired recognition-target associations (ADR 0003) are not copied.
+    const placements = await this.trx.selectFrom("placement as p").select("p.id").where("p.workspace_id", "=", sourceId)
+      .where("p.status", "!=", "archived")
+      .where(({ not, exists, selectFrom }) => not(exists(selectFrom("asset as a").select("a.id").whereRef("a.id", "=", "p.asset_id").where("a.file_type", "=", "anchor"))))
+      .orderBy("p.id").execute();
     for (const placement of placements) await this.placement(placement.id);
     const links = await this.trx.selectFrom("activity_placement").selectAll().where("workspace_id", "=", sourceId)
       .where("status", "!=", "archived").orderBy("id").forShare().execute();

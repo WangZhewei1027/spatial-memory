@@ -15,7 +15,7 @@ import { PlacementMapProvider, type PlacementMapContextValue } from "./Placement
 import { PlacementSelectionBar } from "./PlacementSelectionBar";
 import { PlacementSidebar } from "./PlacementSidebar";
 import { usePlacementText } from "./placement-texts";
-import { listTabOf, matchesFilters } from "./placement-utils";
+import { matchesFilters } from "./placement-utils";
 import { usePlacementData } from "./usePlacementData";
 import { activityApi } from "../../lib/activity-api";
 import { useActivityQuery } from "../activities/useActivityQuery";
@@ -97,7 +97,6 @@ export function PlacementMapView({ scope }: { scope: PlacementMapScope }) {
     applied.current = requestedId;
     const store = usePlacementStore.getState();
     if (placement.status === "archived") store.setStatusFilter("all");
-    store.setTab(listTabOf(placement));
     focusPlacement(placement);
   }, [requestedId, placements, focusPlacement]);
 

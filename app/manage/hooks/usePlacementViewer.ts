@@ -7,7 +7,7 @@ import { isLockConflict, placementApi } from "../lib/content-api";
 import { errorMessage } from "../lib/content-errors";
 import type { IntegrationT } from "../lib/integration-text";
 import { usePlacementStore, type MapPoint } from "../lib/placement-store";
-import { focusPayload, placementFileType, type ViewerPlacementItem } from "../lib/placement-to-viewer";
+import { focusPayload, type ViewerPlacementItem } from "../lib/placement-to-viewer";
 
 /** Drag result from the viewer; `assetId` is the id we sent = a Placement id. */
 interface ViewerMove {
@@ -89,7 +89,7 @@ export function usePlacementViewer({ iframeRef, items, mapCenter, canWrite, tx }
         return;
       }
       // A recognition target's coordinate belongs to the target, not to this map.
-      if (rows.some((row) => row.placement && placementFileType(row.placement) === "anchor")) {
+      if (moves.some((move) => latest.current.items.some((item) => item.id === move.assetId && item.anchorTargetId))) {
         snapBack();
         toast.info(t("contentModel.integration.map.anchorLocation.moveHint"));
         return;
@@ -137,8 +137,9 @@ export function usePlacementViewer({ iframeRef, items, mapCenter, canWrite, tx }
           break;
         case "ASSET_CLICKED": {
           const id = (event.data.payload as { assetId?: unknown })?.assetId;
-          const activityMarker = latest.current.items.find((item) => item.id === id && item.activityPlacementId);
-          if (activityMarker?.activityPlacementId) store.selectActivityPlacement(activityMarker.activityPlacementId);
+          const marker = latest.current.items.find((item) => item.id === id && (item.activityPlacementId || item.anchorTargetId));
+          if (marker?.activityPlacementId) store.selectActivityPlacement(marker.activityPlacementId);
+          else if (marker?.anchorTargetId) store.selectAnchor(marker.anchorTargetId);
           else if (known(id)) store.selectPlacement(id);
           break;
         }

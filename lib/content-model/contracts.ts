@@ -334,8 +334,8 @@ export interface AssetDto extends AssetContentDto {
   /** Visible + restricted dependency count (scenes and placements). */
   usage_count: number;
   /**
-   * Recognition targets only: the target's single map coordinate, shared by every
-   * collection it is associated with (ADR 0002). Null when unset or for other types.
+   * Recognition targets only: the target's single map coordinate, read by every
+   * map whose content is mounted on it (ADR 0002). Null when unset or for other types.
    */
   location: GeoCoordinateDto | null;
   capabilities: AssetCapabilities;
@@ -603,6 +603,16 @@ export type PlacementTargetDto =
       scene_state: SceneState;
         };
 
+/** Summary of a team recognition target as content mounted on it reads it. */
+export interface PlacementAnchorDto {
+  id: string;
+  name: string | null;
+  /** The target's own coordinate (ADR 0002); without one it is never recognized. */
+  location: GeoCoordinateDto | null;
+  /** Archived targets keep existing mounts working but take no new ones. */
+  archived: boolean;
+}
+
 export interface PlacementDto {
   id: string;
   organization_id: string;
@@ -612,6 +622,8 @@ export interface PlacementDto {
   target: PlacementTargetDto;
   location: GeoPointDto | null;
   anchor_id: string | null;
+  /** The mounted recognition target (ADR 0003); null without a mount. */
+  anchor: PlacementAnchorDto | null;
   render_config: PlacementRenderConfig;
   status: PlacementStatus;
   lock_version: number;

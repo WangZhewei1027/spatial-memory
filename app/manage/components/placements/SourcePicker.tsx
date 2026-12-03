@@ -14,7 +14,8 @@ import { PlacementContentCard } from "./PlacementContentCard";
 export type PickedSource = { kind: "asset"; asset: AssetDto } | { kind: "scene"; scene: SceneSummaryDto };
 
 const SEARCH_DELAY_MS = 300;
-const CATEGORIES = ["all", "model", "image", "video", "audio", "text", "link", "document", "scene", "anchor"] as const;
+// Recognition targets are mounted from a content placement, not placed (ADR 0003).
+const CATEGORIES = ["all", "model", "image", "video", "audio", "text", "link", "document", "scene"] as const;
 type Category = (typeof CATEGORIES)[number];
 
 type Loaded<T> = { key: string; items: T[]; error: string | null };

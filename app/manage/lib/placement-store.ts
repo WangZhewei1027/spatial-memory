@@ -13,8 +13,6 @@ export interface MapPoint {
 /** "current" = everything except archived (default). */
 export type PlacementStatusFilter = "current" | PlacementStatus | "all";
 
-export type PlacementListTab = "placements" | "anchors";
-
 export interface PlacementMapNotice {
   tone: "warning" | "critical";
   message: string;
@@ -33,7 +31,6 @@ interface PlacementStore {
   statusFilter: PlacementStatusFilter;
   fileTypeFilter: string[];
   tagFilter: string[];
-  tab: PlacementListTab;
   activitiesOpen: boolean;
   sidebarMode: "inspect" | "create";
   mobilePanel: "list" | "sidebar" | null;
@@ -63,7 +60,6 @@ interface PlacementStore {
   setStatusFilter: (value: PlacementStatusFilter) => void;
   setFileTypeFilter: (value: string[]) => void;
   setTagFilter: (value: string[]) => void;
-  setTab: (tab: PlacementListTab) => void;
   setActivitiesOpen: (open: boolean) => void;
   startCreate: () => void;
   closeCreate: () => void;
@@ -114,7 +110,6 @@ export const usePlacementStore = create<PlacementStore>()((set) => ({
   statusFilter: "current",
   fileTypeFilter: [],
   tagFilter: [],
-  tab: "placements",
 
   beginLoad: (scopeKey) =>
     set((state) =>
@@ -150,7 +145,6 @@ export const usePlacementStore = create<PlacementStore>()((set) => ({
   setStatusFilter: (statusFilter) => set({ statusFilter }),
   setFileTypeFilter: (fileTypeFilter) => set({ fileTypeFilter }),
   setTagFilter: (tagFilter) => set({ tagFilter }),
-  setTab: (tab) => set({ tab }),
   setActivitiesOpen: (activitiesOpen) => set({ activitiesOpen, selectedActivityPlacementId: null, locationPickOwner: null }),
   startCreate: () => set({ sidebarMode: "create", mobilePanel: "sidebar", locationPickOwner: null }),
   closeCreate: () => set((state) => ({ sidebarMode: "inspect", mobilePanel: state.selectedPlacementId || state.selectedAnchorId ? "sidebar" : null, locationPickOwner: null })),

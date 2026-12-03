@@ -41,8 +41,6 @@ export function usePlacementCreation() {
   const isFile = type !== "text" && type !== "link";
   const uploadReady = types.includes(type) && !preparing && (isFile ? !!prepared : type === "text" ? !!text.trim() : !!linkState.data);
   const contentReady = mode === "existing" ? !!source : uploadReady;
-  // Choosing a recognition target associates it with this map; its coordinate is its own (ADR 0002).
-  const association = mode === "existing" && source?.kind === "asset" && source.asset.file_type === "anchor" ? source.asset : null;
   const point = parseLocation(location);
   const dirty = !!(source || file || text || link || name || Object.values(location).some(Boolean));
   const sourceName = mode === "existing"
@@ -73,11 +71,11 @@ export function usePlacementCreation() {
     if (create.pending || preparing) return;
     setProblem(null);
     if (!contentReady) return setProblem(tx("contentModel.integration.map.create.pickSource"));
-    if (!association && point === "invalid") return setProblem(tx("contentModel.integration.map.problem.coordinates"));
-    if (!association && !point) return setProblem(tx("contentModel.integration.map.create.locationRequired"));
+    if (point === "invalid") return setProblem(tx("contentModel.integration.map.problem.coordinates"));
+    if (!point) return setProblem(tx("contentModel.integration.map.create.locationRequired"));
     setStage("creating");
     const created = await create.submit(async () => {
-      const common = { name: name.trim() || undefined, status: "active" as const, ...(association || point === "invalid" ? {} : { location: point }) };
+      const common = { name: name.trim() || undefined, status: "active" as const, location: point };
       if (mode === "existing" && source) {
         const target = source.kind === "asset" ? { kind: "asset" as const, assetId: source.asset.id } : { kind: "scene" as const, sceneId: source.scene.id };
         return { ...common, target };
@@ -97,7 +95,7 @@ export function usePlacementCreation() {
   return {
     mode, setMode, source, setSource, types, type, changeType, file, prepared, clearFile, selectFile, preparing,
     text, setText, link, setLink, linkState, linkError: linkState.errorKey ? t(linkState.errorKey) : null,
-    name, setName, location, setLocation, point, association, photoLocation: locationFromCapture(prepared?.capture),
+    name, setName, location, setLocation, point, photoLocation: locationFromCapture(prepared?.capture),
     contentReady, uploadReady, sourceName, dirty, isFile, problem, error: create.error, pending: create.pending, stage, submit, reset,
   };
 }

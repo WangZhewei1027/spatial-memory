@@ -17,7 +17,7 @@
 | POST `/activity-records` | `{placement_id,kind,point_id?,content?,participant_id,idempotency_key,user_lat,user_lng}`；写入独立活动记录，返回记录 ID |
 | GET `/activity-progress?placement_id=…&participant_id=…` | 指定设备在该次店铺活动投放中已完成的 `point_ids`，使用打卡点定义 ID |
 | POST `/anchors/candidates` | JSON GPS 与 workspace_id；返回附近参考图及 reference_version，见下文 |
-| POST `/anchors/content` | 同样 GPS，加 anchor_id、reference_version；重新检查范围后返回关联投放 |
+| POST `/anchors/content` | 同样 GPS，加 anchor_id、reference_version；重新检查范围后返回挂载该目标的投放 |
 | POST `/anchors/recognize` | 旧图片上传入口返回 410 recognition_retired；不再调用 SAGE |
 
 地图公开内容统一来自未归档团队、未归档合集中的 active Placement。两个范围同时提供时必须匹配。暂停或归档投放即从发现和地图场景接口消失。每个发现记录的 id 是独立 Placement ID，同一 Asset 或 Scene 在多个合集投放不会混淆。Source Asset ID 与 Scene ID 不充当地图实例 ID。
@@ -47,7 +47,7 @@ Asset 文件取当前 `asset_resource`，Scene 取当前 `scene.document` 并解
 
 管理端在地图 navbar 的“设置”弹窗保存这四项；团队设置不再提供这些控件。小程序进入或重新显示 AR 页时，先读取并校验当前地图的完整配置，再启动 v2 SLAM 会话，按识别方式进行 GPS 发现、图像识别或两者并行；页面不再提供识别模式切换。读取失败、配置无效或地图已归档时保留重试，不回退到 GPS 或旧团队缓存。首页水印也读取当前地图。仅团队入口先选择一个具体地图；独立 Scene 预览不读取此配置。
 
-混合模式中，未关联识别目标的 active 投放按 GPS 规则发现；关联投放仅在命中对应目标后显示。`assets/nearby` 与 `assets/huge` 均返回 `anchor_id`（目标素材 ID 或 null），混合模式只接收其中明确为 null 的投放；GPS 模式仍接收范围内全部投放。识别命中、重扫、移动刷新只替换匹配来源的节点和队列，保留 GPS 与活动内容；切换模式、隐藏与退出仍清理所有内容。两种来源共用现有容量限制。
+混合模式中，未挂载识别目标的 active 投放按 GPS 规则发现；挂载了识别目标的投放仅在命中对应目标后显示。`assets/nearby` 与 `assets/huge` 均返回 `anchor_id`（目标素材 ID 或 null），混合模式只接收其中明确为 null 的投放；GPS 模式仍接收范围内全部投放。识别命中、重扫、移动刷新只替换匹配来源的节点和队列，保留 GPS 与活动内容；切换模式、隐藏与退出仍清理所有内容。两种来源共用现有容量限制。
 
 `20261117000000_hybrid_retrieval_mode.sql` 扩展配置约束并将新地图默认值改为混合；已有地图（含归档地图）的设置和配置锁版本不变。发布需配套迁移、Web 和小程序，旧小程序不支持 `hybrid`。下述 2026-11-08 迁移的 GPS 初始化行为保留为历史升级规则。
 
@@ -67,9 +67,9 @@ Asset 文件取当前 `asset_resource`，Scene 取当前 `scene.document` 并解
 
 小程序在设备端用 MediaPipe 图像嵌入模型比对相机帧与参考图，服务端只负责按 GPS 筛选候选和返回命中后的内容。两个接口使用 JSON：`{workspace_id,latitude,longitude,accuracy,gps_timestamp,coordinate_system:"wgs84"}`。GPS 时间戳为毫秒，沿用服务端精度与时效校验；请求超时与重试由客户端管理。相机帧不上传。
 
-`candidates` 返回 `{candidates:[{id,name,image_url,image_urls,reference_version,distance_meters}],gps_radius_meters}`。`image_urls` 按顺序列出目标的全部识别图（1–5 张），`image_url` 等于其中第一张，供只读一张图的旧客户端使用；`reference_version` 覆盖全部识别图及顺序，单图目标的版本值与多图支持之前相同。候选来自当前地图中开启的识别目标关联（未归档团队和地图），按识别目标自身的唯一坐标计算距离，最多 200 米；没有坐标的目标不会成为候选（[ADR 0002](adr/0002-recognition-target-locations.md)）。这里的 `id` 是 Anchor Asset ID，区别于返回内容里的 Placement ID。超过 200 个候选返回 422，客户端分批扫描所有候选，不静默截断。
+`candidates` 返回 `{candidates:[{id,name,image_url,image_urls,reference_version,distance_meters}],gps_radius_meters}`。`image_urls` 按顺序列出目标的全部识别图（1–5 张），`image_url` 等于其中第一张，供只读一张图的旧客户端使用；`reference_version` 覆盖全部识别图及顺序，单图目标的版本值与多图支持之前相同。候选是当前地图中有开启内容挂载的识别目标（未归档团队和地图），`name` 为目标自己的名称；按识别目标自身的唯一坐标计算距离，最多 200 米；没有坐标的目标不会成为候选（[ADR 0002](adr/0002-recognition-target-locations.md)、[ADR 0003](adr/0003-mount-team-recognition-targets.md)）。这里的 `id` 是 Anchor Asset ID，区别于返回内容里的 Placement ID。超过 200 个候选返回 422，客户端分批扫描所有候选，不静默截断。
 
-`content` 还需 `anchor_id` 和候选返回的 `reference_version`。服务端重新读取当前候选及关联投放：目标离开 GPS 范围、关联暂停或取消、目标坐标被清除、删除或作用域归档返回 404，参考图版本变化返回 409。成功为 `{anchor:{id,name},assets:[...]}`，assets 仅包含当前启用的关联投放，沿用公开播放字段。版本是服务端不透明校验值，客户端原样回传。
+`content` 还需 `anchor_id` 和候选返回的 `reference_version`。服务端重新读取当前候选及挂载投放：目标离开 GPS 范围、本地图不再有开启的挂载内容、目标坐标被清除、删除或作用域归档返回 404，参考图版本变化返回 409。成功为 `{anchor:{id,name},assets:[...]}`，assets 仅包含当前启用的挂载投放，沿用公开播放字段。版本是服务端不透明校验值，客户端原样回传。
 
 该接口只发现和读取公开内容。设备自报的识别命中不是认证或打卡凭证；活动写入继续独立校验。`/api/assets/[id]/matching` GET/兼容 POST 只返回参考图存在状态和 `engine:"on_device"`（2026-11-12 前为 `osd`，没有客户端依赖此值），不生成云端特征。无需数据库迁移或 SAGE 模型配置，已有参考图可复用；具体图片适配和识别效果由客户端校验及真机验收。
 

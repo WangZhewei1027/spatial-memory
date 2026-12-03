@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Anchor, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/typography";
@@ -67,11 +67,6 @@ export function PlacementSourceSection({ placement, actions }: PlacementSourceSe
             <ExternalLink className="size-4" aria-hidden />
           </Link>
         </Button>
-        {type === "anchor" && target.kind === "asset" && (
-          <Button variant="ghost" size="icon" aria-label={tx("contentModel.integration.map.source.openAnchor")} title={tx("contentModel.integration.map.source.openAnchor")} onClick={() => usePlacementStore.getState().selectAnchor(target.asset_id)}>
-            <Anchor className="size-4" aria-hidden />
-          </Button>
-        )}
       </>}
       {actions}
       </div>

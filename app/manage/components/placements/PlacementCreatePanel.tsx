@@ -13,7 +13,6 @@ import { usePlacementStore } from "../../lib/placement-store";
 import { useUploadStageText } from "../../lib/upload-stage-text";
 import { PlacementContentPicker } from "./PlacementContentPicker";
 import { PlacementContentCard } from "./PlacementContentCard";
-import { AnchorLocationSummary } from "./AnchorLocationSummary";
 import { PlacementActionBar } from "./PlacementActionBar";
 import { PlacementLocationFields } from "./PlacementLocationFields";
 import { usePlacementMap } from "./PlacementMapContext";
@@ -26,7 +25,7 @@ export function PlacementCreatePanel({ active }: { active: boolean }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const pickerTrigger = useRef<HTMLButtonElement>(null);
   const close = () => usePlacementStore.getState().closeCreate();
-  const ready = draft.contentReady && (!!draft.association || (!!draft.point && draft.point !== "invalid"));
+  const ready = draft.contentReady && !!draft.point && draft.point !== "invalid";
   const source = draft.mode === "existing" ? draft.source : null;
   const asset = source?.kind === "asset" ? source.asset : null;
   const type = source?.kind === "scene" ? "scene" : contentType(asset?.file_type ?? fileTypeOf(draft.type));
@@ -51,7 +50,7 @@ export function PlacementCreatePanel({ active }: { active: boolean }) {
         </div>
         <div className="space-y-1"><FieldLabel htmlFor="placement-create-name">{tx("contentModel.integration.map.create.optionalName")}</FieldLabel><Input id="placement-create-name" value={draft.name} placeholder={tx("contentModel.integration.map.field.namePlaceholder")} disabled={draft.pending} onChange={(event) => draft.setName(event.target.value)} /></div>
         <div className="space-y-2 border-t pt-2">
-          {draft.association ? <AnchorLocationSummary assetId={draft.association.id} location={draft.association.location} /> : <PlacementLocationFields title={tx("contentModel.integration.map.create.locationStep")} {...draft.location} disabled={draft.pending} invalid={draft.point === "invalid"} onChange={(patch) => draft.setLocation((current) => ({ ...current, ...patch }))} extraAction={draft.mode === "upload" && draft.photoLocation && <Button variant="outline" size="sm" onClick={() => draft.photoLocation && draft.setLocation(draft.photoLocation)}><Camera className="size-4" aria-hidden />{tx("contentModel.integration.map.field.usePhotoGps")}</Button>} />}
+          <PlacementLocationFields title={tx("contentModel.integration.map.create.locationStep")} {...draft.location} disabled={draft.pending} invalid={draft.point === "invalid"} onChange={(patch) => draft.setLocation((current) => ({ ...current, ...patch }))} extraAction={draft.mode === "upload" && draft.photoLocation && <Button variant="outline" size="sm" onClick={() => draft.photoLocation && draft.setLocation(draft.photoLocation)}><Camera className="size-4" aria-hidden />{tx("contentModel.integration.map.field.usePhotoGps")}</Button>} />
         </div>
         {(draft.problem || draft.error) && <Text as="p" variant="bodySm" tone="critical" role="alert">{draft.problem || draft.error}</Text>}
       </div>

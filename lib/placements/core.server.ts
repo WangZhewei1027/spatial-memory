@@ -9,6 +9,7 @@ import type {
   AssetFileType,
   GeoCoordinateDto,
   GeoPointInput,
+  PlacementAnchorDto,
   PlacementDto,
   PlacementRenderConfig,
   PlacementStatus,
@@ -19,7 +20,7 @@ import type {
 import { ContentError, archived, invalid, notFound } from "@/lib/content-model/errors";
 import { isRecord, isUuid, optionalString, rejectUnknown, requireNumber, requireUuid } from "@/lib/content-model/input";
 import { parseRenderConfig } from "@/lib/content-model/payload";
-import { lockKeys, toIsoRequired, type Executor, type Trx } from "@/lib/content-model/tx.server";
+import { toIsoRequired, type Executor, type Trx } from "@/lib/content-model/tx.server";
 import { sql } from "@/lib/db";
 import "server-only";
 
@@ -128,42 +129,31 @@ export async function resolveTargetForWrite(
 
 }
 
-/**
- * Active placements need a discovery path the runtime supports (GPS or anchor).
- * A recognition-target association is its own discovery path: it may be active
- * before the target has a coordinate, and the editors mark it incomplete.
- */
+/** Active placements need a discovery path the runtime supports (GPS or anchor). */
 export function assertDiscoverable(status: PlacementStatus, location: GeoPointInput | null, anchorId: string | null, target: ResolvedTarget): void {
-  if (status !== "active" || target.fileType === "anchor") return;
+  if (status !== "active") return;
   if (target.kind === "scene" && target.instanceCount === 0) throw invalid("空场景不能创建有效投放，请先添加对象并保存");
   if (!location && !anchorId) throw invalid("有效投放必须设置 GPS 位置或识别目标");
 }
 
 /**
- * Content can be mounted on a recognition target associated with this collection,
- * enabled or paused. A paused association or a target without a coordinate keeps
- * the content out of the mini-program; the editor says so instead of refusing.
+ * Content can be mounted on any recognition target of its team (ADR 0003). A new
+ * mount needs an unarchived target; an existing mount carried over by a copy keeps
+ * working after the target is archived, like every other asset reference. A target
+ * without a coordinate keeps the content out of the mini-program; the editor says
+ * so instead of refusing.
  */
-export async function assertAnchorUsable(trx: Executor, anchorId: string, target: WorkspaceAccess): Promise<void> {
-  const anchor = await trx.selectFrom("asset as a")
-    .innerJoin("placement as p", "p.asset_id", "a.id")
-    .select("a.id").where("a.id", "=", anchorId).where("a.file_type", "=", "anchor")
-    .where("a.organization_id", "=", target.workspace.organization_id)
-    .where("p.workspace_id", "=", target.workspace.id).where("p.status", "!=", "archived")
+export async function assertAnchorUsable(exec: Executor, anchorId: string, target: WorkspaceAccess, options: { allowArchived?: boolean } = {}): Promise<void> {
+  const anchor = await exec.selectFrom("asset").select("state")
+    .where("id", "=", anchorId).where("file_type", "=", "anchor")
+    .where("organization_id", "=", target.workspace.organization_id)
     .executeTakeFirst();
-  if (!anchor) throw invalid("识别目标必须已关联到本合集");
+  if (!anchor) throw invalid("识别目标不存在或不属于本团队");
+  if (anchor.state === "archived" && !options.allowArchived) throw invalid("识别目标已归档，不能新挂载内容");
 }
 
-export const ANCHOR_LOCATION_FIXED = "识别目标的坐标在识别目标中设置，地图关联不保存坐标";
-
-/** One enabled or paused association per collection and recognition target (ADR 0002). */
-export async function assertSingleAssociation(trx: Trx, workspaceId: string, assetId: string, exceptPlacementId: string | null = null): Promise<void> {
-  await lockKeys(trx, [`anchor-association:${workspaceId}:${assetId}`]);
-  let query = trx.selectFrom("placement").select("id")
-    .where("workspace_id", "=", workspaceId).where("asset_id", "=", assetId).where("status", "!=", "archived");
-  if (exceptPlacementId) query = query.where("id", "!=", exceptPlacementId);
-  if (await query.executeTakeFirst()) throw invalid("该识别目标已关联到本合集");
-}
+/** Recognition targets are mounted by content, never placed on a map themselves (ADR 0003). */
+export const RECOGNITION_TARGET_NOT_PLACEABLE = "识别目标不能作为投放内容；在内容投放中选择识别目标即可挂载";
 
 export async function replaceTags(trx: Trx, placementId: string, workspaceId: string, tagIds: string[]): Promise<void> {
   if (tagIds.length) {
@@ -204,17 +194,15 @@ export async function insertPlacementTx(
   target: WorkspaceAccess,
   resolved: ResolvedTarget,
   fields: PlacementFields,
+  options: { copiedAnchor?: boolean } = {},
 ): Promise<string> {
   const status = fields.status ?? "active";
   const location = fields.location ?? null;
   const anchorId = fields.anchorId ?? null;
   const renderConfig: PlacementRenderConfig = fields.storedRenderConfig ?? parseRenderConfig(fields.renderConfig, resolved.fileType);
-  if (resolved.fileType === "anchor") {
-    if (location) throw invalid(ANCHOR_LOCATION_FIXED);
-    if (status !== "archived") await assertSingleAssociation(trx, target.workspace.id, resolved.assetId ?? "");
-  }
+  if (resolved.fileType === "anchor") throw invalid(RECOGNITION_TARGET_NOT_PLACEABLE);
   assertDiscoverable(status, location, anchorId, resolved);
-  if (anchorId) await assertAnchorUsable(trx, anchorId, target);
+  if (anchorId) await assertAnchorUsable(trx, anchorId, target, { allowArchived: options.copiedAnchor });
   const row = await trx
     .insertInto("placement")
     .values({
@@ -308,10 +296,13 @@ export async function buildPlacementDtos(
   const ids = rows.map((r) => r.id);
   const assetIds = rows.map((r) => r.asset_id).filter((id): id is string => !!id);
   const sceneIds = rows.map((r) => r.scene_id).filter((id): id is string => !!id);
-  const [assets, scenes, tags] = await Promise.all([
-    assetIds.length ? exec.selectFrom("asset").select(["id", "name", "file_type", "state", "lock_version",
-      sql<number | null>`ST_X(location)`.as("longitude"), sql<number | null>`ST_Y(location)`.as("latitude")])
+  const anchorIds = [...new Set(rows.map((r) => r.anchor_id).filter((id): id is string => !!id))];
+  const [assets, anchors, scenes, tags] = await Promise.all([
+    assetIds.length ? exec.selectFrom("asset").select(["id", "name", "file_type", "state", "lock_version"])
       .where("id", "in", assetIds).execute() : Promise.resolve([]),
+    anchorIds.length ? exec.selectFrom("asset").select(["id", "name", "state",
+      sql<number | null>`ST_X(location)`.as("longitude"), sql<number | null>`ST_Y(location)`.as("latitude")])
+      .where("id", "in", anchorIds).execute() : Promise.resolve([]),
     sceneIds.length ? exec.selectFrom("scene").select(["id", "name", "workspace_id", "state"])
       .where("id", "in", sceneIds).execute() : Promise.resolve([]),
     exec.selectFrom("placement_tag").select(["placement_id", "tag_id"]).where("placement_id", "in", ids).execute(),
@@ -320,10 +311,15 @@ export async function buildPlacementDtos(
   const access = await loadWorkspaceAccessMany(exec, actor, workspaceIds);
   const assetById = new Map(assets.map((v) => [v.id, v]));
   const sceneById = new Map(scenes.map((r) => [r.id, r]));
+  // The mounted target's own identity and coordinate, for map markers and editor notices.
+  const anchorById = new Map(anchors.map((a): [string, PlacementAnchorDto] => [a.id, {
+    id: a.id, name: a.name, archived: a.state === "archived",
+    location: a.longitude !== null && a.latitude !== null ? { longitude: a.longitude, latitude: a.latitude } : null,
+  }]));
 
   return rows.map((row): PlacementDto => {
     let target: PlacementTargetDto;
-    let location = row.longitude !== null && row.latitude !== null ? { longitude: row.longitude, latitude: row.latitude, altitude: row.altitude } : null;
+    const location = row.longitude !== null && row.latitude !== null ? { longitude: row.longitude, latitude: row.latitude, altitude: row.altitude } : null;
     if (row.asset_id) {
       const v = assetById.get(row.asset_id);
       target = {
@@ -331,8 +327,6 @@ export async function buildPlacementDtos(
         file_type: asFileType(v?.file_type ?? "document"), asset_state: v?.state === "archived" ? "archived" : "active",
         asset_lock_version: v?.lock_version ?? 0,
       };
-      // An association shows its target's own coordinate, read-only here.
-      if (v?.file_type === "anchor") location = v.longitude !== null && v.latitude !== null ? { longitude: v.longitude, latitude: v.latitude, altitude: null } : null;
     } else {
       const r = sceneById.get(row.scene_id ?? "");
       target = {
@@ -351,6 +345,7 @@ export async function buildPlacementDtos(
       target,
       location,
       anchor_id: row.anchor_id,
+      anchor: row.anchor_id ? anchorById.get(row.anchor_id) ?? null : null,
       render_config: renderConfigOf(row.render_config),
       status: asPlacementStatus(row.status),
       lock_version: row.lock_version,

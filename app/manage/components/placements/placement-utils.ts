@@ -1,6 +1,6 @@
 import type { PayloadScalar, PlacementContentDto, PlacementDto, PlacementRenderConfig, UpdatePlacementRequest } from "@/lib/content-model/contracts";
 import { thumbnailOf } from "../../lib/content-mappers";
-import type { PlacementListTab, PlacementStatusFilter } from "../../lib/placement-store";
+import type { PlacementStatusFilter } from "../../lib/placement-store";
 import { placementFileType } from "../../lib/placement-to-viewer";
 
 /** Scene rows use a referenced asset's saved preview, never a playable media URL. */
@@ -10,13 +10,6 @@ export function placementThumbnailOf(content: PlacementContentDto | null): strin
   return content.resources.find(resource => resource.thumbnail_url)?.thumbnail_url
     ?? content.resources.find(resource => resource.file_type === "image" || resource.file_type === "anchor")?.url
     ?? null;
-}
-
-/** Activity placements are loaded independently; content anchors keep their group. */
-export function listTabOf(placement: PlacementDto): PlacementListTab {
-  const type = placementFileType(placement);
-  if (type === "anchor") return "anchors";
-  return "placements";
 }
 
 /**
