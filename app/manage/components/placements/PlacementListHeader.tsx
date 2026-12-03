@@ -10,7 +10,7 @@ import { TagFilter } from "../AssetManager/TagFilter";
 import { usePlacementStore, type PlacementStatusFilter } from "../../lib/placement-store";
 import { usePlacementMap } from "./PlacementMapContext";
 
-const STATUS_FILTERS: PlacementStatusFilter[] = ["current", "active", "paused", "draft", "archived", "all"];
+const STATUS_FILTERS: PlacementStatusFilter[] = ["current", "active", "paused", "archived", "all"];
 
 interface PlacementListHeaderProps {
   shownCount: number;

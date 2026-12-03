@@ -40,7 +40,7 @@ export function WorkbenchCard({ item, href, onOpen, selected, actions = {}, busy
         </span>
         <time dateTime={item.updatedAt} className="whitespace-nowrap tabular-nums">{format.date(item.updatedAt)}</time>
       </>}
-      badges={(item.state === "archived" || item.fileMissing) && <WorkbenchBadges item={item} />}
+      badges={(item.state === "archived" || item.fileMissing || item.locationMissing) && <WorkbenchBadges item={item} />}
       actions={<div className="flex items-center">
         {item.organizationId && <CrossOrganizationDuplicateButton sourceType={item.kind} sourceId={item.id} sourceOrganizationId={item.organizationId} name={item.name} assetType={item.type} archived={item.state === "archived"} disabled={busy} iconOnly />}
         <WorkbenchItemMenu item={item} actions={actions} busy={busy} />

@@ -25,6 +25,7 @@ import {
   type AssetUsageDto,
   type AssetVisibility,
   type CreateAssetResult,
+  type GeoCoordinateDto,
   type PlacementDto,
   type ResourceRole,
 } from "@/lib/content-model/contracts";
@@ -55,7 +56,9 @@ import {
   buildPlacementDtos,
   insertPlacementTx,
   loadPlacementRows,
+  parseCoordinate,
   parsePlacementFields,
+  pointSql,
   resolveTargetForWrite,
   type PlacementFields,
 } from "@/lib/placements/core.server";
@@ -281,17 +284,20 @@ export async function createAssetInOrganization(actor: Actor, organizationId: st
 
 /** PATCH /api/assets/[id]: name / visibility / restore by any team writer; maintainer by owner/admin. */
 export async function updateAsset(actor: Actor, assetId: string, body: JsonRecord): Promise<AssetDto> {
-  rejectUnknown(body, ["expectedLockVersion", "name", "visibility", "state", "maintainedBy", "payload", "resources"]);
+  rejectUnknown(body, ["expectedLockVersion", "name", "visibility", "state", "maintainedBy", "payload", "resources", "location"]);
   const expected = body.expectedLockVersion === undefined ? undefined : optionalInt(body.expectedLockVersion, "expectedLockVersion", 0);
+  const location = body.location === undefined ? undefined : parseCoordinate(body.location);
   const name = body.name === undefined ? undefined : requireString(body.name, "name", { max: 200 });
   const visibility = body.visibility === undefined ? undefined : requireEnum(body.visibility, "visibility", VISIBILITIES);
   const state = body.state === undefined ? undefined : requireEnum(body.state, "state", ["active"] as const);
   const maintainedBy = body.maintainedBy === undefined ? undefined : body.maintainedBy === null ? null : requireUuid(body.maintainedBy, "maintainedBy");
   const pre = await requireAssetMaintain(db, actor, assetId);
+  if (location !== undefined && pre.asset.file_type !== "anchor") throw invalid("只有识别目标可以设置坐标");
   const hasContent = body.payload !== undefined || body.resources !== undefined;
   const payload = hasContent ? parseAssetPayload(parseFileType(pre.asset.file_type), body.payload) : null;
   const resources = hasContent ? parseResourceInputs(parseFileType(pre.asset.file_type), body.resources) : [];
   let retiredKeys: string[] = [];
+  let locationChange: { from: GeoCoordinateDto | null; to: GeoCoordinateDto | null } | null = null;
   await contentTransaction(async (trx) => {
     await lockOrgForWrite(trx, pre.asset.organization_id);
     // Order all participating asset locks to prevent cross-asset reuse deadlocks.
@@ -317,6 +323,17 @@ export async function updateAsset(actor: Actor, assetId: string, body: JsonRecor
       }
       changes.maintained_by = maintainedBy;
     }
+    if (location !== undefined) {
+      const current = await trx.selectFrom("asset")
+        .select([sql<number | null>`ST_X(location)`.as("longitude"), sql<number | null>`ST_Y(location)`.as("latitude")])
+        .where("id", "=", assetId).executeTakeFirstOrThrow();
+      const before = current.longitude === null || current.latitude === null ? null : { longitude: current.longitude, latitude: current.latitude };
+      // The coordinate never refreshes updated_at, which keys the reference version.
+      if (before?.longitude !== location?.longitude || before?.latitude !== location?.latitude) {
+        changes.location = location ? pointSql(location) : null;
+        locationChange = { from: before, to: location };
+      }
+    }
     if (restoring) Object.assign(changes, { state: "active", archived_at: null, archived_by: null });
     if (payload) retiredKeys = await writeAssetContent(trx, actor, access.asset, payload, resources, { access });
     if (!Object.keys(changes).length && !payload) return;
@@ -326,6 +343,7 @@ export async function updateAsset(actor: Actor, assetId: string, body: JsonRecor
       .where("id", "=", assetId)
       .execute();
     const action = restoring ? "asset.restore" : "maintained_by" in changes ? "asset.maintainer.transfer" : "visibility" in changes ? "asset.visibility.change" : "asset.update";
+    const { location: _location, ...auditedChanges } = changes;
     await audit(trx, {
       organizationId: access.asset.organization_id,
       actorId: actor.userId,
@@ -333,7 +351,8 @@ export async function updateAsset(actor: Actor, assetId: string, body: JsonRecor
       objectType: "asset",
       objectId: assetId,
       details: {
-        changes,
+        changes: locationChange ? { ...auditedChanges, location: locationChange.to } : changes,
+        ...(locationChange ? { location_before: locationChange.from } : {}),
         content_updated: hasContent,
         before: { name: access.asset.name, visibility: access.asset.visibility, maintained_by: access.asset.maintained_by, state: access.asset.state },
       },
@@ -406,6 +425,10 @@ export async function duplicateAsset(actor: Actor, assetId: string, body: JsonRe
       })),
       visibility: DEFAULT_VISIBILITY,
     });
+    // A copied recognition target starts at the same spot; retake its references before moving it.
+    if (fileType === "anchor") await trx.updateTable("asset")
+      .set({ location: sql<string>`(select location from asset where id = ${assetId}::uuid)` })
+      .where("id", "=", created.assetId).execute();
     await recordIdempotency(trx, scope, organizationId, "asset", created.assetId);
     await audit(trx, {
       organizationId,

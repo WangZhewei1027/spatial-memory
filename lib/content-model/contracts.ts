@@ -105,7 +105,8 @@ export type AssetVisibility = "restricted" | "organization";
 export type AssetState = "active" | "archived";
 export type AssetOrigin = "team_upload" | "public_submission" | "legacy";
 export type SceneState = "active" | "archived";
-export type PlacementStatus = "draft" | "active" | "paused" | "archived";
+/** Content placement status. Legacy `draft` rows read as `paused`; writes no longer accept `draft`. */
+export type PlacementStatus = "active" | "paused" | "archived";
 
 /** Media types an asset content can carry. `scene` lives in its own table. */
 export type AssetFileType = "image" | "video" | "audio" | "document" | "model" | "text" | "link" | "anchor";
@@ -332,6 +333,11 @@ export interface AssetDto extends AssetContentDto {
   archived_at: string | null;
   /** Visible + restricted dependency count (scenes and placements). */
   usage_count: number;
+  /**
+   * Recognition targets only: the target's single map coordinate, shared by every
+   * collection it is associated with (ADR 0002). Null when unset or for other types.
+   */
+  location: GeoCoordinateDto | null;
   capabilities: AssetCapabilities;
 }
 
@@ -410,6 +416,8 @@ export interface UpdateAssetRequest {
   state?: AssetState;
   /** Owner/admin only; null clears the responsible maintainer. */
   maintainedBy?: string | null;
+  /** Recognition targets only; null clears it. Keeps `updated_at` and the reference version. */
+  location?: GeoCoordinateDto | null;
 }
 
 /** DELETE /api/assets/[id]?expectedLockVersion=N → archive. */
@@ -555,6 +563,12 @@ export interface GeoPointDto {
   longitude: number;
   latitude: number;
   altitude: number | null;
+}
+
+/** WGS84 coordinate without altitude. */
+export interface GeoCoordinateDto {
+  longitude: number;
+  latitude: number;
 }
 
 /**

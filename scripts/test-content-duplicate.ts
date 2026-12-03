@@ -11,7 +11,7 @@ async function main() {
   assertServicesDatabase();
   await installRouteStubs();
   const auth = await import("../lib/auth/server") as unknown as typeof AuthStub;
-  const { db } = await import("../lib/db");
+  const { db, sql } = await import("../lib/db");
   const { loadActor } = await import("../lib/content-model/access.server");
   const { ContentError } = await import("../lib/content-model/errors");
   const { duplicateContent } = await import("../lib/content-model/duplicate.server");
@@ -133,7 +133,8 @@ async function main() {
 
     const anchor = await assets.createAssetInOrganization(editor, f.organizations.team, { name: "Recognition", fileType: "anchor", payload: { kind: "anchor" },
       resources: [{ role: "reference", ordinal: 0, externalUrl: "https://fixture.invalid/ref-one.jpg" }, { role: "reference", ordinal: 1, externalUrl: "https://fixture.invalid/ref-two.jpg" }], idempotencyKey: randomUUID() });
-    await placements.createPlacement(editor, f.workspaces.a, { target: { kind: "asset", assetId: anchor.asset.id }, name: "Anchor", location: { longitude: 121.5, latitude: 31.2 }, status: "active" });
+    await assets.updateAsset(editor, anchor.asset.id, { expectedLockVersion: anchor.asset.lock_version, location: { longitude: 121.5, latitude: 31.2 } });
+    await placements.createPlacement(editor, f.workspaces.a, { target: { kind: "asset", assetId: anchor.asset.id }, name: "Anchor", status: "active" });
     const attached = await placements.createPlacement(editor, f.workspaces.a, { target: { kind: "scene", sceneId: sourceScene.id }, name: "Attached scene", anchorId: anchor.asset.id, status: "active" });
     await placements.createPlacement(editor, f.workspaces.a, { target: { kind: "asset", assetId: f.assets.shared }, name: "Also direct", location: { longitude: 121.6, latitude: 31.3 }, status: "paused" });
     const tagId = randomUUID();
@@ -154,7 +155,11 @@ async function main() {
     assert.equal(copiedAttached.anchor_id, copiedAnchor.target.asset_id);
     assert.equal(copiedAnchor.status, "active");
     assert.notEqual(copiedAnchor.target.asset_id, anchor.asset.id);
-    assert.equal((await assets.getAssetDetail(foreign, copiedAnchor.target.asset_id)).resources.filter(r => r.role === "reference").length, 2);
+    const copiedTarget = await assets.getAssetDetail(foreign, copiedAnchor.target.asset_id);
+    assert.equal(copiedTarget.resources.filter(r => r.role === "reference").length, 2);
+    assert.deepEqual(copiedTarget.location, { longitude: 121.5, latitude: 31.2 }, "a copied target keeps its own spot");
+    assert.deepEqual(copiedAnchor.location, { longitude: 121.5, latitude: 31.2, altitude: null }, "the copied association reads the target's spot");
+    assert.equal((await db.selectFrom("placement").select(sql<boolean>`location is null`.as("empty")).where("id", "=", copiedAnchor.id).executeTakeFirstOrThrow()).empty, true);
     const mapScene = await scenes.getScene(foreign, copiedAttached.target.scene_id);
     const direct = copiedPlacements.find(p => p.name === "Also direct")!;
     assert.ok(direct.target.kind === "asset");

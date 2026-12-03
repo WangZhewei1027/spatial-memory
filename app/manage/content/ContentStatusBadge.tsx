@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   Archive,
   FileWarning,
+  MapPinOff,
   type LucideIcon,
 } from "lucide-react";
 import { badgeVariants } from "@/components/ui/badge";
@@ -11,13 +12,15 @@ import { cn } from "@/lib/utils";
 
 export type ContentBadgeKind =
   | "archived"
-  | "fileMissing";
+  | "fileMissing"
+  | "locationMissing";
 
 type Tone = "neutral" | "quiet" | "success" | "warning" | "critical";
 
 const KINDS: Record<ContentBadgeKind, { icon: LucideIcon; tone: Tone }> = {
   archived: { icon: Archive, tone: "quiet" },
   fileMissing: { icon: FileWarning, tone: "critical" },
+  locationMissing: { icon: MapPinOff, tone: "warning" },
 };
 
 const TONE_CLASSES: Record<Tone, string> = {

@@ -24,6 +24,7 @@ import { ASSET_TEXTS } from "./texts";
 import { useAssetDetail } from "./useAssetDetail";
 import { useAssetWrites } from "./useAssetWrites";
 import { ASSET_INSPECTOR_PARAM, openAssetInspector } from "../../lib/asset-inspector";
+import { AnchorLocation } from "../../components/AssetEditor/AnchorLocation";
 import { AnchorReferenceImages } from "../../components/AssetEditor/AnchorReferenceImages";
 
 function loadErrorText(error: unknown, tx: IntegrationT) {
@@ -138,6 +139,7 @@ export function AssetDetailView({ id, inspector = false, library = "asset" }: As
         onRestore={writes.restore}
       >
         {anchor && <AnchorReferenceImages asset={asset} canEdit={canMaintain && !archived} onChange={writes.editResources} />}
+        {anchor && <AnchorLocation asset={asset} canEdit={canMaintain && !archived} onSave={writes.setLocation} />}
       </AssetDetail>
       <AssetNameDialog
         open={renameOpen}

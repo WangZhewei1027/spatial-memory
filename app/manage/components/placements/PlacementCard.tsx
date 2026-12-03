@@ -85,9 +85,9 @@ export function PlacementCard({ placement, tags, selected, selectMode, checked, 
           <Focus className="size-4" aria-hidden />
         </Button>
       ) : (
-        <span className="shrink-0 text-muted-foreground" title={tx("contentModel.integration.map.card.noLocation")}>
+        <span className="shrink-0 text-muted-foreground" title={tx(type === "anchor" ? "contentModel.integration.map.card.noAnchorLocation" : "contentModel.integration.map.card.noLocation")}>
           <MapPin className="size-4 opacity-40" aria-hidden />
-          <span className="sr-only">{tx("contentModel.integration.map.card.noLocation")}</span>
+          <span className="sr-only">{tx(type === "anchor" ? "contentModel.integration.map.card.noAnchorLocation" : "contentModel.integration.map.card.noLocation")}</span>
         </span>
       )}
     </div>

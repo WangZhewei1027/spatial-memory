@@ -4,11 +4,11 @@
 
 ## 素材、投放与参考图
 
-匹配点是 `file_type="anchor"` 的团队素材，参考图片来自 `asset_resource` 的 reference 资源（序号 0 起，最多 5 张；旧数据回退到 primary#0）。地理位置由该素材的 Placement 决定；其他投放通过 `anchor_id` 关联匹配点素材 ID。
+匹配点是 `file_type="anchor"` 的团队素材，参考图片来自 `asset_resource` 的 reference 资源（序号 0 起，最多 5 张；旧数据回退到 primary#0）。地理位置是素材自身唯一的坐标（`asset.location`，WGS84，不含高度），在识别目标编辑器中设置，关联它的所有地图共用（[ADR 0002](adr/0002-recognition-target-locations.md)）。识别目标在地图中的投放只是关联：开启或暂停，不保存坐标，同一地图对同一目标最多一条有效关联。其他投放通过 `anchor_id` 挂载匹配点素材 ID，可挂载本合集已关联（开启或暂停）的目标；关联暂停或目标没有坐标时，编辑器标明挂载内容在小程序识别时暂不显示。挂载了目标的内容，自身坐标只在 `gps` 模式下使用。
 
-识别目标在 `/manage/anchors` 独立创建与管理，导航位于活动和场景之间。名称、参考图、副本、归档/恢复和使用记录属于团队素材；地图仅选择已有目标、设置投放位置与状态、关联当前地图中的其他投放。创建匹配点素材、上传参考图和在合集投放是不同操作。浏览器上传 JPEG/PNG/WebP 原图（最多 32 MiB），服务端以最长边 1280px、JPEG quality 65 和 256 KiB 预算压缩，必要时降为 1024px / quality 50；透明图保留 PNG，最终上限 4 MiB。参考图集合与顺序决定 `reference_version`，换图后客户端会拿到新版本并重新计算特征；改名或移动投放不改变参考图。
+识别目标在 `/manage/anchors` 独立创建与管理，导航位于活动和场景之间。名称、参考图、副本、归档/恢复和使用记录属于团队素材；地图仅选择已有目标建立关联、切换开启/暂停、管理挂载，目标坐标只读显示并链接到识别目标编辑器。创建匹配点素材、上传参考图和在合集投放是不同操作。浏览器上传 JPEG/PNG/WebP 原图（最多 32 MiB），服务端以最长边 1280px、JPEG quality 65 和 256 KiB 预算压缩，必要时降为 1024px / quality 50；透明图保留 PNG，最终上限 4 MiB。参考图集合与顺序决定 `reference_version`，换图后客户端会拿到新版本并重新计算特征。`reference_version` 同时包含素材 `updated_at`；数据库触发器在只修改坐标时保留 `updated_at`，因此移动目标不会让客户端重新计算特征或收到 409。
 
-识别候选来自当前未归档团队、未归档合集中的 active 匹配点投放，按匹配点素材去重。候选的 `id` 是匹配点素材 ID；内容响应里 `assets[].id` 是关联内容的 **Placement ID**。响应包含当前素材/场景内容及投放参数，不返回数据库实体或固定版本。
+识别候选来自未归档团队、未归档合集中开启（active）关联、已设置坐标且坐标在 GPS 范围内的识别目标，`distance_meters` 由目标坐标计算。候选的 `id` 是匹配点素材 ID；内容响应里 `assets[].id` 是关联内容的 **Placement ID**。响应包含当前素材/场景内容及投放参数，不返回数据库实体或固定版本。
 
 ## 接口边界
 
@@ -31,6 +31,20 @@ GPS 字段为 `latitude`/`longitude`（WGS84）、`accuracy`（0～100 米）、
 
 候选与内容接口共用计数：每合集每设备 60 次/分钟（合法 `X-Client-Id`，否则按 IP），每合集共享 3000 次/分钟，均为进程内计数，超限返回 429。参数错误 400；精确状态以 [识别路由](../app/api/miniapp/anchors/candidates/route.ts) 和 `lib/anchor/recognition.server.ts` 为准。
 
+## 坐标迁移
+
+`20261203000000_anchor_owned_locations.sql` 把坐标从识别目标投放移到素材。迁移前先运行只读检查，报告含私有坐标，权限 0600、拒绝覆盖：
+
+```bash
+DATABASE_URL=... node --import tsx scripts/db/anchor-location-preflight.ts --output /private/path/anchor-locations.json
+```
+
+- 同一目标未归档投放的坐标两两相距超过 20 米（远小于 75 米的最小候选半径）即为冲突，迁移停止。团队保留其中一个坐标（归档其余投放），或在库中复制出新的识别目标、补拍对应点位的参考图并改挂内容。
+- 没有冲突时，目标坐标取最近更新的开启投放；没有未归档的有坐标投放时取最近更新的已归档投放；都没有坐标的目标标为未设置坐标。
+- 同一地图对同一目标的多条未归档投放合并为一条关联：保留开启的那条（其次最近更新），其余归档。
+- 原投放保留 ID、名称、状态、标签和挂载内容，只清除坐标与高度；原始行保存在 `migration_archive.anchor_location_source`。挂载内容自身的坐标不变。
+- 迁移先于读取目标坐标的 Web 版本执行；小程序接口不变，无需配套发布。
+
 ## 验证
 
-默认回归中的 `scripts/test-anchor-references.ts` 覆盖参考图顺序与版本，`scripts/test-anchor-attachments.ts` 覆盖关联与解除时的投放状态；集成测试 `scripts/test-content-model-services.ts` 检查换图后各合集的候选更新。它们不验证真机识别效果，联调仍需现场正负照片和小程序命中后的投放展示。
+默认回归中的 `scripts/test-anchor-references.ts` 覆盖参考图顺序与版本，`scripts/test-anchor-attachments.ts` 覆盖关联与解除时的投放状态；集成测试 `scripts/test-content-model-services.ts` 检查换图后各合集的候选更新，以及目标坐标、关联唯一性、暂停与挂载规则；`scripts/test-anchor-owned-locations-migration.ts` 覆盖坐标迁移的冲突、取值、关联合并、快照和重复执行。它们不验证真机识别效果，联调仍需现场正负照片和小程序命中后的投放展示。

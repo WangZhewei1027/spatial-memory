@@ -7,7 +7,7 @@ import { isLockConflict, placementApi } from "../lib/content-api";
 import { errorMessage } from "../lib/content-errors";
 import type { IntegrationT } from "../lib/integration-text";
 import { usePlacementStore, type MapPoint } from "../lib/placement-store";
-import { focusPayload, type ViewerPlacementItem } from "../lib/placement-to-viewer";
+import { focusPayload, placementFileType, type ViewerPlacementItem } from "../lib/placement-to-viewer";
 
 /** Drag result from the viewer; `assetId` is the id we sent = a Placement id. */
 interface ViewerMove {
@@ -86,6 +86,12 @@ export function usePlacementViewer({ iframeRef, items, mapCenter, canWrite, tx }
       if (moves.some((move) => latest.current.items.some((item) => item.id === move.assetId && item.activityPlacementId))) {
         snapBack();
         toast.info(t("activities.moveHint"));
+        return;
+      }
+      // A recognition target's coordinate belongs to the target, not to this map.
+      if (rows.some((row) => row.placement && placementFileType(row.placement) === "anchor")) {
+        snapBack();
+        toast.info(t("contentModel.integration.map.anchorLocation.moveHint"));
         return;
       }
       if (rows.some((row) => !row.placement || !writable(row.placement))) {

@@ -1063,7 +1063,19 @@
     "addImages": "Add reference images",
     "saving": "Saving reference images…",
     "maxImages": "Limit of {{max}} reached",
-    "childrenHint": "These assets appear after the target is recognized."
+    "childrenHint": "These assets appear after the target is recognized.",
+    "location": {
+      "title": "Recognition spot",
+      "hint": "Reference images include the target's surroundings, so each recognition target belongs to one spot. The mini-program compares its reference images only near this coordinate (75–200 m, depending on GPS accuracy), and every map associated with it uses the same coordinate. Create another target for the same-looking object somewhere else.",
+      "help": "About the recognition spot",
+      "missing": "No coordinate yet, so the mini-program cannot recognize this target. Pick a spot on the map or enter coordinates, then save.",
+      "marker": "Recognition target",
+      "mapTitle": "Recognition spot map",
+      "mapHint": "Click the map or drag the marker, then save.",
+      "invalid": "Enter a valid longitude (-180 to 180) and latitude (-90 to 90), or clear both.",
+      "save": "Save spot",
+      "reset": "Discard changes"
+    }
   },
   "sceneEditor": {
     "heading": "Scene editor",
@@ -1194,7 +1206,8 @@
     },
     "badge": {
       "archived": "Archived",
-      "fileMissing": "File missing"
+      "fileMissing": "File missing",
+      "locationMissing": "No spot set"
     },
     "filter": {
       "type": "Type",
@@ -1297,7 +1310,6 @@
     },
     "placement": {
       "status": {
-        "draft": "Draft",
         "active": "Active",
         "paused": "Paused",
         "archived": "Archived"
@@ -1444,7 +1456,7 @@
         "back": "Back to recognition targets",
         "edit": "Edit recognition target",
         "mapAssociations": "Attachments in this map",
-        "editPlacement": "Edit placement location and status",
+        "editPlacement": "Edit association",
         "emptyTitle": "No recognition targets yet",
         "emptyBody": "Upload a reference image, then place the target on a map.",
         "viewerBody": "Recognition targets created by your team appear here.",

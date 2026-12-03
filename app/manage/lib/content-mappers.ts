@@ -81,6 +81,7 @@ export function toWorkbenchAsset(asset: AssetDto, people?: ReadonlyMap<string, C
     updatedAt: asset.updated_at,
     updatedBy: asset.created_by ? people?.get(asset.created_by) ?? null : null,
     fileMissing: isFileMissing(asset),
+    locationMissing: asset.file_type === "anchor" && !asset.location,
   };
 }
 

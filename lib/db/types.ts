@@ -119,6 +119,7 @@ export interface Asset {
   created_by: string | null;
   file_type: string;
   id: Generated<string>;
+  location: string | null;
   lock_version: Generated<number>;
   maintained_by: string | null;
   name: string | null;

@@ -3,8 +3,9 @@ import type { DependencyImpact, DependencyItem, PlacementStatus } from "@/lib/co
 import { type Executor } from "@/lib/content-model/tx.server";
 import "server-only";
 
+// Legacy `draft` rows read as `paused`, as in placement DTOs.
 const asStatus = (value: string): PlacementStatus =>
-  value === "active" || value === "paused" || value === "archived" ? value : "draft";
+  value === "active" || value === "archived" ? value : "paused";
 
 /**
  * Everything that references the asset (scenes and

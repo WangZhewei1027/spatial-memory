@@ -8,6 +8,7 @@ import type { PlacementDto } from "@/lib/content-model/contracts";
 import { Archive, Copy, Loader2, MoreHorizontal, X } from "lucide-react";
 import { useState } from "react";
 import { usePlacementStore } from "../../lib/placement-store";
+import { placementFileType } from "../../lib/placement-to-viewer";
 import { CrossOrganizationDuplicateButton } from "../CrossOrganizationDuplicate";
 import { PlacementArchiveDialog } from "./PlacementArchiveDialog";
 import { PlacementActionBar } from "./PlacementActionBar";
@@ -29,7 +30,8 @@ export function PlacementEditor({ placement }: { placement: PlacementDto }) {
   const [copying, setCopying] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const editable = canWrite(placement);
-  const copyable = canCopy(placement) && !!workspaceId;
+  // A target is associated with a map at most once, so it is never copied within it.
+  const copyable = canCopy(placement) && !!workspaceId && placementFileType(placement) !== "anchor";
 
   const copy = async () => {
     if (!workspaceId) return;

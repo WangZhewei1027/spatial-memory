@@ -42,9 +42,12 @@ import { db, sql } from "@/lib/db";
 import "server-only";
 import { resolvePlacementContent, type StaticPlacementTarget } from "./content.server";
 import {
+  ANCHOR_LOCATION_FIXED,
+  asPlacementStatus,
   assertAnchorUsable,
   assertDiscoverable,
   assertPlacementWritable,
+  assertSingleAssociation,
   buildPlacementDtos,
   insertPlacementTx,
   loadPlacementRows,
@@ -58,6 +61,7 @@ import {
   renderConfigOf,
   replaceTags,
   resolveTargetForWrite,
+  storedPlacementStatuses,
   type PlacementRow,
   type ResolvedTarget,
 } from "./core.server";
@@ -72,7 +76,7 @@ export async function listWorkspacePlacements(
 ): Promise<PlacementDto[]> {
   await requireWorkspaceRead(db, actor, workspaceId);
   let query = placementQuery(db).where("p.workspace_id", "=", workspaceId);
-  if (opts.status) query = query.where("p.status", "=", opts.status);
+  if (opts.status) query = query.where("p.status", "in", storedPlacementStatuses(opts.status));
   const rows = await query.orderBy("p.updated_at", "desc").execute();
   return buildPlacementDtos(db, actor, rows);
 }
@@ -81,7 +85,7 @@ export async function listWorkspacePlacements(
 export async function listOrganizationPlacements(actor: Actor, organizationId: string, opts: { status?: PlacementStatus } = {}): Promise<PlacementDto[]> {
   await requireOrgRead(db, actor, organizationId);
   let query = placementQuery(db).where("p.organization_id", "=", organizationId);
-  if (opts.status) query = query.where("p.status", "=", opts.status);
+  if (opts.status) query = query.where("p.status", "in", storedPlacementStatuses(opts.status));
   const rows = await query.orderBy("p.updated_at", "desc").execute();
   return buildPlacementDtos(db, actor, rows);
 }
@@ -268,14 +272,18 @@ export async function updatePlacement(actor: Actor, placementId: string, body: J
       }
       resolved = next;
     }
-    const status = fields.status ?? (row.status as PlacementStatus);
+    const status = fields.status ?? asPlacementStatus(row.status);
+    const association = resolved.fileType === "anchor";
+    if (association && fields.location) throw invalid(ANCHOR_LOCATION_FIXED);
+    if (association && status !== "archived" && asPlacementStatus(row.status) === "archived")
+      await assertSingleAssociation(trx, row.workspace_id, row.asset_id ?? "", row.id);
     const location: GeoPointInput | null =
       fields.location !== undefined ? fields.location : row.longitude !== null && row.latitude !== null ? { longitude: row.longitude, latitude: row.latitude, altitude: row.altitude } : null;
     const anchorId = fields.anchorId !== undefined ? fields.anchorId : row.anchor_id;
     assertDiscoverable(status, location, anchorId, resolved);
     if (fields.anchorId) await assertAnchorUsable(trx, fields.anchorId, access);
     if (fields.name !== undefined) changes.name = fields.name;
-    if (fields.location !== undefined) {
+    if (fields.location !== undefined && !association) {
       changes.location = fields.location ? pointSql(fields.location) : null;
       changes.altitude = fields.location?.altitude ?? null;
     }
@@ -337,6 +345,7 @@ export async function movePlacements(actor: Actor, body: JsonRecord): Promise<Pl
     for (const move of [...moves].sort((a, b) => a.placementId.localeCompare(b.placementId))) {
       const row = await lockPlacement(trx, move.placementId);
       checkLockVersion(move.expected, row.lock_version, "投放");
+      if ((await describeTarget(trx, row)).fileType === "anchor") throw invalid(ANCHOR_LOCATION_FIXED);
       await trx
         .updateTable("placement")
         .set((eb) => ({ location: pointSql(move.point), altitude: move.point.altitude, lock_version: eb("lock_version", "+", 1), updated_by: actor.userId, updated_at: sql<Date>`now()` }))
@@ -397,18 +406,20 @@ export async function copyPlacement(actor: Actor, placementId: string, body: Jso
       row.asset_id ? { kind: "asset", assetId: row.asset_id } : { kind: "scene", sceneId: row.scene_id ?? "" },
     );
     const sourcePoint = row.longitude !== null && row.latitude !== null ? { longitude: row.longitude, latitude: row.latitude, altitude: row.altitude } : null;
-    const location = explicitLocation !== undefined ? explicitLocation : sourcePoint ? offsetPoint(sourcePoint, offset) : null;
+    // An association never carries a coordinate; the copy reads its target's own.
+    const association = resolved.fileType === "anchor";
+    const location = explicitLocation !== undefined ? explicitLocation : sourcePoint && !association ? offsetPoint(sourcePoint, offset) : null;
     const anchorId = row.anchor_id && (target.workspace.id === row.workspace_id || (await anchorInScope(trx, row.anchor_id, target))) ? row.anchor_id : null;
-    const status: PlacementStatus = row.status === "archived" ? "draft" : (row.status as PlacementStatus);
+    const status: PlacementStatus = row.status === "archived" ? "paused" : asPlacementStatus(row.status);
     const discoverable =
-      status !== "active" ||
+      status !== "active" || association ||
       ((!!location || !!anchorId) && !(resolved.kind === "scene" && resolved.instanceCount === 0));
     const id = await insertPlacementTx(trx, actor, target, resolved, {
       name,
       location,
       anchorId,
       storedRenderConfig: renderConfigOf(row.render_config),
-      status: discoverable ? status : "draft",
+      status: discoverable ? status : "paused",
     });
     if (target.workspace.id === row.workspace_id) {
       const tags = await trx.selectFrom("placement_tag").select("tag_id").where("placement_id", "=", row.id).execute();

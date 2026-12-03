@@ -99,7 +99,7 @@ async function main() {
     assert.notEqual(own.document.content.assets.model.assetId, ids.asset);
     await saveScene(foreign, created.id, { name: "Edited copy", expectedLockVersion: own.lock_version });
     const mapCopy = (await copy({ ...intent, sourceType: "collection", sourceId: ids.collection, idempotencyKey: randomUUID() }, 201)).data.id;
-    assert.equal((await db.selectFrom("placement").select("status").where("workspace_id", "=", mapCopy).executeTakeFirstOrThrow()).status, "draft");
+    assert.equal((await db.selectFrom("placement").select("status").where("workspace_id", "=", mapCopy).executeTakeFirstOrThrow()).status, "paused");
 
     session(f.users.editor);
     await copy({ ...intent, sourceType: "asset", sourceId: ids.asset, targetOrganizationId: official, idempotencyKey: randomUUID() }, 400);

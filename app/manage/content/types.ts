@@ -14,7 +14,7 @@ export type ContentAssetType =
 
 export type ContentLifecycle = "active" | "archived";
 export type AssetOrigin = "team_upload" | "public_submission" | "legacy";
-export type PlacementStatus = "draft" | "active" | "paused" | "archived";
+export type PlacementStatus = "active" | "paused" | "archived";
 
 export interface ContentPerson {
   id: string;
@@ -47,6 +47,8 @@ export interface WorkbenchItem {
   placementCount?: number;
   activePlacementCount?: number | null;
   fileMissing?: boolean;
+  /** Recognition targets without their own coordinate cannot be recognized (ADR 0002). */
+  locationMissing?: boolean;
 }
 
 export interface WorkbenchFilters {

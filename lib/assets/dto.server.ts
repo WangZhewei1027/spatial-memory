@@ -11,6 +11,7 @@ import {
   type AssetPayload,
   type AssetResourceDto,
   type AssetVisibility,
+  type GeoCoordinateDto,
   type ResourceRole,
 } from "@/lib/content-model/contracts";
 import {
@@ -108,6 +109,15 @@ async function usageCounts(exec: Executor, assetIds: string[]): Promise<Map<stri
   return new Map(rows.map((row) => [row.asset_id, Number(row.n)]));
 }
 
+/** The single coordinate of each recognition target that has one (ADR 0002). */
+export async function anchorLocations(exec: Executor, assetIds: string[]): Promise<Map<string, GeoCoordinateDto>> {
+  if (!assetIds.length) return new Map();
+  const rows = await exec.selectFrom("asset")
+    .select(["id", sql<number>`ST_X(location)`.as("longitude"), sql<number>`ST_Y(location)`.as("latitude")])
+    .where("id", "in", assetIds).where("location", "is not", null).execute();
+  return new Map(rows.map((row) => [row.id, { longitude: row.longitude, latitude: row.latitude }]));
+}
+
 /**
  * Asset DTOs with capability flags, current content and usage count. Rows of
  * organizations the caller does not belong to are dropped; inside the team
@@ -130,12 +140,14 @@ export async function buildAssetDtos(
     if (access) orgAccess.set(orgId, access);
   }
   const maintainerIds = [...new Set(rows.map((row) => row.maintained_by).filter((id): id is string => !!id))];
-  const [usage, contents, maintainers] = await Promise.all([
+  const anchorIds = rows.filter((row) => row.file_type === "anchor").map((row) => row.id);
+  const [usage, contents, maintainers, locations] = await Promise.all([
     usageCounts(exec, ids),
     loadAssetContents(exec, ids),
     maintainerIds.length
       ? exec.selectFrom("users").select(["user_id", "name", "email"]).where("user_id", "in", maintainerIds).execute()
       : Promise.resolve([]),
+    anchorLocations(exec, anchorIds),
   ]);
   const maintainerById = new Map(maintainers.map((m) => [m.user_id, m]));
   const out: AssetDto[] = [];
@@ -169,6 +181,7 @@ export async function buildAssetDtos(
       updated_at: content.updated_at,
       archived_at: toIso(row.archived_at),
       usage_count: usage.get(row.id) ?? 0,
+      location: locations.get(row.id) ?? null,
       capabilities: assetCapabilities(access, usable),
     });
   }

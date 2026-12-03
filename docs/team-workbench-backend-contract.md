@@ -16,7 +16,7 @@ Asset visibility, maintainer and origin collection are metadata, not permission 
 | --- | --- |
 | `GET/POST /api/organizations/[id]/assets` | List/create team assets, no collection required |
 | `GET /api/collections/[id]/assets` | Team catalog with usability capabilities for this collection |
-| `GET/PATCH/DELETE /api/assets/[id]` | Read, edit identity/content, archive; anchors use the same model |
+| `GET/PATCH/DELETE /api/assets/[id]` | Read, edit identity/content, archive; anchors use the same model and also own `location` |
 | `GET /api/assets/[id]/usage` | Team-visible scene, placement and activity-point dependencies |
 | `POST /api/assets/[id]/duplicate` | Create a team-owned copy |
 | `GET/POST /api/organizations/[id]/scenes` | List/create independent team scenes |
@@ -49,7 +49,8 @@ The result is `{ data: { id, sourceType, organizationId, created } }`, with HTTP
 - Scenes copy their saved document, duplicate every referenced asset, rewrite all asset aliases and rebuild `scene_asset_ref` in the target team.
 - Activities copy their definition, points and image/reward assets. Standalone copies have no map association or participation records.
 - Collections copy map settings, tags, non-archived content placements, non-archived activity associations and their dependencies. Ordinary placement states and anchor bindings are preserved; new activity associations start paused and refer to new activities.
-- Standalone placements copy their target content, tags and recognition dependency, including an active anchor placement in the destination map when required.
+- Standalone placements copy their target content, tags and recognition dependency, including the target's association (enabled or paused) in the destination map when required.
+- A copied recognition target keeps its own coordinate; associations never carry one.
 
 Organization memberships, participant history, upload receipts, old audits and derived recognition caches are not copied. The operation writes its own audit entry. No schema migration or mini-program protocol change is required.
 
@@ -67,7 +68,7 @@ Migration `20261118000000_official_templates.sql` creates a new team named 官�
 
 A thumbnail is `{ kind: "image" | "video", url }` or `null`. The catalog prioritizes the manual cover. Assets can fall back to an existing thumbnail resource. Scenes and maps without a manual cover return `null`. The manual cover has its own concurrency counter and file retention. Saving it leaves the scene document, map settings and normal playback alone.
 
-Template copies use the [cross-team duplication](#cross-team-duplication) rules, including new team-owned dependencies and fresh IDs. A map template includes draft and paused content placements as well as active ones. Copied activity links start paused. Template display media stays with the official item. The destination uses its ordinary team editors. QR playback and map discovery continue to use the existing mini-program contracts in both teams.
+Template copies use the [cross-team duplication](#cross-team-duplication) rules, including new team-owned dependencies and fresh IDs. A map template includes paused content placements as well as active ones. Copied activity links start paused. Template display media stays with the official item. The destination uses its ordinary team editors. QR playback and map discovery continue to use the existing mini-program contracts in both teams.
 
 ## Consistency
 
@@ -75,7 +76,9 @@ Asset/scene/placement writes require `expectedLockVersion` (428 if missing, 409 
 
 Collection DTOs include `miniapp_config` and `config_lock_version`. Updating settings submits the complete four-field `miniappConfig` with `expectedLockVersion` equal to that configuration counter (428 if missing, 409 if stale). A team writer may edit an open map; archived teams/maps and viewers cannot write. The transaction locks the team and map, validates the version, saves settings and increments the counter. Rename/description-only updates leave settings and their counter unchanged. Settings never inherit subsequent team changes; defaults, migration and the public whitelist are documented in [mini-program API](miniapp-api.md#每个地图合集的小程序设置).
 
-Placements target `{kind:"asset", assetId}` or `{kind:"scene", sceneId}`. Scene resource aliases use `{assetId}` in schema 6; playback compiles to schema 4/5 for model scenes, 7 for presentation/media, 8 for opacity/volume automation or spatial audio, 9 for an explicit viewer position, and 10 for explicit scene lighting (see [scene-asset.md](scene-asset.md)). All asset references resolve current content, including every saved scene; asset edits require no placement upgrade or scene publication. Public discovery reads active placements in open teams and collections, with stable placement IDs.
+Placements target `{kind:"asset", assetId}` or `{kind:"scene", sceneId}`. Scene resource aliases use `{assetId}` in schema 6; playback compiles to schema 4/5 for model scenes, 7 for presentation/media, 8 for opacity/volume automation or spatial audio, 9 for an explicit viewer position, and 10 for explicit scene lighting (see [scene-asset.md](scene-asset.md)). All asset references resolve current content, including every saved scene; asset edits require no placement upgrade or scene publication. Public discovery reads active placements in open teams and collections, with stable placement IDs. Content placement status is `active`, `paused` or `archived`; an active placement needs GPS or a recognition target, so a placement without either is paused (including when its last target is detached or a copy cannot be discovered). Legacy `draft` rows read, filter and copy as `paused`; writes reject `draft`.
+
+Recognition targets own one coordinate ([ADR 0002](adr/0002-recognition-target-locations.md)). `AssetDto.location` is `{longitude, latitude}` or null for `anchor` assets (null for every other type); `PATCH /api/assets/[id]` accepts `location` only for anchors, with the same permission as other target edits, and a coordinate-only change keeps `updated_at` and the reference version. A placement whose target is an anchor is the map association: it stores no coordinate, its `PlacementDto.location` is the target's coordinate (altitude null) for display, and create, update, move and copy reject a coordinate for it. A collection has at most one enabled or paused association per target; creating, copying or restoring a second one fails with `VALIDATION_FAILED`. An association may be active before its target has a coordinate. `anchorId` accepts targets associated with the placement's collection, enabled or paused.
 
 Managed resources come from receipts or authorized `fromAssetId` sources. Receipt purpose is `asset`. Retention checks current resources, live receipts, reference features, derived audio and migration holds. Anchor features use the asset ID; changing its reference image invalidates existing and in-flight descriptors.
 

@@ -1,14 +1,14 @@
 import "server-only";
 import { db, sql } from "@/lib/db";
 import { insertSceneTx, parseDocument } from "@/lib/scene/service.server";
-import { insertPlacementTx, resolveTargetForWrite } from "@/lib/placements/core.server";
+import { asPlacementStatus, insertPlacementTx, resolveTargetForWrite } from "@/lib/placements/core.server";
 import { lockObjectKeys } from "@/lib/storage/retention.server";
 import { mediaKeysInText } from "@/lib/storage/public-url";
 import {
   lockOrgForWrite, lockWorkspaceForWrite, requireOrgWrite, requireWorkspaceEdit,
   type Actor, type OrgAccess, type WorkspaceAccess,
 } from "./access.server";
-import type { PlacementRenderConfig, PlacementStatus } from "./contracts";
+import type { PlacementRenderConfig } from "./contracts";
 import {
   DUPLICATE_CONTENT_SOURCE_TYPES,
   type DuplicateContentRequest, type DuplicateContentResult, type DuplicateContentSourceType,
@@ -81,6 +81,8 @@ class DuplicateGraph {
     const created = await this.trx.insertInto("asset").values({
       organization_id: this.target.org.id, origin_workspace_id: this.workspace?.workspace.id ?? null,
       name: name ?? source.name, file_type: source.file_type, payload: JSON.stringify(source.payload),
+      // PostgreSQL's stored EWKB is passed back as a typed geometry parameter.
+      location: source.location === null ? null : sql<string>`${source.location}::geometry`,
       visibility: source.visibility, origin: "team_upload", state: "active",
       maintained_by: this.actor.userId, created_by: this.actor.userId,
     }).returning("id").executeTakeFirstOrThrow();
@@ -188,8 +190,8 @@ class DuplicateGraph {
       anchorId = await this.asset(source.anchor_id);
       const anchorPlacement = await this.trx.selectFrom("placement").select("id")
         .where("workspace_id", "=", source.workspace_id).where("asset_id", "=", source.anchor_id)
-        .where("status", "=", "active").orderBy("id").executeTakeFirst();
-      if (!anchorPlacement) throw invalid("来源识别目标必须已在来源合集中有效投放");
+        .where("status", "!=", "archived").orderBy("id").executeTakeFirst();
+      if (!anchorPlacement) throw invalid("来源识别目标必须已关联到来源合集");
       await this.placement(anchorPlacement.id);
     }
     const target = source.asset_id
@@ -206,7 +208,7 @@ class DuplicateGraph {
         longitude: source.longitude, latitude: source.latitude, altitude: source.altitude,
       },
       anchorId, storedRenderConfig: source.render_config as PlacementRenderConfig,
-      status: source.status as PlacementStatus, tagIds,
+      status: asPlacementStatus(source.status), tagIds,
     });
     this.placements.set(sourceId, id);
     this.visitingPlacements.delete(sourceId);

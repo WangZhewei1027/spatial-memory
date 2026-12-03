@@ -7,6 +7,7 @@ import {
 } from "@/lib/content-model/access.server";
 import type {
   AssetFileType,
+  GeoCoordinateDto,
   GeoPointInput,
   PlacementDto,
   PlacementRenderConfig,
@@ -16,16 +17,21 @@ import type {
   SceneState,
 } from "@/lib/content-model/contracts";
 import { ContentError, archived, invalid, notFound } from "@/lib/content-model/errors";
-import { isRecord, isUuid, optionalString, requireNumber, requireUuid } from "@/lib/content-model/input";
+import { isRecord, isUuid, optionalString, rejectUnknown, requireNumber, requireUuid } from "@/lib/content-model/input";
 import { parseRenderConfig } from "@/lib/content-model/payload";
-import { toIsoRequired, type Executor, type Trx } from "@/lib/content-model/tx.server";
+import { lockKeys, toIsoRequired, type Executor, type Trx } from "@/lib/content-model/tx.server";
 import { sql } from "@/lib/db";
 import "server-only";
 
-export const PLACEMENT_STATUSES: readonly PlacementStatus[] = ["draft", "active", "paused", "archived"];
+export const PLACEMENT_STATUSES: readonly PlacementStatus[] = ["active", "paused", "archived"];
 
+/** Reads a stored status; legacy `draft` rows (no longer written) read as `paused`. */
 export const asPlacementStatus = (value: string): PlacementStatus =>
-  value === "active" || value === "paused" || value === "archived" ? value : "draft";
+  value === "active" || value === "archived" ? value : "paused";
+
+/** Stored values matching a status filter; `paused` also matches legacy `draft` rows. */
+export const storedPlacementStatuses = (status: PlacementStatus): string[] =>
+  status === "paused" ? ["paused", "draft"] : [status];
 
 // ───────────────────────── input parsing ─────────────────────────
 
@@ -37,6 +43,17 @@ export function parseGeoPoint(value: unknown, field = "location"): GeoPointInput
     longitude: requireNumber(value.longitude, `${field}.longitude`, -180, 180),
     latitude: requireNumber(value.latitude, `${field}.latitude`, -90, 90),
     altitude,
+  };
+}
+
+/** A recognition target's own coordinate (ADR 0002): longitude and latitude only. */
+export function parseCoordinate(value: unknown, field = "location"): GeoCoordinateDto | null {
+  if (value === null) return null;
+  if (!isRecord(value)) throw invalid(`${field} 必须是对象或 null`);
+  rejectUnknown(value, ["longitude", "latitude"], `${field} `);
+  return {
+    longitude: requireNumber(value.longitude, `${field}.longitude`, -180, 180),
+    latitude: requireNumber(value.latitude, `${field}.latitude`, -90, 90),
   };
 }
 
@@ -111,22 +128,41 @@ export async function resolveTargetForWrite(
 
 }
 
-/** Active placements need a discovery path the runtime supports (GPS or anchor). */
+/**
+ * Active placements need a discovery path the runtime supports (GPS or anchor).
+ * A recognition-target association is its own discovery path: it may be active
+ * before the target has a coordinate, and the editors mark it incomplete.
+ */
 export function assertDiscoverable(status: PlacementStatus, location: GeoPointInput | null, anchorId: string | null, target: ResolvedTarget): void {
-  if (status !== "active") return;
+  if (status !== "active" || target.fileType === "anchor") return;
   if (target.kind === "scene" && target.instanceCount === 0) throw invalid("空场景不能创建有效投放，请先添加对象并保存");
   if (!location && !anchorId) throw invalid("有效投放必须设置 GPS 位置或识别目标");
 }
 
-/** A recognition target must have an active placement in this collection. */
+/**
+ * Content can be mounted on a recognition target associated with this collection,
+ * enabled or paused. A paused association or a target without a coordinate keeps
+ * the content out of the mini-program; the editor says so instead of refusing.
+ */
 export async function assertAnchorUsable(trx: Executor, anchorId: string, target: WorkspaceAccess): Promise<void> {
   const anchor = await trx.selectFrom("asset as a")
     .innerJoin("placement as p", "p.asset_id", "a.id")
     .select("a.id").where("a.id", "=", anchorId).where("a.file_type", "=", "anchor")
     .where("a.organization_id", "=", target.workspace.organization_id)
-    .where("p.workspace_id", "=", target.workspace.id).where("p.status", "=", "active")
+    .where("p.workspace_id", "=", target.workspace.id).where("p.status", "!=", "archived")
     .executeTakeFirst();
-  if (!anchor) throw invalid("识别目标必须是本合集已投放的匹配点");
+  if (!anchor) throw invalid("识别目标必须已关联到本合集");
+}
+
+export const ANCHOR_LOCATION_FIXED = "识别目标的坐标在识别目标中设置，地图关联不保存坐标";
+
+/** One enabled or paused association per collection and recognition target (ADR 0002). */
+export async function assertSingleAssociation(trx: Trx, workspaceId: string, assetId: string, exceptPlacementId: string | null = null): Promise<void> {
+  await lockKeys(trx, [`anchor-association:${workspaceId}:${assetId}`]);
+  let query = trx.selectFrom("placement").select("id")
+    .where("workspace_id", "=", workspaceId).where("asset_id", "=", assetId).where("status", "!=", "archived");
+  if (exceptPlacementId) query = query.where("id", "!=", exceptPlacementId);
+  if (await query.executeTakeFirst()) throw invalid("该识别目标已关联到本合集");
 }
 
 export async function replaceTags(trx: Trx, placementId: string, workspaceId: string, tagIds: string[]): Promise<void> {
@@ -173,6 +209,10 @@ export async function insertPlacementTx(
   const location = fields.location ?? null;
   const anchorId = fields.anchorId ?? null;
   const renderConfig: PlacementRenderConfig = fields.storedRenderConfig ?? parseRenderConfig(fields.renderConfig, resolved.fileType);
+  if (resolved.fileType === "anchor") {
+    if (location) throw invalid(ANCHOR_LOCATION_FIXED);
+    if (status !== "archived") await assertSingleAssociation(trx, target.workspace.id, resolved.assetId ?? "");
+  }
   assertDiscoverable(status, location, anchorId, resolved);
   if (anchorId) await assertAnchorUsable(trx, anchorId, target);
   const row = await trx
@@ -269,7 +309,9 @@ export async function buildPlacementDtos(
   const assetIds = rows.map((r) => r.asset_id).filter((id): id is string => !!id);
   const sceneIds = rows.map((r) => r.scene_id).filter((id): id is string => !!id);
   const [assets, scenes, tags] = await Promise.all([
-    assetIds.length ? exec.selectFrom("asset").select(["id", "name", "file_type", "state", "lock_version"]).where("id", "in", assetIds).execute() : Promise.resolve([]),
+    assetIds.length ? exec.selectFrom("asset").select(["id", "name", "file_type", "state", "lock_version",
+      sql<number | null>`ST_X(location)`.as("longitude"), sql<number | null>`ST_Y(location)`.as("latitude")])
+      .where("id", "in", assetIds).execute() : Promise.resolve([]),
     sceneIds.length ? exec.selectFrom("scene").select(["id", "name", "workspace_id", "state"])
       .where("id", "in", sceneIds).execute() : Promise.resolve([]),
     exec.selectFrom("placement_tag").select(["placement_id", "tag_id"]).where("placement_id", "in", ids).execute(),
@@ -281,6 +323,7 @@ export async function buildPlacementDtos(
 
   return rows.map((row): PlacementDto => {
     let target: PlacementTargetDto;
+    let location = row.longitude !== null && row.latitude !== null ? { longitude: row.longitude, latitude: row.latitude, altitude: row.altitude } : null;
     if (row.asset_id) {
       const v = assetById.get(row.asset_id);
       target = {
@@ -288,6 +331,8 @@ export async function buildPlacementDtos(
         file_type: asFileType(v?.file_type ?? "document"), asset_state: v?.state === "archived" ? "archived" : "active",
         asset_lock_version: v?.lock_version ?? 0,
       };
+      // An association shows its target's own coordinate, read-only here.
+      if (v?.file_type === "anchor") location = v.longitude !== null && v.latitude !== null ? { longitude: v.longitude, latitude: v.latitude, altitude: null } : null;
     } else {
       const r = sceneById.get(row.scene_id ?? "");
       target = {
@@ -304,7 +349,7 @@ export async function buildPlacementDtos(
       workspace_name: own?.canRead ? own?.workspace.name ?? null : null,
       name: row.name,
       target,
-      location: row.longitude !== null && row.latitude !== null ? { longitude: row.longitude, latitude: row.latitude, altitude: row.altitude } : null,
+      location,
       anchor_id: row.anchor_id,
       render_config: renderConfigOf(row.render_config),
       status: asPlacementStatus(row.status),

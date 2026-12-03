@@ -24,12 +24,14 @@ export async function findNearbyAnchors(
   gps: { latitude: number; longitude: number; radius: number },
 ): Promise<Candidate[]> {
   const point = sql`ST_SetSRID(ST_MakePoint(${gps.longitude}::float8, ${gps.latitude}::float8),4326)::geography`;
-  // Reference images in ordinal order; legacy anchors without one fall back to their primary file.
+  // A target is a candidate through an enabled association in this map and is
+  // located by its own coordinate (ADR 0002). Reference images in ordinal order;
+  // legacy anchors without one fall back to their primary file.
   const { rows } = await sql<Omit<Candidate, "file_url" | "file_urls" | "reference_version"> & { refs: ReferenceFile[]; updated_at: Date }>`
     select * from (
-      select distinct on (p.asset_id) p.asset_id id,a.id asset_id,coalesce(p.name,a.name,'') name,
+      select distinct on (a.id) a.id id,a.id asset_id,coalesce(p.name,a.name,'') name,
         r.refs,a.updated_at,a.payload->'attributes' metadata,
-        ST_Distance(p.location::geography,${point}) distance_meters
+        ST_Distance(a.location::geography,${point}) distance_meters
       from placement p join asset a on a.id=p.asset_id
       join workspace w on w.id=p.workspace_id join organization o on o.id=p.organization_id
       join lateral (
@@ -41,9 +43,9 @@ export async function findNearbyAnchors(
           and (ar.role='reference' or ar.ordinal=0)
       ) r on r.refs is not null
       where p.workspace_id=${workspaceId}::uuid and a.file_type='anchor' and p.status='active'
-        and w.archived_at is null and o.archived_at is null and p.location is not null
-        and ST_DWithin(p.location::geography,${point},${Math.min(gps.radius,200)}::float8)
-      order by p.asset_id,distance_meters
+        and w.archived_at is null and o.archived_at is null and a.location is not null
+        and ST_DWithin(a.location::geography,${point},${Math.min(gps.radius,200)}::float8)
+      order by a.id,p.updated_at desc,p.id
     ) candidates order by distance_meters,id limit 201
   `.execute(db);
   return rows.map(({ refs, ...row }) => {

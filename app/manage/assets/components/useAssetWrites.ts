@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AssetDetailDto, ResourceInput } from "@/lib/content-model/contracts";
+import type { AssetDetailDto, GeoCoordinateDto, ResourceInput } from "@/lib/content-model/contracts";
 import type { AssetContentInput, ContentActionResult } from "@/app/manage/content";
 import { assetApi, isLockConflict } from "@/app/manage/lib/content-api";
 import { impactLines, runContentAction } from "@/app/manage/lib/content-errors";
@@ -79,7 +79,7 @@ export function useAssetWrites(detail: Detail, tx: IntegrationT) {
   };
 
   const onAsset = (run: (assetId: string) => Promise<ContentActionResult>) => (asset ? run(asset.id) : Promise.resolve(failed()));
-  const update = (fields: { name?: string; state?: "active" }) =>
+  const update = (fields: { name?: string; state?: "active"; location?: GeoCoordinateDto | null }) =>
     onAsset((assetId) => write((lock) => assetApi.update(assetId, { expectedLockVersion: lock, ...fields }), detail.applyAsset));
 
   return {
@@ -101,6 +101,8 @@ export function useAssetWrites(detail: Detail, tx: IntegrationT) {
       return write(async (lock) => assetApi.update(asset.id, { payload: asset.payload, resources: await build(asset), expectedLockVersion: lock }), detail.applyAsset);
     },
     rename: (name: string) => update({ name }),
+    /** A recognition target's own coordinate; every associated map reads it. */
+    setLocation: (location: GeoCoordinateDto | null) => update({ location }),
     restore: async () => {
       const result = await update({ state: "active" });
       if (result.ok) setArchiveImpact(null);

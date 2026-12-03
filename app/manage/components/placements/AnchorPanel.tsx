@@ -16,6 +16,7 @@ import { errorMessage } from "../../lib/content-errors";
 import { usePlacementStore } from "../../lib/placement-store";
 import { placementDisplayName, placementFileType } from "../../lib/placement-to-viewer";
 import { MatchingPointAttachments } from "../AssetEditor/MatchingPointAttachments";
+import { AnchorLocationSummary } from "./AnchorLocationSummary";
 import { usePlacementMap } from "./PlacementMapContext";
 import { anchorChangeRequest } from "./placement-utils";
 
@@ -32,6 +33,8 @@ export function AnchorPanel({ anchorId }: { anchorId: string }) {
   const [attaching, setAttaching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const associations = useMemo(() => placements.filter((p) => p.target.kind === "asset" && p.target.asset_id === anchorId && p.status !== "archived"), [placements, anchorId]);
+  const paused = associations.length > 0 && associations.every((p) => p.status !== "active");
   const children = useMemo(() => placements.filter((placement) => placement.anchor_id === anchorId && placement.status !== "archived"), [placements, anchorId]);
   const available = useMemo(
     () => placements.filter((placement) => !placement.anchor_id && placement.status !== "archived" && canWrite(placement) && placementFileType(placement) !== "anchor"),
@@ -47,12 +50,12 @@ export function AnchorPanel({ anchorId }: { anchorId: string }) {
     setAttaching(true);
     setError(null);
     try {
-      const { request, draftedOnDetach } = anchorChangeRequest(placement, next);
+      const { request, pausedOnDetach } = anchorChangeRequest(placement, next);
       const updated = await placementApi.update(placement.id, request);
       const store = usePlacementStore.getState();
       store.upsertPlacements([updated]);
-      if (draftedOnDetach) {
-        store.setNotice({ tone: "warning", message: tx("contentModel.integration.map.anchors.detachedToDraft", { name: placementDisplayName(updated) }) });
+      if (pausedOnDetach) {
+        store.setNotice({ tone: "warning", message: tx("contentModel.integration.map.anchors.detachedToPaused", { name: placementDisplayName(updated) }) });
       }
     } catch (failure) {
       setError(errorMessage(failure, tx));
@@ -78,7 +81,9 @@ export function AnchorPanel({ anchorId }: { anchorId: string }) {
       </div>
       <div className="space-y-3 p-2">
         {!anchor && <ContentNotice title={tx("contentModel.integration.map.anchors.missing")} />}
-        {placements.filter((p) => p.target.kind === "asset" && p.target.asset_id === anchorId && p.status !== "archived").map((p) => (
+        {(anchor || associations[0]) && <AnchorLocationSummary assetId={anchorId} location={anchor ? anchor.location ?? null : associations[0].location} />}
+        {paused && <ContentNotice tone="warning" title={tx("contentModel.integration.map.anchors.associationPaused")} />}
+        {associations.map((p) => (
           <Button key={p.id} variant="outline" size="sm" className="w-full" onClick={() => usePlacementStore.getState().selectPlacement(p.id)}>{t("contentModel.library.anchor.editPlacement")}</Button>
         ))}
           <MatchingPointAttachments

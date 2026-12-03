@@ -124,7 +124,10 @@ async function main() {
     assert.deepEqual(points[0], { id: id(40), state: "active", longitude: 121.5, latitude: 31.2, image_asset_id: id(90), reward_asset_id: id(90) });
     assert.deepEqual(points.map((point) => point.state), ["active", "archived", "archived", "archived", "active", "archived"]);
     assert.equal(points[4].longitude, null, "Unplaced point has no invented coordinate");
-    for (const [table, rows] of Object.entries(preserved)) assert.deepEqual(await snapshot(table), rows, "Records and ordinary content remain byte-for-byte identical");
+    // Columns added by later migrations (the recognition-target coordinate, ADR 0002) are not part of this upgrade.
+    const laterColumns: Record<string, string[]> = { asset: ["location"] };
+    const current = async (table: string) => (await client.query(`select to_jsonb(t) - $1::text[] row from ${table} t order by (to_jsonb(t) - $1::text[])::text`, [laterColumns[table] ?? []])).rows.map((r) => r.row);
+    for (const [table, rows] of Object.entries(preserved)) assert.deepEqual(await current(table), rows, "Records and ordinary content remain byte-for-byte identical");
     for (const [table, rows] of Object.entries(sourceRows)) {
       const archive = (await client.query("select row_data from migration_archive.activity_location_source where source_table=$1 order by row_data::text", [table])).rows.map((row) => row.row_data);
       assert.deepEqual(archive, rows, "Every obsolete source row is fully retained");

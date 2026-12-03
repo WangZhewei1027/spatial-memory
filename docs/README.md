@@ -9,6 +9,7 @@
 - [项目名称](project-identity.md)：仓库、包、CLI 名称与既有数据和部署的兼容标识。
 - [领域术语表](../GLOSSARY.md)：团队、地图合集、素材、活动、打卡点、活动投放和活动记录。
 - [活动独立与多地图投放](adr/0001-independent-activities.md)：活动定义、投放和参与记录的独立关系。
+- [识别目标自带唯一坐标](adr/0002-recognition-target-locations.md)：一个识别目标对应一个点位，地图只负责关联与启停。
 
 ## 内容与接口
 

@@ -22,14 +22,14 @@ export function listTabOf(placement: PlacementDto): PlacementListTab {
 /**
  * Update that attaches a placement to a recognition target, or detaches it
  * (`anchorId` null). An active placement needs GPS or a recognition target
- * to be discoverable, so detaching one without a map location also turns it
- * into a draft; `draftedOnDetach` lets the caller say so.
+ * to be discoverable, so detaching one without a map location also pauses
+ * it; `pausedOnDetach` lets the caller say so.
  */
-export function anchorChangeRequest(placement: PlacementDto, anchorId: string | null): { request: UpdatePlacementRequest; draftedOnDetach: boolean } {
-  const draftedOnDetach = anchorId === null && placement.status === "active" && !placement.location;
+export function anchorChangeRequest(placement: PlacementDto, anchorId: string | null): { request: UpdatePlacementRequest; pausedOnDetach: boolean } {
+  const pausedOnDetach = anchorId === null && placement.status === "active" && !placement.location;
   return {
-    request: { expectedLockVersion: placement.lock_version, anchorId, ...(draftedOnDetach ? { status: "draft" as const } : {}) },
-    draftedOnDetach,
+    request: { expectedLockVersion: placement.lock_version, anchorId, ...(pausedOnDetach ? { status: "paused" as const } : {}) },
+    pausedOnDetach,
   };
 }
 

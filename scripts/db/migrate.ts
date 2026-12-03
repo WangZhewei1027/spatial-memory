@@ -8,6 +8,7 @@ import { migrateTheatreScenes } from "../migrate/theatre-scenes";
 import { parseArchiveReview } from "../migrate/content-model/archive-review";
 import { ACTIVITY_MIGRATION, parseActivityReview, prepareActivityMigration } from "./activity-migration";
 import { ACTIVITY_LOCATION_MIGRATION, prepareActivityOwnedLocationsMigration } from "./activity-owned-locations";
+import { ANCHOR_LOCATION_MIGRATION, prepareAnchorOwnedLocationsMigration } from "./anchor-owned-locations";
 
 /**
  * Apply the database schema.
@@ -86,6 +87,7 @@ async function main() {
         if (file === "20261020000000_transform_scenes.sql") await migrateTransformScenes(client);
         if (file === ACTIVITY_MIGRATION) await prepareActivityMigration(client, activityReview);
         if (file === ACTIVITY_LOCATION_MIGRATION) await prepareActivityOwnedLocationsMigration(client);
+        if (file === ANCHOR_LOCATION_MIGRATION) await prepareAnchorOwnedLocationsMigration(client);
         await client.query(readFileSync(resolve("db/migrations", file), "utf8"));
         await client.query("insert into schema_migrations (name) values ($1)", [file]);
         await client.query("commit");

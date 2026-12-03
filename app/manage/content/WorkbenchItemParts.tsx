@@ -74,6 +74,7 @@ export function WorkbenchBadges({ item }: { item: WorkbenchItem }) {
     <span className="flex flex-wrap items-center gap-1">
       {archived && <ContentStatusBadge kind="archived" />}
       {item.fileMissing && <ContentStatusBadge kind="fileMissing" />}
+      {item.locationMissing && <ContentStatusBadge kind="locationMissing" />}
     </span>
   );
 }

@@ -1,22 +1,25 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Anchor } from "lucide-react";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { Input } from "@/components/ui/input";
+import { Text } from "@/components/ui/typography";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { PlacementDto, PlacementStatus } from "@/lib/content-model/contracts";
 import { FieldLabel } from "../AssetEditor/FieldLabel";
 import { PlacementFieldGroup } from "./PlacementFieldGroup";
 import { AssetTagEditor } from "../AssetEditor/fields/AssetTagEditor";
-import { placementFileType } from "../../lib/placement-to-viewer";
+import { usePlacementStore } from "../../lib/placement-store";
+import { placementDisplayName, placementFileType } from "../../lib/placement-to-viewer";
+import { AnchorLocationSummary } from "./AnchorLocationSummary";
 import { usePlacementMap } from "./PlacementMapContext";
 import { PlacementLocationFields } from "./PlacementLocationFields";
 import { PlacementRenderFields } from "./PlacementRenderFields";
 import type { FormProblem, PlacementFormValues } from "./usePlacementForm";
 
-const EDITABLE_STATUSES: PlacementStatus[] = ["active", "paused", "draft"];
+const EDITABLE_STATUSES: PlacementStatus[] = ["active", "paused"];
 const NO_ANCHOR = "__none__";
 
 interface PlacementFieldsFormProps {
@@ -30,12 +33,20 @@ interface PlacementFieldsFormProps {
 /** Fields that belong to the placement itself (not to the source content). */
 export function PlacementFieldsForm({ placement, values, editable, problem, onChange }: PlacementFieldsFormProps) {
   const { t } = useTranslation();
-  const { tx, anchors, tags, workspaceId } = usePlacementMap();
+  const { tx, tags, workspaceId } = usePlacementMap();
+  const placements = usePlacementStore((state) => state.placements);
   const id = useId();
   const type = placementFileType(placement);
-  const showAnchor = type !== "anchor";
+  const association = type === "anchor";
+  const showAnchor = !association;
   const statuses = placement.status === "archived" ? [...EDITABLE_STATUSES, "archived" as const] : EDITABLE_STATUSES;
-  const anchorKnown = !values.anchorId || anchors.some((anchor) => anchor.id === values.anchorId);
+  // Mountable targets are the ones associated with this collection, enabled or paused (ADR 0002).
+  const associations = useMemo(() => placements.filter((item) => item.workspace_id === placement.workspace_id
+    && item.target.kind === "asset" && item.target.file_type === "anchor" && item.status !== "archived"), [placements, placement.workspace_id]);
+  const mounted = values.anchorId ? associations.find((item) => item.target.kind === "asset" && item.target.asset_id === values.anchorId) ?? null : null;
+  const anchorKnown = !values.anchorId || !!mounted;
+  const hiddenReason = !showAnchor || !values.anchorId ? null
+    : !mounted ? "hiddenNotAssociated" : mounted.status !== "active" ? "hiddenPaused" : !mounted.location ? "hiddenNoLocation" : null;
 
   return (
     <div className="space-y-3">
@@ -59,18 +70,26 @@ export function PlacementFieldsForm({ placement, values, editable, problem, onCh
       </div>
       </div>
 
-      <div className="border-t pt-2"><PlacementLocationFields
-        longitude={values.longitude}
-        latitude={values.latitude}
-        altitude={values.altitude}
-        disabled={!editable}
-        onChange={onChange}
-        invalid={problem === "coordinates"}
-      /></div>
+      {association && placement.target.kind === "asset" ? (
+        <div className="border-t pt-2"><AnchorLocationSummary assetId={placement.target.asset_id} location={placement.location} /></div>
+      ) : (
+        <div className="space-y-1 border-t pt-2">
+          <PlacementLocationFields
+            longitude={values.longitude}
+            latitude={values.latitude}
+            altitude={values.altitude}
+            disabled={!editable}
+            title={values.anchorId ? tx("contentModel.integration.map.field.locationGpsMode") : undefined}
+            onChange={onChange}
+            invalid={problem === "coordinates"}
+          />
+          {values.anchorId && <Text as="p" variant="bodyXs" tone="subdued">{tx("contentModel.integration.map.field.locationGpsModeHint")}</Text>}
+        </div>
+      )}
       {problem === "coordinates" && <p role="alert" className="text-xs text-destructive">{tx("contentModel.integration.map.problem.coordinates")}</p>}
 
       {showAnchor && (
-        <PlacementFieldGroup title={tx("contentModel.integration.map.field.anchor")} summary={values.anchorId ? anchors.find((anchor) => anchor.id === values.anchorId)?.name || tx("contentModel.integration.map.field.anchorOther") : tx("contentModel.integration.map.field.anchorNone")}>
+        <PlacementFieldGroup title={tx("contentModel.integration.map.field.anchor")} summary={values.anchorId ? (mounted ? placementDisplayName(mounted) : null) || tx("contentModel.integration.map.field.anchorOther") : tx("contentModel.integration.map.field.anchorNone")}>
         <div className="space-y-1">
           <div className="flex items-center gap-1">
             <FieldLabel htmlFor={`${id}-anchor`}>{tx("contentModel.integration.map.field.anchor")}</FieldLabel>
@@ -81,14 +100,18 @@ export function PlacementFieldsForm({ placement, values, editable, problem, onCh
             <SelectContent>
               <SelectItem value={NO_ANCHOR}>{tx("contentModel.integration.map.field.anchorNone")}</SelectItem>
               {!anchorKnown && values.anchorId && <SelectItem value={values.anchorId}>{tx("contentModel.integration.map.field.anchorOther")}</SelectItem>}
-              {anchors.map((anchor) => (
-                <SelectItem key={anchor.id} value={anchor.id}>
+              {associations.map((item) => item.target.kind === "asset" && (
+                <SelectItem key={item.id} value={item.target.asset_id}>
                   <Anchor className="size-3 text-amber-600 dark:text-amber-400" aria-hidden />
-                  {anchor.name || tx("contentModel.integration.map.anchors.unnamed")}
+                  {placementDisplayName(item) || tx("contentModel.integration.map.anchors.unnamed")}
+                  {(item.status !== "active" || !item.location) && (
+                    <span className="text-muted-foreground">· {tx(item.status !== "active" ? "contentModel.integration.map.field.anchorPaused" : "contentModel.integration.map.field.anchorNoLocation")}</span>
+                  )}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+          {hiddenReason && <Text as="p" role="status" variant="bodyXs" tone="warning">{tx(`contentModel.integration.map.anchors.${hiddenReason}`)}</Text>}
         </div>
         </PlacementFieldGroup>
       )}

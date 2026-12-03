@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCollectionInfo } from "../../lib/content-context";
 import { usePlacementStore } from "../../lib/placement-store";
+import { placementFileType } from "../../lib/placement-to-viewer";
 import { PlacementArchiveDialog } from "./PlacementArchiveDialog";
 import { usePlacementMap } from "./PlacementMapContext";
 import { usePlacementActions } from "./usePlacementActions";
@@ -26,7 +27,7 @@ export function PlacementSelectionBar() {
   const target = useCollectionInfo(isAll ? targetId : null);
 
   const selected = useMemo(() => placements.filter((placement) => ids.includes(placement.id)), [placements, ids]);
-  const copyable = isAll ? (target.collection?.capabilities.can_edit ? selected : []) : selected.filter(canCopy);
+  const copyable = isAll ? (target.collection?.capabilities.can_edit ? selected : []) : selected.filter((placement) => canCopy(placement) && placementFileType(placement) !== "anchor");
   const archivable = selected.filter((placement) => canWrite(placement) && placement.status !== "archived");
   const copyTarget = isAll ? targetId : workspaceId;
 
