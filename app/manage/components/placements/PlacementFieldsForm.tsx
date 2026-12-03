@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Anchor } from "lucide-react";
+import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { PlacementDto, PlacementStatus } from "@/lib/content-model/contracts";
@@ -71,7 +72,10 @@ export function PlacementFieldsForm({ placement, values, editable, problem, onCh
       {showAnchor && (
         <PlacementFieldGroup title={tx("contentModel.integration.map.field.anchor")} summary={values.anchorId ? anchors.find((anchor) => anchor.id === values.anchorId)?.name || tx("contentModel.integration.map.field.anchorOther") : tx("contentModel.integration.map.field.anchorNone")}>
         <div className="space-y-1">
-          <FieldLabel htmlFor={`${id}-anchor`}>{tx("contentModel.integration.map.field.anchor")}</FieldLabel>
+          <div className="flex items-center gap-1">
+            <FieldLabel htmlFor={`${id}-anchor`}>{tx("contentModel.integration.map.field.anchor")}</FieldLabel>
+            <InfoTooltip label={tx("contentModel.integration.map.field.anchorHelp")}>{tx("contentModel.integration.map.field.anchorHint")}</InfoTooltip>
+          </div>
           <Select value={values.anchorId ?? NO_ANCHOR} disabled={!editable || !workspaceId} onValueChange={(value) => onChange({ anchorId: value === NO_ANCHOR ? null : value })}>
             <SelectTrigger id={`${id}-anchor`} className="text-sm"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -85,7 +89,6 @@ export function PlacementFieldsForm({ placement, values, editable, problem, onCh
               ))}
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">{tx("contentModel.integration.map.field.anchorHint")}</p>
         </div>
         </PlacementFieldGroup>
       )}

@@ -134,6 +134,7 @@ export const MAP_TEXTS: IntegrationTexts = {
   [`${P}.field.anchorNone`]: ["不使用识别目标", "No recognition target"],
   [`${P}.field.anchorOther`]: ["其他识别目标", "Other recognition target"],
   [`${P}.field.anchorHint`]: ["可与地图位置同时设置；识别到目标时显示此投放。", "Can be set together with the map location; the placement shows when the target is recognized."],
+  [`${P}.field.anchorHelp`]: ["识别目标说明", "About recognition targets"],
   [`${P}.field.isHuge`]: ["巨大模型", "Huge model"],
   [`${P}.field.scale`]: ["缩放倍率", "Scale multiplier"],
   [`${P}.field.scaleDefault`]: ["默认 1", "Default 1"],
