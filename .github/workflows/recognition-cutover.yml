@@ -1,0 +1,89 @@
+name: Recognition-target production cutover 20261203
+on:
+  push:
+    branches: [ops/recognition-targets-20261203]
+
+permissions:
+  contents: read
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  RELEASE_SHA: 3c614ec9e1829a530e15c2d5a92f43f1e4d96340
+jobs:
+  quality:
+    uses: ./.github/workflows/ui-quality.yml
+  cutover:
+    needs: quality
+    if: github.repository == 'WangZhewei1027/spatial-memory' && github.ref == 'refs/heads/ops/recognition-targets-20261203'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    steps:
+      - name: Check out the application release
+        uses: actions/checkout@v4
+        with:
+          ref: 3c614ec9e1829a530e15c2d5a92f43f1e4d96340
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/public/js/viewer/terra_b3dms/
+          sparse-checkout-cone-mode: false
+      - name: Check out cutover scripts
+        uses: actions/checkout@v4
+        with:
+          path: operation
+          persist-credentials: false
+          sparse-checkout: .github/release-recognition
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Package the migration tools
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          dir="$RUNNER_TEMP/anchor-release"
+          mkdir -p "$dir/migrate"
+          cp operation/.github/release-recognition/run-cutover.sh "$dir/"
+          cp operation/.github/release-recognition/migrate-target.cjs "$dir/migrate/"
+          mv operation "$RUNNER_TEMP/anchor-ops-checkout"
+          npm ci --no-audit --no-fund
+          node_modules/.bin/esbuild scripts/db/migrate.ts --bundle --platform=node --target=node22 --format=cjs --external:pg-native --define:import.meta.url=moduleSourceURL --banner:js='const moduleSourceURL=require("node:url").pathToFileURL(require("node:path").join(__dirname,"scripts","db","migrate.cjs")).href;' --outfile="$dir/migrate/migrate.cjs"
+          cp -R db "$dir/migrate/db"
+          node scripts/db/deployment-check.mjs > "$dir/gate.sql"
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the application image before the production cutover
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: spatial-memory:${{ env.RELEASE_SHA }}
+          labels: org.opencontainers.image.revision=${{ env.RELEASE_SHA }}
+          build-args: |
+            NEXT_PUBLIC_SITE_URL=${{ vars.NEXT_PUBLIC_SITE_URL }}
+            NEXT_PUBLIC_MEDIA_BASE_URL=${{ vars.NEXT_PUBLIC_MEDIA_BASE_URL }}
+            NEXT_PUBLIC_TIANDITU_KEY=${{ vars.NEXT_PUBLIC_TIANDITU_KEY }}
+            APP_RELEASE=${{ env.RELEASE_SHA }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Stage image, rehearse, migrate and verify the running application
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$RUNNER_TEMP/anchor-release"
+          sshdir=$(mktemp -d)
+          trap 'rm -rf "$sshdir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$sshdir/key"
+          unset DEPLOY_KEY
+          ssh-keyscan -T 10 -t ed25519 "$DEPLOY_HOST" > "$sshdir/known_hosts" 2>/dev/null
+          ssh-keygen -lf "$sshdir/known_hosts" | grep -F 'SHA256:pY9Lo5oimBqYZD/hvNKk1SVYVHXiXBWHmqIMSE60gtg' >/dev/null
+          remote=(ssh -i "$sshdir/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$sshdir/known_hosts" -o ServerAliveInterval=25 "root@$DEPLOY_HOST")
+          docker save "spatial-memory:$RELEASE_SHA" | gzip -1 | "${remote[@]}" 'gzip -d | docker load'
+          tar -C "$dir" -czf - . | "${remote[@]}" "export RELEASE_SHA=$RELEASE_SHA;"'set -eu; umask 077; job=$(mktemp -d); trap '\''rm -rf "$job"'\'' EXIT; tar -xzf - -C "$job"; chmod -R a+rX "$job/migrate"; bash "$job/run-cutover.sh" "$job" </dev/null'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' --retry 5 --max-time 15 "$SITE_URL/")" = 200
