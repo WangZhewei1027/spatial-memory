@@ -1,4 +1,4 @@
-import { AxesHelper, BufferGeometry, CanvasTexture, GridHelper, Group, LineBasicMaterial, LineSegments, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, RingGeometry, Sprite, SpriteMaterial, Vector3, type Material, type Texture } from 'three';
+import { AxesHelper, Box3, BufferGeometry, CanvasTexture, GridHelper, Group, LineBasicMaterial, LineSegments, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, RingGeometry, Sprite, SpriteMaterial, Vector3, type Material, type Texture } from 'three';
 import { DEFAULT_SCENE_VIEWER_POSITION } from '@spatial-memory/scene-core';
 
 /** Position is saved with the scene; pitch and lens are preview-only. */
@@ -12,6 +12,17 @@ export function sceneCameraSettings(position: readonly [number, number, number] 
 export function sceneViewerPosition(settings: SceneCameraSettings): [number, number, number] {
   const yaw = MathUtils.degToRad(settings.yaw);
   return [Math.sin(yaw) * settings.distance, settings.height, Math.cos(yaw) * settings.distance];
+}
+
+/** Start inside the reconstruction when it contains the scene's authored viewing position and origin. */
+export function enterDenseMap(camera: PerspectiveCamera, orbitCenter: Vector3, bounds: Box3, settings: SceneCameraSettings): boolean {
+  const eye = new Vector3().fromArray(sceneViewerPosition(settings)), origin = new Vector3();
+  if (settings.distance <= camera.near || !bounds.containsPoint(eye) || !bounds.containsPoint(origin)) return false;
+  camera.position.copy(eye);
+  orbitCenter.copy(origin);
+  camera.lookAt(orbitCenter);
+  camera.updateMatrixWorld(true);
+  return true;
 }
 
 /** Mini-program placement is horizontal: eye height must not tilt the camera at the origin. */

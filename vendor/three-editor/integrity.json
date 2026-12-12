@@ -28,7 +28,7 @@
     },
     "Viewport.js": {
       "upstream": "c3ca3bfa225526aa4e525e0ae67c46cc12087fd93af6c0ee7dea132ab388705f",
-      "embedded": "dc8de869067d9dd06b80e3e35f85430867cd81fa703d3245e1ced0ab8bf75a0f"
+      "embedded": "58a2fd7ae2fccc663d76b196460b3e1c63115a5c9f4bc1ea931e7c8ba1d5cde8"
     },
     "commands/SetPositionCommand.js": {
       "upstream": "2c5812855e0109d09c724f1c63444604161c8e8fe1e690b88aa61b7c4e0ee2be",

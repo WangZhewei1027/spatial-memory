@@ -10,6 +10,6 @@ export class Editor {
   mixer: AnimationMixer; materialsRefCounter: Map<unknown, number>; geometries: Record<string, unknown>;
   addObject(object: Object3D): void; removeObject(object: Object3D): void; select(object: Object3D | null): void; focus(object: Object3D): void; execute(command: NativeCommand): void;
 }
-export interface NativeViewport { dom: HTMLDivElement; cameraControls: { dom: HTMLDivElement }; setViewHelperLocation(left: number, top: number): void; transformControls: TransformControls; beforeRender: (() => void) | null; setEditable(enabled: boolean): void; setHelpers(visible: boolean): void; dispose(): void }
+export interface NativeViewport { dom: HTMLDivElement; cameraControls: { dom: HTMLDivElement }; setViewHelperLocation(left: number, top: number): void; transformControls: TransformControls; beforeRender: (() => void) | null; referenceScene?: Scene | null; setEditable(enabled: boolean): void; setHelpers(visible: boolean): void; dispose(): void }
 export function Viewport(editor: Editor): NativeViewport;
 export function Toolbar(editor: Editor): { dom: HTMLDivElement };

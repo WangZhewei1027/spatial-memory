@@ -9,6 +9,8 @@ Used upstream modules: Editor, Selector, Viewport, EditorControls, ViewHelper, V
 
 Integration changes:
 
+- The main viewport accepts an optional world reference scene. It draws the reference before authored content and shares the depth buffer so translucent surfaces blend with the visible map.
+
 - Inject in-memory configuration and host command handling. Disable the editor's standalone Loader, IndexedDB and History imports. Our asset library owns imports, the existing scene API owns persistence, and the host scene document owns transform undo in a single history capped at 60 past snapshots. Native standalone JSON import/export menus are not mounted.
 - Import the bundled Signal module explicitly instead of requiring a window global. Defer the unused download link allocation until export is called.
 - Omit standalone WebXR/path tracing and the `realistic` option; keep the native solid/normals/wireframe viewport modes. Only the existing asset-instance transforms and GLB clips belong to the shared playback contract.

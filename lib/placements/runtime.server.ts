@@ -4,6 +4,8 @@ import { type Executor } from "@/lib/content-model/tx.server";
 import { db, sql } from "@/lib/db";
 import { parseLinkAssetInput, type LinkAssetData } from "@/lib/link-asset";
 import { compileSceneManifest } from "@/lib/scene/compile";
+import { parseDocument, resolveSceneResources } from "@/lib/scene/service.server";
+import { parseVpsCalibration } from "@/lib/vps/contracts";
 import { isSceneResourceKind, type SceneAssetManifest } from "@/lib/scene/protocol";
 import "server-only";
 import { resolvePlacementContent } from "./content.server";
@@ -213,20 +215,25 @@ export async function sceneManifest(publicId: string, scope: RuntimeScope): Prom
 }
 
 /** Direct QR preview: saved scene in an active team, without a map placement. */
-export async function previewSceneManifest(sceneId: string, organizationId: string): Promise<SceneAssetManifest> {
+export async function previewSceneManifest(sceneId: string, organizationId: string) {
   const visible = await db.selectFrom("scene as s").innerJoin("organization as o", "o.id", "s.organization_id")
-    .select("s.id").where("s.id", "=", sceneId).where("s.organization_id", "=", organizationId)
+    .leftJoin("vps_map_version as v", "v.id", "s.vps_map_version_id")
+    .select(["s.document", "s.vps_map_version_id", "v.calibration", "v.ready_at"]).where("s.id", "=", sceneId).where("s.organization_id", "=", organizationId)
     .where("s.state", "=", "active").where("o.archived_at", "is", null).executeTakeFirst();
   if (!visible) throw new RuntimeNotFound("场景不存在或已归档");
-  const content = await resolvePlacementContent(db, { kind: "scene", sceneId });
-  if (!content || content.kind !== "scene") throw new RuntimeNotFound("场景不存在");
+  const document = parseDocument(visible.document);
+  const refs = Object.entries(document.content.assets).map(([resource_alias, ref]) => ({resource_alias, asset_id:ref.assetId}));
   const resources: SceneAssetManifest["resources"] = {};
-  for (const resource of content.resources) {
+  for (const resource of await resolveSceneResources(db, refs)) {
     if (!resource.url) throw new RuntimeNotFound("场景资源文件缺失");
     if (!isSceneResourceKind(resource.file_type)) throw new RuntimeNotFound("场景素材类型不受支持");
     resources[resource.resource_alias] = { assetId: resource.asset_id, url: resource.url, kind: resource.file_type };
   }
-  return compileSceneManifest(sceneId, content.document, resources);
+  const manifest = compileSceneManifest(sceneId, document, resources);
+  const calibration = parseVpsCalibration(visible.calibration);
+  if (visible.vps_map_version_id && (!calibration || !visible.ready_at)) throw new RuntimeNotFound("定位地图不可用");
+  const vps = visible.vps_map_version_id && calibration ? {versionId:visible.vps_map_version_id, calibration} : undefined;
+  return {...manifest, ...(vps ? {vps} : {})};
 }
 
 // ───────────────────────── anonymous text ─────────────────────────

@@ -24,6 +24,7 @@ import {
   nameContainsPattern,
   isRecord,
   isUuid,
+  optionalUuid,
   optionalIdempotencyKey,
   rejectUnknown,
   requireEnum,
@@ -43,12 +44,14 @@ import {
   type Trx,
 } from "@/lib/content-model/tx.server";
 import { db, sql } from "@/lib/db";
+import { requireReadyMap } from "@/lib/vps/maps.server";
 import "server-only";
 import { clipIssues, resourceKindIssues } from "./compile";
 import { createBlankSceneDocument, type SceneDocument } from "./protocol";
 import { validateSceneDocument } from "./validate";
 
 interface SceneRow {
+  vps_map_version_id: string | null;
   id: string;
   organization_id: string;
   workspace_id: string | null;
@@ -62,7 +65,7 @@ interface SceneRow {
   updated_at: Date;
 }
 
-const SCENE_COLUMNS = ["id", "organization_id", "workspace_id", "name", "document", "lock_version", "state", "created_by", "updated_by", "created_at", "updated_at"] as const;
+const SCENE_COLUMNS = ["id", "organization_id", "workspace_id", "name", "document", "vps_map_version_id", "lock_version", "state", "created_by", "updated_by", "created_at", "updated_at"] as const;
 
 export function parseDocument(value: unknown): SceneDocument {
   const result = validateSceneDocument(value);
@@ -227,6 +230,7 @@ async function buildSceneDetail(exec: Executor, actor: Actor, scene: SceneRow): 
     .execute();
   return {
     ...summary,
+    vps_map_version_id: scene.vps_map_version_id,
     document: scene.document as SceneDocumentJson,
     referenced_resources: await resolveSceneResources(exec, refs),
   };
@@ -265,13 +269,14 @@ export async function insertSceneTx(
   trx: Trx,
   actor: Actor,
   writer: OrgAccess,
-  input: { name: string; document: SceneDocument; workspaceId: string | null },
+  input: { name: string; document: SceneDocument; workspaceId: string | null; vpsMapVersionId?: string | null },
 ): Promise<string> {
   const scene = await trx
     .insertInto("scene")
     .values({
       organization_id: writer.org.id,
       workspace_id: input.workspaceId,
+      vps_map_version_id: input.vpsMapVersionId ?? null,
       name: input.name,
       document: JSON.stringify(input.document),
       created_by: actor.userId,
@@ -310,7 +315,8 @@ export async function createOrganizationScene(actor: Actor, organizationId: stri
  * stale; the client keeps its local copy on failure.
  */
 export async function saveScene(actor: Actor, sceneId: string, body: JsonRecord): Promise<SceneDetailDto> {
-  rejectUnknown(body, ["expectedLockVersion", "name", "document", "state"]);
+  rejectUnknown(body, ["expectedLockVersion", "name", "document", "state", "vpsMapVersionId"]);
+  const mapVersion = optionalUuid(body.vpsMapVersionId, "vpsMapVersionId");
   const expected = body.expectedLockVersion === undefined ? undefined : requireInt(body.expectedLockVersion, "expectedLockVersion", 0);
   const name = body.name === undefined ? undefined : requireString(body.name, "name", { max: 200 });
   const document = body.document === undefined ? undefined : parseDocument(body.document);
@@ -324,13 +330,15 @@ export async function saveScene(actor: Actor, sceneId: string, body: JsonRecord)
     const restoring = state === "active" && scene.state === "archived";
     const archiving = state === "archived" && scene.state !== "archived";
     if (scene.state === "archived" && !restoring) throw archived("场景已归档，请先恢复再编辑");
-    if (archiving && (document || name)) throw invalid("归档时不能同时修改内容");
+    if (archiving && (document || name || mapVersion !== undefined)) throw invalid("归档时不能同时修改内容");
+    if (mapVersion) await requireReadyMap(trx, scene.organization_id, mapVersion);
     if (document) await syncSceneRefs(trx, actor, scene, access, document);
-    if (!document && name === undefined && !restoring && !archiving) return;
+    if (!document && name === undefined && mapVersion === undefined && !restoring && !archiving) return;
     await trx
       .updateTable("scene")
       .set((eb) => ({
         ...(name !== undefined ? { name } : {}),
+        ...(mapVersion !== undefined ? { vps_map_version_id: mapVersion } : {}),
         ...(document ? { document: JSON.stringify(document) } : {}),
         ...(archiving ? { state: "archived", archived_at: sql<Date>`now()` } : {}),
         ...(restoring ? { state: "active", archived_at: null } : {}),
@@ -380,7 +388,7 @@ export async function copyScene(actor: Actor, sceneId: string, body: JsonRecord)
     const current = await loadSceneRow(trx, sceneId);
     if (!current) throw notFound("场景不存在");
     const document = parseDocument(current.document);
-    const id = await insertSceneTx(trx, actor, writer, { name, document, workspaceId: targetId });
+    const id = await insertSceneTx(trx, actor, writer, { name, document, workspaceId: targetId, vpsMapVersionId:current.vps_map_version_id });
     if (scope) await recordIdempotency(trx, scope, source.organization_id, "scene", id);
     await audit(trx, {
       organizationId: source.organization_id,

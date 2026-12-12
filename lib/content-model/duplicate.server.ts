@@ -104,6 +104,7 @@ class DuplicateGraph {
     for (const ref of Object.values(document.content.assets)) ref.assetId = this.assets.get(ref.assetId.toLowerCase())!;
     const id = await insertSceneTx(this.trx, this.actor, this.target, {
       name: name ?? source.name, document, workspaceId: this.workspace?.workspace.id ?? null,
+      vpsMapVersionId: source.organization_id === this.target.org.id ? source.vps_map_version_id : null,
     });
     this.scenes.set(sourceId, id);
     await this.log("scene", sourceId, id);

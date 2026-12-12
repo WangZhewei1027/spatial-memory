@@ -296,6 +296,7 @@ export interface Scene {
   state: Generated<string>;
   updated_at: Generated<Timestamp>;
   updated_by: string | null;
+  vps_map_version_id: string | null;
   workspace_id: string | null;
 }
 
@@ -368,6 +369,21 @@ export interface Users {
   user_id: string;
 }
 
+export interface VpsMapVersion {
+  calibration: Json;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  image_count: number | null;
+  map_id: string;
+  name: string;
+  organization_id: string;
+  point_count: number | null;
+  ready_at: Timestamp | null;
+  revision: number;
+  source_bytes: number;
+  storage_prefix: string;
+}
+
 export interface Workspace {
   archived_at: Timestamp | null;
   archived_by: string | null;
@@ -411,5 +427,6 @@ export interface DB {
   upload_receipt: UploadReceipt;
   user_organization_pin: UserOrganizationPin;
   users: Users;
+  vps_map_version: VpsMapVersion;
   workspace: Workspace;
 }

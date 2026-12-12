@@ -937,7 +937,36 @@ function Viewport( editor ) {
 		startTime = performance.now();
 
 		renderer.setViewport( 0, 0, container.dom.offsetWidth, container.dom.offsetHeight );
-		renderer.render( scene, editor.viewportCamera );
+		const reference = container.referenceScene;
+		if ( reference && camera === editor.viewportCamera && sceneHelpers.visible ) {
+
+			// Draw the world reference first. The content pass keeps its color and depth
+			// so transparent artwork blends over distant points and behind nearer ones.
+			const background = scene.background, autoClear = renderer.autoClear;
+			try {
+
+				reference.background = background;
+				reference.backgroundBlurriness = scene.backgroundBlurriness;
+				reference.backgroundIntensity = scene.backgroundIntensity;
+				reference.backgroundRotation.copy( scene.backgroundRotation );
+				renderer.render( reference, camera );
+				scene.background = null;
+				renderer.autoClear = false;
+				renderer.render( scene, camera );
+
+			} finally {
+
+				renderer.autoClear = autoClear;
+				scene.background = background;
+				reference.background = null;
+
+			}
+
+		} else {
+
+			renderer.render( scene, editor.viewportCamera );
+
+		}
 
 		if ( camera === editor.viewportCamera ) {
 
@@ -981,6 +1010,7 @@ function Viewport( editor ) {
 		timer.dispose();
 		renderer?.dispose(); renderer?.forceContextLoss();
 		container.beforeRender = null;
+		container.referenceScene = null;
 		container.dom.remove();
 	};
 	return container;

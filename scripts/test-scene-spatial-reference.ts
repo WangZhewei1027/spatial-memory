@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AxesHelper, BufferGeometry, LineSegments, Material, Mesh, PerspectiveCamera, Raycaster, Sprite, Texture, Vector2, Vector3 } from 'three';
-import { configurePreviewCamera, createSpatialReference, DEFAULT_SCENE_CAMERA, sceneCameraSettings, sceneViewerPosition } from '../app/manage/scenes/components/three-editor/spatial-reference';
+import { AxesHelper, Box3, BufferGeometry, LineSegments, Material, Mesh, PerspectiveCamera, Raycaster, Sprite, Texture, Vector2, Vector3 } from 'three';
+import { configurePreviewCamera, createSpatialReference, DEFAULT_SCENE_CAMERA, enterDenseMap, sceneCameraSettings, sceneViewerPosition } from '../app/manage/scenes/components/three-editor/spatial-reference';
 import { CanvasFixture } from './test-support/performance-hosts';
 import { fromDocument, toDocument } from '../app/manage/lib/scene-document';
 
@@ -136,4 +136,89 @@ test('spatial helpers have one-metre grid cells and axes, cannot be picked, and 
     if (previous) Object.defineProperty(globalThis, 'document', previous);
     else Reflect.deleteProperty(globalThis, 'document');
   }
+});
+
+test('dense map opens at the authored viewer with the origin centered and falls back for incompatible maps', () => {
+  const bounds = new Box3(new Vector3(-8, -2, -6), new Vector3(8, 3, 6));
+  const camera = new PerspectiveCamera(50, 1.5, .01, 100);
+  const pivot = new Vector3(5, 6, 7);
+  assert.equal(enterDenseMap(camera, pivot, bounds, DEFAULT_SCENE_CAMERA), true);
+  vectorNear(camera.position, [0, 1.5, 2], 'default map entry');
+  const settings = sceneCameraSettings([-2, 1.7, 3]);
+  assert.equal(enterDenseMap(camera, pivot, bounds, settings), true);
+  vectorNear(camera.position, [-2, 1.7, 3], 'saved map entry');
+  vectorNear(pivot, [0, 0, 0], 'orbit center');
+  const origin = pivot.clone().project(camera);
+  near(origin.x, 0, 'origin centered horizontally'); near(origin.y, 0, 'origin centered vertically');
+  assert.equal(enterDenseMap(camera, pivot, bounds, sceneCameraSettings([0, 1, 0])), false);
+  assert.equal(enterDenseMap(camera, pivot, bounds, sceneCameraSettings([40, 2, 3])), false);
+  assert.equal(enterDenseMap(camera, pivot, bounds.clone().translate(new Vector3(100, 0, 0)), settings), false);
+  vectorNear(camera.position, [-2, 1.7, 3], 'fallback leaves camera available for full-map focus');
+});
+
+test('colored VPS samples retain calibrated meter coordinates and own only editor geometry', async () => {
+  const { decodeVpsCloud, createVpsReference } = await import('../app/manage/scenes/components/three-editor/vps-cloud');
+  const calibration = { origin: [2, 0, 1], up: [0, 0, 1], xAxis: [1, 0, 0], metersPerUnit: 2 } as const;
+  const { parseVpsCalibration } = await import('../lib/vps/contracts');
+  const c = parseVpsCalibration(calibration)!;
+  const cloud = decodeVpsCloud({ positions: [2, 0, 1, 3, 1, 2], colors: [255, 0, 0, 127, 255, 0] }, c);
+  assert.deepEqual([...cloud.positions], [0, 0, 0, 2, 2, -2]);
+  assert.ok(cloud.colors[3] > .2 && cloud.colors[3] < .22, 'sRGB bytes converted to linear vertex color');
+  assert.throws(() => decodeVpsCloud({ positions: [1, NaN, 3], colors: [0, 0, 0] }, c));
+  assert.throws(() => decodeVpsCloud({ positions: [1, 2, 3], colors: [255] }, c));
+  const reference = createVpsReference(cloud);
+  const camera = new PerspectiveCamera(45, 1, .1, 20);
+  camera.position.z = 5; camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
+  assert.deepEqual(reference.pick(camera, { left: 0, top: 0, width: 100, height: 100 }, 50, 50), [0, 0, 0]);
+  let releases = 0;
+  reference.points.material.addEventListener('dispose', () => releases++);
+  reference.points.geometry.addEventListener('dispose', () => releases++);
+  reference.dispose();
+  assert.equal(releases, 2);
+});
+
+test('packed dense preview keeps calibrated positions, linear colors and the nearest placement sample', async () => {
+  const { densePreviewCount, readDenseVpsCloud } = await import('../app/manage/scenes/components/three-editor/dense-vps-cloud');
+  const { createVpsReference } = await import('../app/manage/scenes/components/three-editor/vps-cloud');
+  const calibration = { origin: [2, 0, 1], up: [0, 0, 1], xAxis: [1, 0, 0], metersPerUnit: 2 } as const;
+  const { parseVpsCalibration } = await import('../lib/vps/contracts');
+  const c = parseVpsCalibration(calibration)!;
+  const fmt = 'binary-ply-rgb-v1';
+  const raw = { format: fmt, pointCount: 3 };
+  const count = densePreviewCount(raw)!;
+  assert.equal(densePreviewCount({ positions: [], colors: [] }), null);
+  assert.throws(() => densePreviewCount({ ...raw, pointCount: 4_000_001 }));
+  assert.throws(() => densePreviewCount({ ...raw, format: 'unknown' }));
+  const header = new TextEncoder().encode('ply\nformat binary_little_endian 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n');
+  const bytes = new Uint8Array(header.length + count * 15);
+  bytes.set(header);
+  const view = new DataView(bytes.buffer, header.length);
+  [[2, 0, 1], [2, -1, 1], [3, 1, 2]].forEach((xyz, i) => {
+    xyz.forEach((v, j) => view.setFloat32(i * 15 + j * 4, v, true));
+    bytes.set([0, 127, 255], header.length + i * 15 + 12);
+  });
+  const chunked = new Response(new ReadableStream({ start(controller) {
+    for (let p = 0; p < bytes.length; p += 7) controller.enqueue(bytes.subarray(p, p + 7));
+    controller.close();
+  } }));
+  const cloud = await readDenseVpsCloud(chunked, count, c);
+  assert.equal(cloud.kind, 'dense');
+  assert.deepEqual([...cloud.positions], [0, 0, 0, 0, 0, 2, 2, 2, -2]);
+  const reference = createVpsReference(cloud);
+  const color = reference.points.geometry.getAttribute('color');
+  assert.ok(color.getY(0) > .2 && color.getY(0) < .22);
+  assert.equal(color.getZ(0), 1);
+  const camera = new PerspectiveCamera(45, 1, .1, 20);
+  camera.position.z = 5; camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
+  const rect = { left: 0, top: 0, width: 100, height: 100 };
+  assert.deepEqual(reference.pick(camera, rect, 50, 50), [0, 0, 2]);
+  assert.equal(reference.pick(camera, rect, 0, 0), null);
+  reference.dispose();
+  await assert.rejects(readDenseVpsCloud(new Response(bytes), 2, c));
+  await assert.rejects(readDenseVpsCloud(new Response(bytes.subarray(0, bytes.length - 1)), count, c));
+  const badHeader = bytes.slice();
+  badHeader[0] = 0;
+  await assert.rejects(readDenseVpsCloud(new Response(badHeader), count, c));
+  view.setFloat32(0, NaN, true);
+  await assert.rejects(readDenseVpsCloud(new Response(bytes), count, c));
 });

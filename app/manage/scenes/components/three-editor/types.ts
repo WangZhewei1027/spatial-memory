@@ -5,6 +5,8 @@ import type { SceneSession } from '../scene-session';
 import type { ClipInfo, SceneResource } from '../types';
 import type { SceneCameraSettings } from './spatial-reference';
 export interface ThreeViewportProps {
+  vpsMapVersionId?: string | null;
+  vpsCloud?: import("./vps-cloud").VpsCloud | null;
   lighting?: import("@/packages/scene-lighting").SceneLighting;
   session: SceneSession; instances: CompositionInstance[]; groups?: CompositionGroup[];
   resolveUrl(instance: CompositionInstance): string | null | undefined;

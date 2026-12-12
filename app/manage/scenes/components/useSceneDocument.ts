@@ -11,7 +11,7 @@ import { resourceKey } from "./scene-add-model";
 import { createSceneSession, type SceneSession } from "./scene-session";
 import type { ClipInfo, SceneResource } from "./types";
 
-export type SceneDocument = { title: string; definition: EditorDefinition };
+export type SceneDocument = { title: string; vpsMapVersionId: string | null; definition: EditorDefinition };
 export interface SaveConflict { message: string }
 
 const messageOf = (cause: unknown) => cause instanceof Error ? cause.message : String(cause);
@@ -56,7 +56,7 @@ export function useSceneDocument(sceneId: string, initial?: SceneDetailDto | nul
         // Both Strict Mode runs may use the route's prefetch; only an explicit reload refetches.
         const prefetched = retry === 0 ? initialRef.current : null;
         const scene = prefetched ?? await sceneApi.get(sceneId, abort.signal);
-        const loaded: SceneDocument = { title: scene.name, definition: fromDocument(scene.document) };
+        const loaded: SceneDocument = { title: scene.name, vpsMapVersionId: scene.vps_map_version_id ?? null, definition: fromDocument(scene.document) };
         if (cancelled) return;
         setDetail(scene); setResources(indexResolved(scene.referenced_resources)); lock.current = scene.lock_version;
       active = createSceneSession(loaded.definition);
@@ -185,7 +185,7 @@ export function useSceneDocument(sceneId: string, initial?: SceneDetailDto | nul
       }
       session.pause(); savingRef.current = true; setSaving(true);
         try {
-          const saved = await sceneApi.save(sceneId, { expectedLockVersion: Number(lock.current), name: snapshot.title, document: toDocument(snapshot.definition) });
+          const saved = await sceneApi.save(sceneId, { expectedLockVersion: Number(lock.current), name: snapshot.title, vpsMapVersionId: snapshot.vpsMapVersionId, document: toDocument(snapshot.definition) });
           lock.current = saved.lock_version; setDetail(saved);
           setResources((current) => ({ ...current, ...indexResolved(saved.referenced_resources) }));
         } catch (err) {

@@ -65,6 +65,8 @@ Asset 文件取当前 `asset_resource`，Scene 取当前 `scene.document` 并解
 
 ## 识别参考图与内容
 
+独立场景码的 VPS 匹配使用专用灰度帧接口和地图版本，见[场景 VPS 地图](scene-vps.md)。下述参考图接口继续用于地图合集中的图像识别。
+
 小程序在设备端用 MediaPipe 图像嵌入模型比对相机帧与参考图，服务端只负责按 GPS 筛选候选和返回命中后的内容。两个接口使用 JSON：`{workspace_id,latitude,longitude,accuracy,gps_timestamp,coordinate_system:"wgs84"}`。GPS 时间戳为毫秒，沿用服务端精度与时效校验；请求超时与重试由客户端管理。相机帧不上传。
 
 `candidates` 返回 `{candidates:[{id,name,image_url,image_urls,reference_version,distance_meters}],gps_radius_meters}`。`image_urls` 按顺序列出目标的全部识别图（1–5 张），`image_url` 等于其中第一张，供只读一张图的旧客户端使用；`reference_version` 覆盖全部识别图及顺序，单图目标的版本值与多图支持之前相同。候选是当前地图中有开启内容挂载的识别目标（未归档团队和地图），`name` 为目标自己的名称；按识别目标自身的唯一坐标计算距离，最多 200 米；没有坐标的目标不会成为候选（[ADR 0002](adr/0002-recognition-target-locations.md)、[ADR 0003](adr/0003-mount-team-recognition-targets.md)）。这里的 `id` 是 Anchor Asset ID，区别于返回内容里的 Placement ID。超过 200 个候选返回 422，客户端分批扫描所有候选，不静默截断。

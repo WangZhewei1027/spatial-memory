@@ -1,4 +1,4 @@
-import { PerspectiveCamera, WebGLRenderer, type Object3D } from 'three';
+import { PerspectiveCamera, Scene, WebGLRenderer, type Object3D } from 'three';
 import { createSceneLighting } from '@/packages/scene-lighting';
 import { applyTransform } from '@spatial-memory/scene-core';
 import { groundPlacement } from '@/lib/scene/editor-interactions';
@@ -8,8 +8,9 @@ import { MultiSelection } from './multi-selection';
 import type { SelectionModifiers } from '../scene-selection';
 import { applyEditorCommand, instanceRoot, instanceId } from './transform-bridge';
 import type { ThreeViewportProps } from './types';
-import { configurePreviewCamera, createSpatialReference } from './spatial-reference';
+import { configurePreviewCamera, createSpatialReference, enterDenseMap } from './spatial-reference';
 import { renderPreviewInset } from './preview-inset';
+import { createVpsReference, type VpsCloud } from './vps-cloud';
 import { updateCameraClipping } from './camera-clipping';
 
 export function mountThreeEditor(host: HTMLDivElement, initial: ThreeViewportProps) {
@@ -35,6 +36,12 @@ export function mountThreeEditor(host: HTMLDivElement, initial: ThreeViewportPro
   editor.environmentType = 'None';
   const viewport = Viewport(editor);
   const spatial = createSpatialReference(); editor.sceneHelpers.add(spatial.root);
+  const mapReference = new Scene();
+  let cloud: VpsCloud | null = null;
+  let reference: ReturnType<typeof createVpsReference> | null = null;
+  let version: string | null | undefined;
+  let pendingMapView = false;
+  const loadingPosition = editor.camera.position.clone(), loadingRotation = editor.camera.quaternion.clone();
   const selection = new MultiSelection(editor.sceneHelpers);
   const previewCamera = new PerspectiveCamera();
   host.append(viewport.dom);
@@ -51,13 +58,16 @@ export function mountThreeEditor(host: HTMLDivElement, initial: ThreeViewportPro
   const rememberModifiers = (event: MouseEvent) => { focusViewport(); modifiers = { metaKey: event.metaKey, ctrlKey: event.ctrlKey, shiftKey: event.shiftKey }; };
   renderer.domElement.addEventListener('mousedown', rememberModifiers, true);
   toolbar.dom.addEventListener('click', focusViewport);
-  const models = new EditorModels(editor, () => ({ ...props, preview: false }), id => id === draggingId || selection.contains(id), () => { select(); fit(); });
+  const models = new EditorModels(editor, () => ({ ...props, preview: false }), id => id === draggingId || selection.contains(id), () => {
+    select();
+    if (!props.vpsMapVersionId) fit();
+  });
   const lighting = createSceneLighting(renderer, editor.scene);
   editor.camera.position.set(5, 4, 7); editor.camera.lookAt(0, 0, 0); editor.camera.near = 0.01; editor.camera.far = 2000;
   viewport.beforeRender = () => {
     lighting.apply(props.lighting);
     models.frame(); selection.update();
-    updateCameraClipping(editor.camera, editor.scene);
+    updateCameraClipping(editor.camera, editor.scene, reference?.points);
     updateCameraClipping(previewCamera, editor.scene);
   };
   // Reuse the native render loop, scene and media instances; only the camera draw is repeated.
@@ -78,7 +88,10 @@ export function mountThreeEditor(host: HTMLDivElement, initial: ThreeViewportPro
     try { editor.select(selection.multiple ? selection.pivot : root ?? null); }
     finally { syncingSelection = false; }
   }
-  function fit() { if (models.entries.size) editor.focus(editor.scene); }
+  function fit() {
+    if (reference) editor.focus(reference.points);
+    else if (models.entries.size) editor.focus(editor.scene);
+  }
   function focusOrigin() {
     editor.controls.center.set(0, 0, 0); editor.camera.position.set(5, 4, 7); editor.camera.lookAt(0, 0, 0);
     if (editor.viewportCamera !== editor.camera) { editor.viewportCamera = editor.camera; editor.signals.viewportCameraChanged.dispatch(); }
@@ -110,16 +123,43 @@ export function mountThreeEditor(host: HTMLDivElement, initial: ThreeViewportPro
   const resize = new ResizeObserver(resized); resize.observe(host); resized();
   props.fitRef.current = fit;
   props.originRef.current = focusOrigin;
-  props.placementRef.current = (x, y) => groundPlacement(editor.camera, renderer.domElement.getBoundingClientRect(), x, y);
+  props.placementRef.current = (x, y) => {
+    const rect = renderer.domElement.getBoundingClientRect();
+    return reference?.pick(editor.camera, rect, x, y) ?? groundPlacement(editor.camera, rect, x, y);
+  };
   const shortcuts = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing || (event.target instanceof Element && event.target.closest('[role=dialog], [role=menu], [role=listbox], select')) || event.metaKey || event.ctrlKey || event.altKey || event.composedPath().some(node => node instanceof ShadowRoot || node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement || (node instanceof HTMLElement && node.isContentEditable))) return;
     const mode = ({ w: 'translate', e: 'rotate', r: 'scale' } as Record<string, string>)[event.key.toLowerCase()];
     if (mode && props.editable) editor.signals.transformModeChanged.dispatch(mode);
-    if (event.key.toLowerCase() === 'f') editor.focus(editor.selected ?? editor.scene);
+    if (event.key.toLowerCase() === 'f') { if (editor.selected) editor.focus(editor.selected); else fit(); }
   };
   window.addEventListener('keydown', shortcuts);
   function update(next: ThreeViewportProps) {
-    props = next; models.sync(); select();
+    props = next;
+    if (version !== props.vpsMapVersionId) {
+      version = props.vpsMapVersionId;
+      pendingMapView = !!version;
+      loadingPosition.copy(editor.camera.position);
+      loadingRotation.copy(editor.camera.quaternion);
+    }
+    if (cloud !== (props.vpsCloud ?? null)) {
+      reference?.dispose();
+      cloud = props.vpsCloud ?? null;
+      reference = cloud ? createVpsReference(cloud) : null;
+      viewport.referenceScene = reference ? mapReference : null;
+      (reference ? mapReference : editor.sceneHelpers).add(spatial.root);
+      if (reference) {
+        mapReference.add(reference.points);
+        // Respect navigation while OSS was loading and keep the current view on same-version retries.
+        if (pendingMapView && editor.viewportCamera === editor.camera && editor.camera.position.equals(loadingPosition) && editor.camera.quaternion.equals(loadingRotation)) {
+          if (cloud?.kind === 'dense' && enterDenseMap(editor.camera, editor.controls.center, reference.points.geometry.boundingBox!, props.cameraSettings)) {
+            editor.signals.cameraChanged.dispatch(editor.camera);
+          } else fit();
+        }
+        pendingMapView = false;
+      }
+    }
+    models.sync(); select();
     if (!props.editable && (draggingId || selection.dragging)) end();
     viewport.setEditable(props.editable); viewport.setHelpers(true);
     toolbar.dom.hidden = !props.editable; viewport.cameraControls.dom.hidden = false;
@@ -139,7 +179,7 @@ export function mountThreeEditor(host: HTMLDivElement, initial: ThreeViewportPro
     window.removeEventListener('keydown', shortcuts);
     props.fitRef.current = null; props.originRef.current = null; props.placementRef.current = null;
     unsubscribePlayback(); viewport.beforeRender = null; models.dispose(); toolbar.dom.removeEventListener('click', focusViewport); toolbar.dom.remove(); viewport.cameraControls.dom.remove(); viewport.dispose();
-    selection.dispose(); lighting.dispose(); spatial.dispose(); Object.values(editor.signals).forEach(signal => signal.removeAll());
+    reference?.dispose(); selection.dispose(); lighting.dispose(); spatial.dispose(); Object.values(editor.signals).forEach(signal => signal.removeAll());
     editor.scene.clear(); editor.sceneHelpers.clear();
   } };
 }

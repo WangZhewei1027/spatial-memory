@@ -496,6 +496,7 @@ export interface SceneResolvedResourceDto {
 
 /** GET /api/scenes/[id] → { data: SceneDetailDto } */
 export interface SceneDetailDto extends SceneSummaryDto {
+  vps_map_version_id?: string | null;
   /** schemaVersion 6 document (see lib/scene/protocol.ts SceneDocument). */
   document: SceneDocumentJson;
   referenced_resources: SceneResolvedResourceDto[];
@@ -535,6 +536,7 @@ export interface CreateSceneRequest {
  * archives/restores. expectedLockVersion is mandatory.
  */
 export interface SaveSceneRequest {
+  vpsMapVersionId?: string | null;
   expectedLockVersion: number;
   name?: string;
   document?: SceneDocumentJson;
