@@ -1,6 +1,6 @@
 # 素材上传与编辑
 
-素材内容在 `asset.payload`，文件在 `asset_resource`；团队拥有素材，地图位置属于 Placement。完整请求结构见 [后端契约](team-workbench-backend-contract.md)，文件保留协议见 [存储生命周期](asset-storage-lifecycle.md)。
+素材内容在 `asset.payload`，文件在 `asset_resource`；团队拥有素材，地图位置属于 Placement。完整请求结构见 [后端契约](../workbench/team-workbench-backend-contract.md)，文件保留协议见 [存储生命周期](asset-storage-lifecycle.md)。
 
 ## 数据流
 
@@ -24,12 +24,12 @@
 
 ## 浏览器准备与服务端处理
 
-- [lib/upload/policy.ts](../lib/upload/policy.ts) 定义前后端共享的原文件大小上限；`config.ts` 只负责选择器配置，`detection.ts` 负责类型推断。
-- [FileUploadService](../lib/upload/service.ts) 先校验原文件，再读取 EXIF GPS；图片、音频和视频字节原样提交，不使用 Canvas、MediaRecorder 或 AudioContext 预处理。
-- [content-upload.ts](../app/manage/lib/content-upload.ts) 组装 payload/resources，并读取 GLB 动画目录。GPS 存入 `payload.capture` 表示采集来源，只有显式投放才决定地图位置。
-- [上传路由](../app/api/upload/route.ts) 限制整个 multipart 请求为 513 MiB，校验原文件和团队/合集权限，再调用 [服务端媒体处理](../lib/upload/media-processing.server.ts)。最终字节的扩展名、MIME、大小与 SHA-256 用于 OSS 和回执；团队内去重后仍签发绑定调用者的回执。处理失败不会上传原文件作为降级结果。
+- [lib/upload/policy.ts](../../lib/upload/policy.ts) 定义前后端共享的原文件大小上限；`config.ts` 只负责选择器配置，`detection.ts` 负责类型推断。
+- [FileUploadService](../../lib/upload/service.ts) 先校验原文件，再读取 EXIF GPS；图片、音频和视频字节原样提交，不使用 Canvas、MediaRecorder 或 AudioContext 预处理。
+- [content-upload.ts](../../app/manage/lib/content-upload.ts) 组装 payload/resources，并读取 GLB 动画目录。GPS 存入 `payload.capture` 表示采集来源，只有显式投放才决定地图位置。
+- [上传路由](../../app/api/upload/route.ts) 限制整个 multipart 请求为 513 MiB，校验原文件和团队/合集权限，再调用 [服务端媒体处理](../../lib/upload/media-processing.server.ts)。最终字节的扩展名、MIME、大小与 SHA-256 用于 OSS 和回执；团队内去重后仍签发绑定调用者的回执。处理失败不会上传原文件作为降级结果。
 - 大文件通过 Busboy 流式写入私有临时目录，以磁盘支持的 File 交给处理器；视频转码也从流写入输入文件，不将整个原文件读入内存。每进程最多保留 2 个上传请求（含后续处理），完成、失败或断开后清理临时文件；文件、字段数和字段大小均有边界。`/api/upload` 跳过 Next proxy 的整请求复制，路由自身仍先校验会话和操作者。Caddy 只为上传端点开放 540 MB（十进制），其余请求维持 35 MB；生产 Node 请求接收期限为 15 分钟，路由处理期限为 600 秒。
-- [payload.ts](../lib/content-model/payload.ts) 与内容服务校验实际提交，浏览器 accept 和预处理结果不能替代服务端校验。
+- [payload.ts](../../lib/content-model/payload.ts) 与内容服务校验实际提交，浏览器 accept 和预处理结果不能替代服务端校验。
 
 普通文件使用 primary 资源；匹配图使用 reference；封面、店铺打卡图等有独立资源 role。模型和视频上传的主回执关联服务端生成的图片回执，创建或替换素材时自动将它登记为 thumbnail；上传响应仍兼容只提交主回执的客户端。两份文件的回执在同一事务提交，素材保存也原子登记两份资源。生成失败时不返回成功回执，已有素材保持不变。历史补全与 Chromium 运行依赖见 [素材缩略图](asset-thumbnails.md)。场景 JSON 是独立 Scene 文档，不作为基础素材类型保存。
 

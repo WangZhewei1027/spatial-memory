@@ -150,4 +150,4 @@ preflight 使用只读事务，将完整文字、关联投放和资源证据写�
 - `scripts/test-activity-owned-locations-migration.ts` 自动创建并清理随机 55439 测试库，覆盖第二阶段的 11 组冲突与原子回滚用例，以及默认规则与投放覆盖归并、空点位置收敛、缺失/禁用点处理、完整参与区域、包含归档状态的唯一地图关联、记录与素材保留、外键隔离、清理函数和迁移重跑。
 - `scripts/test-deployment-check.ts` 验证最新新库基线、重复迁移、账本与结构检查。缺少 `activity_point.location`、仍存在旧点投放表或投放位置/范围/配置列，以及残留未迁移 shop 或公开投稿 Asset，均阻止部署。
 
-以上三项均接入既有 `database-migrations` CI job，分别覆盖完整升级链路、第二阶段冲突与保留规则、新库与部署门禁。服务、路由、小程序与 UI 验证按[贡献指南](../CONTRIBUTING.md)及对应活动模块测试执行。
+以上三项均接入既有 `database-migrations` CI job，分别覆盖完整升级链路、第二阶段冲突与保留规则、新库与部署门禁。服务、路由、小程序与 UI 验证按[贡献指南](../../CONTRIBUTING.md)及对应活动模块测试执行。

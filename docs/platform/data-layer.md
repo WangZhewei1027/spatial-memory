@@ -1,6 +1,6 @@
 # 数据层、认证与存储
 
-应用使用 PostgreSQL + PostGIS、Kysely、Better Auth 与阿里云 OSS。内容模型和 API 见 [后端契约](team-workbench-backend-contract.md)，权限边界见 [权限说明](permissions.md)。
+应用使用 PostgreSQL + PostGIS、Kysely、Better Auth 与阿里云 OSS。内容模型和 API 见 [后端契约](../workbench/team-workbench-backend-contract.md)，权限边界见 [权限说明](permissions.md)。
 
 ## 入口与事务
 
@@ -30,7 +30,7 @@ Kysely 查询失败会抛异常。复杂内容操作在 `db.transaction().execut
 - count(*) 在连接层解析为 JS number。
 - 数据库函数是否存在以当前 schema 和 migrations 为准，不沿用旧服务的 RPC 清单。
 
-`db/schema.sql` 是新库基线，`db/migrations/` 是增量。统一通过 `npm run db:migrate` 执行，在开发数据库应用后用 `npm run db:codegen` 更新生成类型。升级与恢复见 [迁移手册](content-model-migration-runbook.md)。
+`db/schema.sql` 是新库基线，`db/migrations/` 是增量。统一通过 `npm run db:migrate` 执行，在开发数据库应用后用 `npm run db:codegen` 更新生成类型。升级与恢复见 [迁移手册](../ops/content-model-migration-runbook.md)。
 
 ## Auth
 
@@ -76,7 +76,7 @@ JWT signatures, issuer, audience and expiry are verified in the web server
 before profile data is accepted; state, PKCE, provider ID `google`, account
 linking and session storage remain Better Auth's responsibility. Without relay
 configuration the original direct Google transport is used. See
-[Google relay operations](google-auth-relay.md).
+[Google relay operations](../ops/google-auth-relay.md).
 
 Phone accounts keep the virtual-email scheme (`lib/phone-email.ts`): login is
 `signIn.email` with the virtual email; sign-up / reset go through the server
@@ -127,4 +127,4 @@ browser. This follows the external-browser and PKCE approach in
 
 `NEXT_PUBLIC_MEDIA_BASE_URL` 影响 URL 生成和受管资源识别。更换域名时同时核对存量完整 URL、payload、参考图、客户端构建和外部访问配置，不能只改环境变量就假定全部旧引用已迁移。
 
-上传路由返回绑定调用者与团队的回执；素材提交使用回执或经授权的当前素材资源。物理删除统一走保留层，详见 [素材流水线](asset-pipeline.md) 与 [文件生命周期](asset-storage-lifecycle.md)。
+上传路由返回绑定调用者与团队的回执；素材提交使用回执或经授权的当前素材资源。物理删除统一走保留层，详见 [素材流水线](../assets/asset-pipeline.md) 与 [文件生命周期](../assets/asset-storage-lifecycle.md)。

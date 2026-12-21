@@ -1,5 +1,5 @@
 # Spatial Memory production stack. Resource migration is documented in
-# docs/spatial-memory-migration.md; do not change names on an existing stack.
+# docs/history/spatial-memory-migration.md; do not change names on an existing stack.
 # Deployed by
 # scripts/deploy.sh, which copies this file, Caddyfile and the .env file.
 #

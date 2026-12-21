@@ -17,7 +17,7 @@ Scene 是团队拥有的独立场景。`scene.document` 保存 schema 6 编排�
 
 场景库 `/manage/scenes` 打开 `/manage/scenes/[id]`。React 直接组合 Three.js Editor 原生视口、素材与对象侧栏、变换时间轴和标题/保存栏；同一个 `useSceneDocument` 管理内容与最多 60 个过去快照的撤销历史。一次原生变换拖动提交一次；关键帧、素材、片段设置和标题共用历史。播放位置不保存，内容变化才标记未保存，退出时提示。
 
-素材库占满左列高度，时间轴只在右下方；桌面库初始宽 352px，低于 1200px 时为 320px，窄屏展开为保留视口边距的覆盖面板。右缘三点拖柄可调整宽度，缩小到阈值自动收起，收起后拖柄隐藏，通过项目栏按钮恢复。时间轴顶部三点拖柄调整高度或收起，收起时保留播放工具栏，隐藏轨道区；尺寸和收起状态记在本机。顶部按全部、模型、图片、视频、音频、文字分类；媒体只展示团队素材目录，支持网格/列表、跨分类保留的搜索词和时长，音频默认列表。文字分类提供独立的创建入口。分类与搜索固定，短屏仍由结果区内部滚动。舞台工具始终固定在左上角，桌面顶边和左边间距均为 12px，手机为 8px；具体布局见 [编辑器设计](../app/manage/scenes/DESIGN.md)。
+素材库占满左列高度，时间轴只在右下方；桌面库初始宽 352px，低于 1200px 时为 320px，窄屏展开为保留视口边距的覆盖面板。右缘三点拖柄可调整宽度，缩小到阈值自动收起，收起后拖柄隐藏，通过项目栏按钮恢复。时间轴顶部三点拖柄调整高度或收起，收起时保留播放工具栏，隐藏轨道区；尺寸和收起状态记在本机。顶部按全部、模型、图片、视频、音频、文字分类；媒体只展示团队素材目录，支持网格/列表、跨分类保留的搜索词和时长，音频默认列表。文字分类提供独立的创建入口。分类与搜索固定，短屏仍由结果区内部滚动。舞台工具始终固定在左上角，桌面顶边和左边间距均为 12px，手机为 8px；具体布局见 [编辑器设计](../../app/manage/scenes/DESIGN.md)。
 
 导入只创建团队 Asset 并刷新目录，不插入场景。加号或双击可用素材从当前播放头插入，拖入舞台确定空间落点，拖入时间轴确定出现时间；单击素材不选择场景内对象，加号、双击或拖放始终新增实例。场景文字直接保存在 Scene 中，已有文字通过舞台或时间轴选择。新增模型有内置动画时默认选择第一条并循环，起点对齐插入时间；历史素材缺少动画索引时由实际模型解码结果补全，仍与插入共用一次撤销。加载已有场景时保留已保存的动画选择。只读禁止写入；播放时禁止插入，仍可导入团队素材。
 
@@ -51,7 +51,7 @@ Scene 是团队拥有的独立场景。`scene.document` 保存 schema 6 编排�
 - 场景不设素材、实例、分组、层级、关键帧数量或时长上限；静态场景可用 null 时长，新场景默认 10 秒。所有数值必须有限，时长、缩放和文字尺寸必须大于 0，时间非负，透明度和音量在 0–1 之间；保留引用完整性与分组循环检查，允许 Bezier 纵向超调。请求体仍遵守网关的统一传输限制。编辑器和小程序镜头按实际内容范围自适应远裁剪面。
 - `packages/scene-core` 是 Web 与小程序共用的零依赖源码。接口为 `play/pause/seek/advance/sync/sample/subscribe/observe/bind/dispose`，另提供数值采样、`clipTime`、`samplePresentation`、`sampleFade`、`sampleOpacity`、`sampleVolume`、`sampleSpatialAudio` 和 `mediaTime`。宿主负责帧时钟、资源、渲染和编辑历史；Core 不持有全局项目表、DOM、定时器或 RAF。
 - 每个播放器独立创建 Core；`dispose()` 停止播放并清空订阅、对象绑定与内容引用。GLB 骨骼/节点动画仍由各端 Three.AnimationMixer 求值，Core 只共享片段时间映射。
-- Web 使用本地 npm 包；小程序提交 npm pack 快照与 esbuild 产物。小程序仓库的 `miniprogram/lib/scene-runtime/vendor/build-info.json` 记录版本、源码哈希和字节数，更新后需核对两端一致。更新命令见 [Scene Core README](../packages/scene-core/README.md)。
+- Web 使用本地 npm 包；小程序提交 npm pack 快照与 esbuild 产物。小程序仓库的 `miniprogram/lib/scene-runtime/vendor/build-info.json` 记录版本、源码哈希和字节数，更新后需核对两端一致。更新命令见 [Scene Core README](../../packages/scene-core/README.md)。
 
 ## 播放与原生视口
 
@@ -61,13 +61,13 @@ Scene 是团队拥有的独立场景。`scene.document` 保存 schema 6 编排�
 
 地图发现沿用 `/api/miniapp/assets/scene`，请求里的 `asset_id` 是投放 ID，并继续校验合集/团队范围；直接场景 ID 不能绕过地图投放状态校验。
 
-`vendor/three-editor` 固定 r183 官方源码；Editor、Viewport、Selector、EditorControls、Toolbar、ViewHelper 和原生变换命令负责视口交互。`app/manage/scenes/components/three-editor/` 将子网格选取映射回实例，将完成的变换写入应用文档历史。模型模板缓存在当前视口按引用释放，关闭时清理 renderer、RAF、监听器和辅助资源。上游来源与补丁见 [集成说明](../vendor/three-editor/README.md)。
+`vendor/three-editor` 固定 r183 官方源码；Editor、Viewport、Selector、EditorControls、Toolbar、ViewHelper 和原生变换命令负责视口交互。`app/manage/scenes/components/three-editor/` 将子网格选取映射回实例，将完成的变换写入应用文档历史。模型模板缓存在当前视口按引用释放，关闭时清理 renderer、RAF、监听器和辅助资源。上游来源与补丁见 [集成说明](../../vendor/three-editor/README.md)。
 
 原生 Editor 的独立文件/JSON、任意材质/灯光/脚本未开放；层级通过时间轴轨道头部的分组编辑，不使用原生大纲树。演出扩展使用明确的播放协议版本，不能因 Web 支持而声称旧版小程序已支持。
 
 ## 迁移与验证
 
-历史场景转换、原文归档和迁移顺序统一见 [迁移手册](content-model-migration-runbook.md)。
+历史场景转换、原文归档和迁移顺序统一见 [迁移手册](../ops/content-model-migration-runbook.md)。
 
 | 检查 | 入口与前提 |
 | --- | --- |
@@ -88,4 +88,4 @@ Scene 是团队拥有的独立场景。`scene.document` 保存 schema 6 编排�
 
 舞台左上角的“灯光与环境”提供环境光和主光的颜色、强度，主光水平角/高度角，以及柔光摄影棚/无环境贴图、反射强度和旋转。设置进入同一撤销历史并随 Scene 保存，播放中与只读状态不可修改。角度相对于场景原点，AR 放置旋转时灯光与反射方向跟随场景。
 
-Web 编辑器、相机预览、截图渲染器和小程序共用 [Scene Lighting](../packages/scene-lighting/README.md)，固定 Three 0.183.2、sRGB、无色调映射、曝光 1、无阴影与无 MSAA；使用同一 RoomEnvironment 和 PMREM 参数。小程序按 Scene 分别渲染灯光，多个场景不会覆盖彼此的配置。旧场景缺少设置时使用共用默认值。部署时先发布支持 schema 10 的小程序，再启用 Web 灯光编辑。
+Web 编辑器、相机预览、截图渲染器和小程序共用 [Scene Lighting](../../packages/scene-lighting/README.md)，固定 Three 0.183.2、sRGB、无色调映射、曝光 1、无阴影与无 MSAA；使用同一 RoomEnvironment 和 PMREM 参数。小程序按 Scene 分别渲染灯光，多个场景不会覆盖彼此的配置。旧场景缺少设置时使用共用默认值。部署时先发布支持 schema 10 的小程序，再启用 Web 灯光编辑。

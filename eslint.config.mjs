@@ -34,7 +34,7 @@ const eslintConfig = [
       ],
     },
   },
-  // 设计规范检查（详见 docs/design-system.md）；npm run lint 使用零警告门槛。
+  // 设计规范检查（详见 docs/ui/design-system.md）；npm run lint 使用零警告门槛。
   {
     files: ["app/**/*.tsx", "components/**/*.tsx"],
     rules: {
@@ -43,18 +43,18 @@ const eslintConfig = [
         {
           selector: "Literal[value=/text-\\[[0-9.]+(px|rem)\\]/]",
           message:
-            "禁止任意值字号（text-[..px]）。用刻度内字号：text-xs/sm/base/lg/2xl/3xl（见 docs/design-system.md）。",
+            "禁止任意值字号（text-[..px]）。用刻度内字号：text-xs/sm/base/lg/2xl/3xl（见 docs/ui/design-system.md）。",
         },
         {
           selector: "Literal[value=/\\btext-(xl|4xl|5xl|6xl|7xl|8xl|9xl)\\b/]",
           message:
-            "刻度外字号（该类已从 theme 移除，写了不生效）。六级刻度：text-xs/sm/base/lg/2xl/3xl；营销页展示字号用 text-display / text-display-lg。见 docs/design-system.md。",
+            "刻度外字号（该类已从 theme 移除，写了不生效）。六级刻度：text-xs/sm/base/lg/2xl/3xl；营销页展示字号用 text-display / text-display-lg。见 docs/ui/design-system.md。",
         },
         {
           selector:
             'JSXOpeningElement[name.name="Text"] > JSXAttribute[name.name="className"] Literal[value=/(\\btext-(xs|sm|base|lg|2xl|3xl|display|display-lg)\\b|\\bfont-(thin|light|normal|medium|semibold|bold|black)\\b|\\bleading-|\\btracking-|\\btext-(foreground|muted-foreground|destructive|success|warning)\\b)/]',
           message:
-            "Text 的 className 只放布局类；字号/字重/行高/颜色/字距走 variant/tone/fontWeight props（见 docs/design-system.md）。",
+            "Text 的 className 只放布局类；字号/字重/行高/颜色/字距走 variant/tone/fontWeight props（见 docs/ui/design-system.md）。",
         },
       ],
     },

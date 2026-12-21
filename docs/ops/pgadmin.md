@@ -21,8 +21,8 @@
 - Caddy 为 `db.spatialmemory.online` 提供 HTTPS，转发到 Docker 网络内 `pgadmin:80`；pgAdmin 不映射主机端口，数据库仍只绑定 `127.0.0.1:5432`。
 - `/var/lib/pgadmin` 使用 `spatial-memory_pgadmin-data` 持久卷，保存 pgAdmin 账号、连接、偏好与会话；它是管理工具配置，不是第二套业务数据库。
 - 登录密码通过 Compose secret 文件提供；禁用容器内 Postfix，邮件找回当前未配置。
-- 预设连接来自 [`deploy/pgadmin/servers.json`](../deploy/pgadmin/servers.json)，首次启动导入，后续部署不覆盖用户已保存的连接。
-- [`provision.py`](../deploy/pgadmin/provision.py) 创建访问角色与未来表的默认授权。为防止只读角色绕过表 ACL，撤销 `public` / `auth` 中非 trigger 的 `SECURITY DEFINER` 函数的 PUBLIC 执行权限，并显式授予维护角色；现有应用角色 `spatial_memory` 的所有权及执行能力保留。
+- 预设连接来自 [`deploy/pgadmin/servers.json`](../../deploy/pgadmin/servers.json)，首次启动导入，后续部署不覆盖用户已保存的连接。
+- [`provision.py`](../../deploy/pgadmin/provision.py) 创建访问角色与未来表的默认授权。为防止只读角色绕过表 ACL，撤销 `public` / `auth` 中非 trigger 的 `SECURITY DEFINER` 函数的 PUBLIC 执行权限，并显式授予维护角色；现有应用角色 `spatial_memory` 的所有权及执行能力保留。
 - 只读 / 维护角色各限 5 个连接，查询超时分别为 30 / 60 秒，空闲事务超时 60 秒。
 
 ## 首次部署与更新
@@ -31,12 +31,12 @@
 
 1. 将 `deploy/pgadmin/servers.json` 和 `provision.py` 上传至 `/opt/spatial-memory/pgadmin/`。
 2. 在服务器执行 `python3 /opt/spatial-memory/pgadmin/provision.py`。首次生成密码，重入复用私有凭据；已有 pgAdmin 账号的登录密码不会因此被重置。
-3. 将 `db.spatialmemory.online` 的 A 记录指向 `139.196.189.102`。主机 `.env` 可设置 `PGADMIN_DOMAIN`、`PGADMIN_DEFAULT_EMAIL`，默认值见 [`env.example`](../deploy/env.example)。改初始邮箱不会自动重命名已经创建的 pgAdmin 账号。
+3. 将 `db.spatialmemory.online` 的 A 记录指向 `139.196.189.102`。主机 `.env` 可设置 `PGADMIN_DOMAIN`、`PGADMIN_DEFAULT_EMAIL`，默认值见 [`env.example`](../../deploy/env.example)。改初始邮箱不会自动重命名已经创建的 pgAdmin 账号。
 4. 本地或 CI 拉取固定版本的 `linux/amd64` 镜像，经 SSH `docker load` 导入服务器；上传 Compose、Caddy 和 pgAdmin 配置。服务器不能直接访问 Docker Hub 时沿用此方式。
 5. 在 `/opt/spatial-memory` 验证 `docker compose config --quiet`，执行 `docker compose up -d --no-deps pgadmin`，再验证并重新加载 Caddy；若修改了 Caddy 容器环境变量，需要单独更新该容器。
 6. 验证 HTTPS、未登录保护、实际登录、两个连接、表格查询，以及只读角色的写入拒绝。检查网站仍正常及主机内存。
 
-[`scripts/deploy.sh`](../scripts/deploy.sh) 与 [GitHub Deploy](../.github/workflows/deploy.yml) 会同步公开配置、在服务器缺镜像时传输镜像，并要求登录 secret 已初始化；不会自动重跑角色授权或重置密码。未来新增 schema、变更对象所有者或新建带写能力的 `SECURITY DEFINER` 函数时，应同时审核和更新这些访问权限。
+[`scripts/deploy.sh`](../../scripts/deploy.sh) 与 [GitHub Deploy](../../.github/workflows/deploy.yml) 会同步公开配置、在服务器缺镜像时传输镜像，并要求登录 secret 已初始化；不会自动重跑角色授权或重置密码。未来新增 schema、变更对象所有者或新建带写能力的 `SECURITY DEFINER` 函数时，应同时审核和更新这些访问权限。
 
 ## 凭据、备份与恢复
 

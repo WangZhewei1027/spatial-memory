@@ -13,7 +13,7 @@ const PUBLIC_PREFIXES = [
   "/instructions",
   "/api/auth",
   "/api/errors",
-  // anonymous endpoints for the WeChat mini-program (docs/miniapp-api.md)
+  // anonymous endpoints for the WeChat mini-program (docs/miniapp/miniapp-api.md)
   "/api/miniapp",
 ];
 

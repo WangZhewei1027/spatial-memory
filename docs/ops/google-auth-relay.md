@@ -6,8 +6,8 @@
 - 函数：`spatial-memory-google-oauth-relay`，Node.js 20，128 MiB，0.05 vCPU，15 秒超时；按需实例，无常驻预留实例，`reservedConcurrency=2` 限制扩容上限。
 - HTTP 触发器：`authenticated-http`，地址 `https://spatialth-relay-vsuiocyxbq.cn-hongkong.fcapp.run`。
 - 触发器由函数校验独立 Bearer 密钥。仅支持 `GET /jwks`、`POST /token`，不能指定上游 URL。
-- 函数源代码：[index.mjs](../deploy/google-auth-relay/index.mjs)、[google.mjs](../deploy/google-auth-relay/google.mjs)。
-- 网站插件：[google-relay.server.ts](../lib/auth/google-relay.server.ts)。插件只替换 Google 传输方法，不修改全局 fetch。
+- 函数源代码：[index.mjs](../../deploy/google-auth-relay/index.mjs)、[google.mjs](../../deploy/google-auth-relay/google.mjs)。
+- 网站插件：[google-relay.server.ts](../../lib/auth/google-relay.server.ts)。插件只替换 Google 传输方法，不修改全局 fetch。
 
 Google 回调保持 `https://www.spatialmemory.online/api/auth/callback/google`。
 用户浏览器直接访问 Google 授权页；网站处理回调，向香港函数交换令牌并获取公钥，在上海验证 Google 签名、issuer、audience、有效期后创建或关联账号。

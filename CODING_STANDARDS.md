@@ -1,6 +1,6 @@
 # 工程规范
 
-适用于本仓库的 Web 平台、服务端 API、Cesium viewer 和共享 Scene Core。小程序是独立仓库，跨端改动遵循 [小程序 API](docs/miniapp-api.md) 与 [Scene Core](packages/scene-core/README.md) 的发布约定。
+适用于本仓库的 Web 平台、服务端 API、Cesium viewer 和共享 Scene Core。小程序是独立仓库，跨端改动遵循 [小程序 API](docs/miniapp/miniapp-api.md) 与 [Scene Core](packages/scene-core/README.md) 的发布约定。
 
 本规范整理现有架构和业务约定，并给出代码审查依据。自动执行的规则及开发流程见 [CONTRIBUTING.md](CONTRIBUTING.md)；命令与规则配置以 `package.json`、`eslint.config.mjs` 和 CI 为准。
 
@@ -13,7 +13,7 @@
 - `public/js/viewer/` 是 iframe 运行时。React 界面与 viewer 的交互走已有消息契约；改动消息时同时检查发送方、接收方和资源释放路径。
 - `vendor/three-editor/` 的改动遵循其完整性清单与编辑器回归测试。生成文件通过对应命令更新；依赖与锁文件使用 npm 管理。
 
-依据：[UI 分层](docs/ui/architecture.md)、[后端契约](docs/team-workbench-backend-contract.md)、[地图交互](docs/map-asset-interaction.md)、[Scene Core](packages/scene-core/README.md)。
+依据：[UI 分层](docs/ui/architecture.md)、[后端契约](docs/workbench/team-workbench-backend-contract.md)、[地图交互](docs/workbench/map-asset-interaction.md)、[Scene Core](packages/scene-core/README.md)。
 
 ## 数据、授权与兼容性
 
@@ -25,7 +25,7 @@
 - 托管文件的物理删除经过 `lib/storage/retention.server.ts`。审查复用、上传回执、对象锁和仍在使用的引用；资源归档不等同于删除文件。
 - 数据库结构改动添加有序迁移，在开发库验证后生成类型。已在共享环境执行的迁移保持不变，修正通过新迁移完成；生产迁移遵循独立运行手册。
 
-依据：[权限](docs/permissions.md)、[数据层](docs/data-layer.md)、[后端契约](docs/team-workbench-backend-contract.md)、[存储生命周期](docs/asset-storage-lifecycle.md)、[迁移手册](docs/content-model-migration-runbook.md)。
+依据：[权限](docs/platform/permissions.md)、[数据层](docs/platform/data-layer.md)、[后端契约](docs/workbench/team-workbench-backend-contract.md)、[存储生命周期](docs/assets/asset-storage-lifecycle.md)、[迁移手册](docs/ops/content-model-migration-runbook.md)。
 
 ## 错误与外部资源
 
@@ -36,8 +36,8 @@
 ## 界面与语言
 
 - 从 `components/ui/` 复用基础组件；产品组合留在相应业务层。新增封装应表达重复出现的产品行为。
-- 字体、颜色、`Text`、图标按钮和交互状态遵循 [设计系统](docs/design-system.md)。图标按钮有可访问名称；加载、失败和空状态让用户知道当前状态及可执行操作。
-- 用户可见文案按 [国际化约定](docs/i18n-guide.md) 同步中英文。审查修改的页面在两种主题、两种语言及目标宽度下是否可用。
+- 字体、颜色、`Text`、图标按钮和交互状态遵循 [设计系统](docs/ui/design-system.md)。图标按钮有可访问名称；加载、失败和空状态让用户知道当前状态及可执行操作。
+- 用户可见文案按 [国际化约定](docs/ui/i18n-guide.md) 同步中英文。审查修改的页面在两种主题、两种语言及目标宽度下是否可用。
 
 ## 测试与审查
 

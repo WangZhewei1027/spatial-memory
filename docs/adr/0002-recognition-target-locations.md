@@ -49,5 +49,5 @@ date: 2026-12-03
   - 保留原始快照，以便核对和回滚。
 - **权限。** 坐标属于团队内容，修改权限与编辑识别目标素材相同；关联与挂载属于地图编辑，权限沿用地图。
 - **复制与模板。** 复制识别目标时复制其坐标；复制地图或单个投放时，按现有规则在目标地图建立所需的关联，不把坐标复制到关联上。
-- **发布顺序。** 数据库迁移先于读取目标坐标的 Web 版本；生产迁移按[部署说明](../production-deployment.md)单独执行。
-- **同步更新文档。** 实现上线时同步修改[领域术语表](../../GLOSSARY.md)中“识别目标”的定义，以及[识别目标与匹配](../anchor-matching.md)、[后端契约](../team-workbench-backend-contract.md)、[地图交互](../map-asset-interaction.md)、[UI 分层](../ui/architecture.md)和[小程序 API](../miniapp-api.md)中关于位置来源的描述。
+- **发布顺序。** 数据库迁移先于读取目标坐标的 Web 版本；生产迁移按[部署说明](../ops/production-deployment.md)单独执行。
+- **同步更新文档。** 实现上线时同步修改[领域术语表](../../GLOSSARY.md)中“识别目标”的定义，以及[识别目标与匹配](../workbench/anchor-matching.md)、[后端契约](../workbench/team-workbench-backend-contract.md)、[地图交互](../workbench/map-asset-interaction.md)、[UI 分层](../ui/architecture.md)和[小程序 API](../miniapp/miniapp-api.md)中关于位置来源的描述。

@@ -2,7 +2,7 @@ import { DEFAULT_SCENE_LIGHTING } from "../packages/scene-lighting/config.js";
 /** Real DB integration. Run with explicit DATABASE_URL and tsx --conditions react-server.
  * Uses only a dedicated database (content_services / team_wb_services) on the loopback
  * validation container; no auth sessions or OSS. Team model: the organization is the
- * only permission boundary (docs/team-workbench-backend-contract.md).
+ * only permission boundary (docs/workbench/team-workbench-backend-contract.md).
  */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";

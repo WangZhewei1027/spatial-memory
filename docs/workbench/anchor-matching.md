@@ -1,10 +1,10 @@
 # 匹配点与图像识别
 
-小程序在设备端用 MediaPipe 图像嵌入模型比对相机帧与参考图；服务端只按 GPS 返回当前合集附近的参考图，并在客户端确认命中后返回挂载在该目标上的投放。相机图像不上传。识别表示附近地点匹配，不提供相机 6DoF 或厘米级 AR 重定位。客户端流程见小程序仓库 `docs/anchor-recognition.md`，接口字段见 [小程序接口](miniapp-api.md#识别参考图与内容)。
+小程序在设备端用 MediaPipe 图像嵌入模型比对相机帧与参考图；服务端只按 GPS 返回当前合集附近的参考图，并在客户端确认命中后返回挂载在该目标上的投放。相机图像不上传。识别表示附近地点匹配，不提供相机 6DoF 或厘米级 AR 重定位。客户端流程见小程序仓库 `docs/anchor-recognition.md`，接口字段见 [小程序接口](../miniapp/miniapp-api.md#识别参考图与内容)。
 
 ## 素材、投放与参考图
 
-匹配点是 `file_type="anchor"` 的团队素材，参考图片来自 `asset_resource` 的 reference 资源（序号 0 起，最多 5 张；旧数据回退到 primary#0）。地理位置是素材自身唯一的坐标（`asset.location`，WGS84，不含高度），在识别目标编辑器中设置，挂载它的所有地图共用（[ADR 0002](adr/0002-recognition-target-locations.md)）。识别目标本身不投放到地图（[ADR 0003](adr/0003-mount-team-recognition-targets.md)）：内容投放通过 `anchor_id` 挂载匹配点素材 ID，可挂载本团队任一未归档的目标，不需要先把目标加入地图；已挂载的目标归档后继续生效。目标没有坐标时，编辑器标明挂载内容在小程序识别时暂不显示。挂载了目标的内容，自身坐标只在 `gps` 模式下使用。
+匹配点是 `file_type="anchor"` 的团队素材，参考图片来自 `asset_resource` 的 reference 资源（序号 0 起，最多 5 张；旧数据回退到 primary#0）。地理位置是素材自身唯一的坐标（`asset.location`，WGS84，不含高度），在识别目标编辑器中设置，挂载它的所有地图共用（[ADR 0002](../adr/0002-recognition-target-locations.md)）。识别目标本身不投放到地图（[ADR 0003](../adr/0003-mount-team-recognition-targets.md)）：内容投放通过 `anchor_id` 挂载匹配点素材 ID，可挂载本团队任一未归档的目标，不需要先把目标加入地图；已挂载的目标归档后继续生效。目标没有坐标时，编辑器标明挂载内容在小程序识别时暂不显示。挂载了目标的内容，自身坐标只在 `gps` 模式下使用。
 
 识别目标在 `/manage/anchors` 独立创建与管理，导航位于活动和场景之间。名称、参考图、副本、归档/恢复和使用记录属于团队素材；地图中的内容从团队目标中选择挂载；地图以只读标记显示被挂载目标的坐标，点击标记在侧栏查看坐标和本地图挂载的内容，修改坐标链接到识别目标编辑器。创建匹配点素材、上传参考图和在地图内容中挂载是不同操作。浏览器上传 JPEG/PNG/WebP 原图（最多 32 MiB），服务端以最长边 1280px、JPEG quality 65 和 256 KiB 预算压缩，必要时降为 1024px / quality 50；透明图保留 PNG，最终上限 4 MiB。参考图集合与顺序决定 `reference_version`，换图后客户端会拿到新版本并重新计算特征。`reference_version` 同时包含素材 `updated_at`；数据库触发器在只修改坐标时保留 `updated_at`，因此移动目标不会让客户端重新计算特征或收到 409。
 
@@ -29,7 +29,7 @@ GPS 字段为 `latitude`/`longitude`（WGS84）、`accuracy`（0～100 米）、
 
 ## 限流与错误
 
-候选与内容接口共用计数：每合集每设备 60 次/分钟（合法 `X-Client-Id`，否则按 IP），每合集共享 3000 次/分钟，均为进程内计数，超限返回 429。参数错误 400；精确状态以 [识别路由](../app/api/miniapp/anchors/candidates/route.ts) 和 `lib/anchor/recognition.server.ts` 为准。
+候选与内容接口共用计数：每合集每设备 60 次/分钟（合法 `X-Client-Id`，否则按 IP），每合集共享 3000 次/分钟，均为进程内计数，超限返回 429。参数错误 400；精确状态以 [识别路由](../../app/api/miniapp/anchors/candidates/route.ts) 和 `lib/anchor/recognition.server.ts` 为准。
 
 ## 坐标迁移
 
@@ -47,7 +47,7 @@ DATABASE_URL=... node --import tsx scripts/db/anchor-location-preflight.ts --out
 
 ## 取消地图关联
 
-`20261203120000_mount_team_recognition_targets.sql` 取消地图与识别目标之间的关联（[ADR 0003](adr/0003-mount-team-recognition-targets.md)）。迁移不会因冲突停止；迁移前可运行只读报告，列出将被暂停的内容和将丢弃的地图内显示名，权限 0600、拒绝覆盖：
+`20261203120000_mount_team_recognition_targets.sql` 取消地图与识别目标之间的关联（[ADR 0003](../adr/0003-mount-team-recognition-targets.md)）。迁移不会因冲突停止；迁移前可运行只读报告，列出将被暂停的内容和将丢弃的地图内显示名，权限 0600、拒绝覆盖：
 
 ```bash
 DATABASE_URL=... node --import tsx scripts/db/anchor-association-preflight.ts --output /private/path/anchor-associations.json

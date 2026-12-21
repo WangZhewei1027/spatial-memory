@@ -14,7 +14,7 @@ import { archived, forbidden, notFound } from "./errors";
 import type { Executor, Trx } from "./tx.server";
 
 /**
- * Shared server-side authorization (docs/team-workbench-backend-contract.md §1).
+ * Shared server-side authorization (docs/workbench/team-workbench-backend-contract.md §1).
  * The organization (UI: 团队) is the only permission boundary: every member
  * reads all of its assets, scenes, collections and placements; owner, admin
  * and member write them; a viewer is read-only; ownership and team

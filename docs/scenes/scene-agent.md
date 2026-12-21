@@ -4,8 +4,8 @@
 
 ## 共享边界
 
-- [`@spatial-memory/scene-authoring`](../packages/scene-authoring/README.md)：schema 6 的唯一协议与校验源码，以及纯函数 `createDocument / validate / apply / inspect / sample / diff`。批次操作失败不产生部分文档，保留稳定节点 ID，位置为米、旋转为弧度、时间为秒。Web 的协议导出和复制操作直接使用它；CLI 安装相同包。
-- [`@spatial-memory/scene-renderer`](../packages/scene-renderer/README.md)：本地 Chromium 加载 Web 的实际 `EditorModels`、素材 pivot、媒体 surface 与 Scene Core。返回 PNG、世界包围盒、投影、媒体源时间、资源哈希及场景版本。截图失败不会替代成成功的占位图。
+- [`@spatial-memory/scene-authoring`](../../packages/scene-authoring/README.md)：schema 6 的唯一协议与校验源码，以及纯函数 `createDocument / validate / apply / inspect / sample / diff`。批次操作失败不产生部分文档，保留稳定节点 ID，位置为米、旋转为弧度、时间为秒。Web 的协议导出和复制操作直接使用它；CLI 安装相同包。
+- [`@spatial-memory/scene-renderer`](../../packages/scene-renderer/README.md)：本地 Chromium 加载 Web 的实际 `EditorModels`、素材 pivot、媒体 surface 与 Scene Core。返回 PNG、世界包围盒、投影、媒体源时间、资源哈希及场景版本。截图失败不会替代成成功的占位图。
 - CLI：现有认证和 HTTP API、本地素材导入缓存、草稿 revision/历史、操作执行、渲染产物和保存。离线安装包携带共享模块和渲染运行时；浏览器需本机 Chrome/Chromium 或 Playwright Chromium。
 - `POST /api/organizations/:id/scenes/validate`：只读预检组织写权限、资源类型/归属、动画片段、归档状态和可选场景锁版本。保存仍在原事务内重新校验并更新引用。
 
@@ -27,7 +27,7 @@
 
 ## 上传与限制
 
-复用现有 `/api/upload → receipt → team asset` 链路。模型原文件上限为 **5 MiB（5 × 1024 × 1024 字节）**；其他上传限额与压缩/转码策略见[素材流水线](asset-pipeline.md)。CLI 不增加自动模型压缩，超限由 agent 自行处理后重试。
+复用现有 `/api/upload → receipt → team asset` 链路。模型原文件上限为 **5 MiB（5 × 1024 × 1024 字节）**；其他上传限额与压缩/转码策略见[素材流水线](../assets/asset-pipeline.md)。CLI 不增加自动模型压缩，超限由 agent 自行处理后重试。
 
 导入保存原文件 `sourceProbe` 和最终 OSS 文件 `finalProbe`，以最终文件事实编排；服务端缩图或转码后不能继续假定原文件尺寸和时长。上传回执、创建请求和幂等键保存在本地，失败重试复用已完成阶段。
 

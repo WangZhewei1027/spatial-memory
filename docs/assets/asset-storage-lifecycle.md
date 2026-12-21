@@ -1,6 +1,6 @@
 # 素材与文件保留生命周期
 
-本文描述 `lib/storage/retention.server.ts`、`lib/upload/receipts.server.ts` 和 `lib/assets/content.server.ts` 的当前协议。数据模型见 [数据层](data-layer.md)，上传入口见 [Asset Pipeline](asset-pipeline.md)。
+本文描述 `lib/storage/retention.server.ts`、`lib/upload/receipts.server.ts` 和 `lib/assets/content.server.ts` 的当前协议。数据模型见 [数据层](../platform/data-layer.md)，上传入口见 [Asset Pipeline](asset-pipeline.md)。
 
 ## 素材与文件
 

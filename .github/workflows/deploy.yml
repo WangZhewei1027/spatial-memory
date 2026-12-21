@@ -89,7 +89,7 @@ jobs:
         run: |
           set -euo pipefail
           TAG=${{ github.sha }}
-          ssh deploy "test -s /opt/spatial-memory/pgadmin/private/login-password || { echo 'Provision pgAdmin first (docs/pgadmin.md)'; exit 1; }"
+          ssh deploy "test -s /opt/spatial-memory/pgadmin/private/login-password || { echo 'Provision pgAdmin first (docs/ops/pgadmin.md)'; exit 1; }"
           PGADMIN_IMAGE=$(awk '/^  pgadmin:$/ {found=1; next} found && $1=="image:" {print $2; exit}' deploy/docker-compose.yml)
           if ! ssh deploy "docker image inspect '$PGADMIN_IMAGE' >/dev/null 2>&1"; then
             docker pull --platform linux/amd64 "$PGADMIN_IMAGE"

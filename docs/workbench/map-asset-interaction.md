@@ -6,12 +6,12 @@
 
 | 模块 | 职责 |
 | --- | --- |
-| [PlacementMapView](../app/manage/components/placements/PlacementMapView.tsx) | 组合投放列表、Cesium iframe 和侧栏，接收合集能力 |
-| [ManageGridLayout](../app/manage/components/placements/ManageGridLayout.tsx) | 加载占位与正式内容共用的响应式 CSS Grid；直接按容器尺寸排布三栏 |
-| [usePlacementData](../app/manage/components/placements/usePlacementData.ts) | 按团队/合集加载投放及内容，处理读取取消与刷新 |
-| [placement-store](../app/manage/lib/placement-store.ts) | 当前范围、投放、内容缓存、选择与刷新状态 |
-| [placement-to-viewer](../app/manage/lib/placement-to-viewer.ts) | 将投放转换为 viewer 可读的字段 |
-| [usePlacementViewer](../app/manage/hooks/usePlacementViewer.ts) | iframe 消息、相机定位、选中和拖动保存 |
+| [PlacementMapView](../../app/manage/components/placements/PlacementMapView.tsx) | 组合投放列表、Cesium iframe 和侧栏，接收合集能力 |
+| [ManageGridLayout](../../app/manage/components/placements/ManageGridLayout.tsx) | 加载占位与正式内容共用的响应式 CSS Grid；直接按容器尺寸排布三栏 |
+| [usePlacementData](../../app/manage/components/placements/usePlacementData.ts) | 按团队/合集加载投放及内容，处理读取取消与刷新 |
+| [placement-store](../../app/manage/lib/placement-store.ts) | 当前范围、投放、内容缓存、选择与刷新状态 |
+| [placement-to-viewer](../../app/manage/lib/placement-to-viewer.ts) | 将投放转换为 viewer 可读的字段 |
+| [usePlacementViewer](../../app/manage/hooks/usePlacementViewer.ts) | iframe 消息、相机定位、选中和拖动保存 |
 | `public/js/viewer/` | 独立 Cesium 运行时，管理图标、选择和渲染资源 |
 
 `GET /api/placements/[id]/content` 解析源素材或场景的当前内容。内容缓存按团队/合集、投放及目标标识匹配；素材锁版本也参与素材目标的缓存键。活动与普通内容独立加载；活动地图标记从活动定义读取固定地点，无坐标点只显示在活动目录中。
@@ -32,7 +32,7 @@
 
 活动管理由合集顶部导航栏打开弹窗，独立于左侧投放列表和右侧普通投放面板。活动标记点击会打开列表、滚动到对应关联并突出该行；状态下拉框直接保存关联状态，沿用并发锁与错误恢复。关闭弹窗不切换列表、不清空普通投放选择，也不重挂载 viewer。旧链接的 `tab=activities` 参数继续作为打开活动弹窗的入口。
 
-导航栏的“设置”弹窗管理当前地图的小程序识别方式、文本样式、彩带和水印。识别方式提供混合（新地图默认）、匹配识别和 GPS；标题旁的 tooltip 分三段说明各模式，支持悬停、键盘与触屏。混合模式让未关联目标的投放按 GPS 显示，关联投放在识别成功后显示；这项设置不筛选 Web 编辑器中的素材。修改后统一保存，关闭放弃草稿；冲突后重新读取再编辑。只读或归档地图可以查看但不能保存。窄屏设置入口显示齿轮图标并保留可访问名称，弹窗开关不改变地图尺寸与选择。设置按合集保存，详见[小程序 API](miniapp-api.md#每个地图合集的小程序设置)。
+导航栏的“设置”弹窗管理当前地图的小程序识别方式、文本样式、彩带和水印。识别方式提供混合（新地图默认）、匹配识别和 GPS；标题旁的 tooltip 分三段说明各模式，支持悬停、键盘与触屏。混合模式让未关联目标的投放按 GPS 显示，关联投放在识别成功后显示；这项设置不筛选 Web 编辑器中的素材。修改后统一保存，关闭放弃草稿；冲突后重新读取再编辑。只读或归档地图可以查看但不能保存。窄屏设置入口显示齿轮图标并保留可访问名称，弹窗开关不改变地图尺寸与选择。设置按合集保存，详见[小程序 API](../miniapp/miniapp-api.md#每个地图合集的小程序设置)。
 
 消息封装使用 `{ type, payload, source, version: 1 }`，source 为 manage 或 viewer。
 
@@ -56,7 +56,7 @@
 
 被挂载的识别目标以只读标记进入 viewer，标识为 `anchor:<素材 ID>`，与活动打卡点标记一样不是投放 ID；内容的 `anchor_id` 由适配器映射为该标记标识，地图据此画出挂载连线。识别规则见 [匹配点说明](anchor-matching.md)。
 
-地图不再有“识别目标”页签，地图也不与识别目标建立关联（[ADR 0003](adr/0003-mount-team-recognition-targets.md)）。普通投放的“识别目标”字段是可搜索的团队识别目标列表，选择即挂载；未设坐标的目标标为“未设坐标”，已归档的当前挂载标为“已归档”，不再提供给新挂载。目标没有坐标时，提示挂载内容在小程序识别时暂不显示。挂载了目标的内容，其地图位置标为“GPS 模式下的位置（可选）”。本地图内容挂载的目标按其自身坐标（[ADR 0002](adr/0002-recognition-target-locations.md)）显示为只读标记：点击在侧栏查看目标坐标与本地图挂载的内容，可挂载或解除，保留并发锁和解除挂载后的状态规则；“在识别目标中修改”在新标签页打开 `/manage/anchors/[id]`；拖动标记会弹回并提示到识别目标库修改。地图不嵌入素材编辑器，也不上传或创建识别目标；内容选择器不提供识别目标类别。识别目标库的保存通过现有内容变更事件与页面聚焦刷新同步到地图，保留投放草稿与 viewer。
+地图不再有“识别目标”页签，地图也不与识别目标建立关联（[ADR 0003](../adr/0003-mount-team-recognition-targets.md)）。普通投放的“识别目标”字段是可搜索的团队识别目标列表，选择即挂载；未设坐标的目标标为“未设坐标”，已归档的当前挂载标为“已归档”，不再提供给新挂载。目标没有坐标时，提示挂载内容在小程序识别时暂不显示。挂载了目标的内容，其地图位置标为“GPS 模式下的位置（可选）”。本地图内容挂载的目标按其自身坐标（[ADR 0002](../adr/0002-recognition-target-locations.md)）显示为只读标记：点击在侧栏查看目标坐标与本地图挂载的内容，可挂载或解除，保留并发锁和解除挂载后的状态规则；“在识别目标中修改”在新标签页打开 `/manage/anchors/[id]`；拖动标记会弹回并提示到识别目标库修改。地图不嵌入素材编辑器，也不上传或创建识别目标；内容选择器不提供识别目标类别。识别目标库的保存通过现有内容变更事件与页面聚焦刷新同步到地图，保留投放草稿与 viewer。
 
 ## 地图 3D 扫描模型
 
@@ -66,6 +66,6 @@
 
 ## 验证
 
-`node scripts/test-map-layout.mjs` 逐帧验证进入、刷新和从地图列表打开期间的布局稳定性，覆盖加载占位和真实面板。所有 API 与 viewer 使用隔离 fixture；具体环境与截图开关见[贡献指南](../CONTRIBUTING.md)。
+`node scripts/test-map-layout.mjs` 逐帧验证进入、刷新和从地图列表打开期间的布局稳定性，覆盖加载占位和真实面板。所有 API 与 viewer 使用隔离 fixture；具体环境与截图开关见[贡献指南](../../CONTRIBUTING.md)。
 
 修改消息桥时检查定位、单选/多选、手动选点、拖动保存、锁冲突恢复和合集切换。viewer 的重复同步及资源释放由 `node scripts/test-viewer-resources.mjs` 覆盖；它不替代浏览器消息桥和数据库写入验证。

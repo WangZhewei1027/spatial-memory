@@ -1,12 +1,12 @@
 # 线上部署与服务说明
 
-基础设施快照：**2026-11-01（北京时间）**。生产数据库、Compose 持久卷、部署路径、媒体与备份桶、RAM 身份和 Google 中转函数已完成 Spatial Memory 迁移。恢复材料和逐项验证见[迁移记录](spatial-memory-migration.md)。历史发布记录保留当时事实。
+基础设施快照：**2026-11-01（北京时间）**。生产数据库、Compose 持久卷、部署路径、媒体与备份桶、RAM 身份和 Google 中转函数已完成 Spatial Memory 迁移。恢复材料和逐项验证见[迁移记录](../history/spatial-memory-migration.md)。历史发布记录保留当时事实。
 
 正式入口：**<https://www.spatialmemory.online/>**。整体由上海 Web 主机、OSS 文件存储、按需启动的 GPU 推理服务、中国香港 Google 登录中转函数，以及 Google、微信和短信接口组成。地图合集、Scene、基础素材属于同一个 Next.js 应用，共用同一个数据库。
 
 ## 记录与当前配置
 
-历史镜像、检查数量和小程序待发布状态集中保存在 [Web 发布历史](history/web-releases.md)，仅代表各次记录时点。仓库最新代码不等于线上已部署版本；需要确认运行版本时，核对 Deploy 工作流与服务器镜像。本文的服务状态仍以文首基础设施快照日期为准。
+历史镜像、检查数量和小程序待发布状态集中保存在 [Web 发布历史](../history/web-releases.md)，仅代表各次记录时点。仓库最新代码不等于线上已部署版本；需要确认运行版本时，核对 Deploy 工作流与服务器镜像。本文的服务状态仍以文首基础设施快照日期为准。
 
 ## 部署关系图
 
@@ -84,9 +84,9 @@ Web 主机是阿里云**轻量应用服务器**，地域 `cn-shanghai`，部署�
 | OSS 备份桶 | 保存用于恢复的数据库 dump | 私有桶 `spatial-memory-backups`，对象前缀 `db/`；由备份脚本上传 | 已接入；不是运行中的数据库或热备副本 |
 | 微信开放接口 | 获取 access token、生成合集和 Scene 的小程序码 | Next.js 服务端调用微信 API；生成图片按 `release/trial/develop` 分开缓存在 OSS，access token 缓存在应用进程内 | 已配置；二维码环境在 `/admin/settings` 浏览器端选择，默认 `release` |
 | 阿里云号码认证服务 | 发送、校验手机号验证码 | Next.js 内的 `lib/auth/sms.ts` 调用 Dypnsapi；使用服务端 RAM 凭据，不额外部署短信进程 | 已接入；本次未发送真实短信测试 |
-| Google 认证中转 | Google 令牌交换、刷新与签名公钥获取 | FC 3.0 中国香港 `cn-hongkong` 函数 `spatial-memory-google-oauth-relay`；Node.js 20、128 MiB、0.05 vCPU，按需运行；由 [独立脚本](../scripts/deploy-google-auth-relay.mjs) 发布，配置见 [中转说明](google-auth-relay.md) | 已上线；生产容器获取公钥、无效授权码回调与中转鉴权检查通过，真实账号授权仍需用户验证 |
+| Google 认证中转 | Google 令牌交换、刷新与签名公钥获取 | FC 3.0 中国香港 `cn-hongkong` 函数 `spatial-memory-google-oauth-relay`；Node.js 20、128 MiB、0.05 vCPU，按需运行；由 [独立脚本](../../scripts/deploy-google-auth-relay.mjs) 发布，配置见 [中转说明](google-auth-relay.md) | 已上线；生产容器获取公钥、无效授权码回调与中转鉴权检查通过，真实账号授权仍需用户验证 |
 | 微信小程序 | 扫码入口、地图内容与 Scene 播放、手机端 AR | 兄弟项目 `spatial-memory-mini-program` 通过微信开发者工具独立编译、上传和发布；通过 `/api/miniapp/*` 访问 Web 后端 | 配套 Scene / 新内容模型版本仍待用户另行发布 |
-| GitHub Actions | 质量检查、镜像构建、Web 部署和冒烟检查 | [Deploy 工作流](../.github/workflows/deploy.yml)，push `main` 或手动触发 | 已启用；不发布小程序、SAGE 或香港 FC 函数 |
+| GitHub Actions | 质量检查、镜像构建、Web 部署和冒烟检查 | [Deploy 工作流](../../.github/workflows/deploy.yml)，push `main` 或手动触发 | 已启用；不发布小程序、SAGE 或香港 FC 函数 |
 
 SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`。Better Auth 运行在 Next.js 内，没有单独的认证容器。当前主链路不通过 Vercel 或 Supabase；历史迁移记录不代表仍在使用那些服务。
 
@@ -130,7 +130,7 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 
 ## Web 发布方式
 
-日常自动部署以 [Deploy](../.github/workflows/deploy.yml) 和 [质量检查](../.github/workflows/ui-quality.yml) 为准：
+日常自动部署以 [Deploy](../../.github/workflows/deploy.yml) 和 [质量检查](../../.github/workflows/ui-quality.yml) 为准：
 
 1. push `main` 或手动运行工作流，先完成 `npm run check`（类型、零警告 lint、离线回归、生产构建）以及隔离 PostGIS 的迁移、服务、路由与上传去重测试。
 2. 构建 `linux/amd64` 的 `spatial-memory:<commit SHA>` 镜像。`NEXT_PUBLIC_*` 在构建时写入前端包，修改这类配置需要重新构建。
@@ -138,9 +138,9 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 4. 使用 `docker save | gzip` 经 SSH 传输镜像，再在服务器 `docker load`；当前链路不使用镜像仓库。复制 Compose、Caddy 和备份脚本，保留服务器 `/opt/spatial-memory/.env`。
 5. 将目标镜像标为 `spatial-memory:latest`，执行 Compose 更新、Caddy reload，最后访问首页做 HTTP 200 冒烟检查。
 
-手工发布入口是 [`scripts/deploy.sh`](../scripts/deploy.sh)（`npm run deploy`）：本地构建后走相同的 SSH 传输方式，并安装备份 cron。与 CI 不同，**手工脚本会用所选环境文件覆盖服务器 `.env`**；应先核对该文件，避免覆盖现有域名、SAGE 或凭据配置。
+手工发布入口是 [`scripts/deploy.sh`](../../scripts/deploy.sh)（`npm run deploy`）：本地构建后走相同的 SSH 传输方式，并安装备份 cron。与 CI 不同，**手工脚本会用所选环境文件覆盖服务器 `.env`**；应先核对该文件，避免覆盖现有域名、SAGE 或凭据配置。
 
-部署配置索引：[`Dockerfile`](../Dockerfile)、[`docker-compose.yml`](../deploy/docker-compose.yml)、[`Caddyfile`](../deploy/Caddyfile)、[`env.example`](../deploy/env.example)。密钥、服务器 `.env`、SAGE 私有注册表和数据库 dump 均不提交 Git。
+部署配置索引：[`Dockerfile`](../../Dockerfile)、[`docker-compose.yml`](../../deploy/docker-compose.yml)、[`Caddyfile`](../../deploy/Caddyfile)、[`env.example`](../../deploy/env.example)。密钥、服务器 `.env`、SAGE 私有注册表和数据库 dump 均不提交 Git。
 
 pgAdmin 的首次 secret 和数据库角色需按 [部署说明](pgadmin.md) 初始化；后续 Web 部署同步其公开配置与镜像，保留账号配置卷和私有凭据。
 
@@ -152,7 +152,7 @@ pgAdmin 的首次 secret 和数据库角色需按 [部署说明](pgadmin.md) 初
 
 视频上传在服务端用 FFmpeg 截帧，模型上传用无头 Chromium / Three.js 生成图片；替换主文件时同时更新图片。生产镜像安装与锁定的 `playwright-core` 匹配的 Chromium headless shell 及系统依赖，Next standalone 包含本地渲染器、Draco 与 Meshopt 解码器。部署后应实际运行一次模型渲染验证 Linux 软件 WebGL，不能只检查首页。
 
-生产已应用 `20261104000000_upload_thumbnails.sql`，素材、资源、场景、投放及既有回执的数据指纹保持一致。迁移前完整备份已恢复到隔离库验证；本机备份与核对记录位于 `.local-db-backups/release-20261104-thumbnails/`。历史已补齐 137 个模型、5 个视频，6 条源文件异常及运行方法见 [素材缩略图](asset-thumbnails.md)。
+生产已应用 `20261104000000_upload_thumbnails.sql`，素材、资源、场景、投放及既有回执的数据指纹保持一致。迁移前完整备份已恢复到隔离库验证；本机备份与核对记录位于 `.local-db-backups/release-20261104-thumbnails/`。历史已补齐 137 个模型、5 个视频，6 条源文件异常及运行方法见 [素材缩略图](../assets/asset-thumbnails.md)。
 
 ### OSS 媒体跨域与浏览器缓存（2026-10-29）
 
@@ -175,10 +175,10 @@ Google 的 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` 保存于服务器 `/opt/
 生产数据库已在 2026-10-19 完成团队内容模型迁移。后续改表仍需遵循以下顺序，部署脚本不会自动执行迁移：
 
 1. 获取目标库完整备份，在隔离副本验证迁移及数据保留；需要破坏性升级时安排停写，并在停写后获取最新备份。
-2. 经 [`scripts/db-tunnel.sh`](../scripts/db-tunnel.sh) 连接目标库，按 [迁移手册](content-model-migration-runbook.md) 执行 `npm run db:migrate`，核对迁移账本、引用和归档。
+2. 经 [`scripts/db-tunnel.sh`](../../scripts/db-tunnel.sh) 连接目标库，按 [迁移手册](content-model-migration-runbook.md) 执行 `npm run db:migrate`，核对迁移账本、引用和归档。
 3. 运行只读部署门禁，再发布匹配结构的 Web；涉及客户端协议变化时协调小程序独立发布和验收。
 
-[`deploy/backup.sh`](../deploy/backup.sh) 使用 PostgreSQL custom 格式压缩导出，保存为 `/opt/spatial-memory/backups/spatial-memory-<时间>.dump`，随后上传到私有 OSS 的 `db/` 前缀；本地通过 `find -mtime +3` 清理旧 dump。OSS 保留周期由桶生命周期配置管理，本文不将历史文档中的周期当作已重新核验值。
+[`deploy/backup.sh`](../../deploy/backup.sh) 使用 PostgreSQL custom 格式压缩导出，保存为 `/opt/spatial-memory/backups/spatial-memory-<时间>.dump`，随后上传到私有 OSS 的 `db/` 前缀；本地通过 `find -mtime +3` 清理旧 dump。OSS 保留周期由桶生命周期配置管理，本文不将历史文档中的周期当作已重新核验值。
 
 这些 dump 备份数据库内容，不包含 OSS 媒体文件、服务器配置或 SAGE 凭据。数据库文件与 Caddy 证书使用持久卷；替换应用容器不会清空它们。恢复时需匹配数据库结构与应用版本，删表删列之后不能只回滚旧应用镜像；详见迁移手册。
 

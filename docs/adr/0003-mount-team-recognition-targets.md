@@ -43,7 +43,7 @@ ADR 0002 的决策 3、4、5、7 规定地图保留关联并通过它启停识�
 - **复制与模板。** 同一团队内复制内容沿用 `anchor_id`；跨团队复制按现有规则一并复制识别目标及其坐标，不再建立关联。地图模板不再包含识别目标投放。
 - **权限。** 挂载属于地图编辑，沿用地图权限；目标坐标与参考图的修改权限仍与编辑识别目标素材相同。
 - **实现位置。** 迁移为 `db/migrations/20261203120000_mount_team_recognition_targets.sql`，原始行写入 `migration_archive.anchor_association_source`；只读预检为 `scripts/db/anchor-association-preflight.ts`，与迁移共用同一段查询（`scripts/db/anchor-associations.ts`）。挂载校验在 `lib/placements/core.server.ts` 的 `assertAnchorUsable`；`PlacementDto.anchor` 提供被挂载目标的名称、坐标和归档状态，地图据此显示目标标记（`app/manage/lib/placement-to-viewer.ts`）和团队目标选择器（`AnchorPicker`）。
-- **同步更新文档。** 实现上线时同步修改[领域术语表](../../GLOSSARY.md)中“识别目标”的定义，以及[识别目标与匹配](../anchor-matching.md)、[后端契约](../team-workbench-backend-contract.md)、[地图交互](../map-asset-interaction.md)、[UI 分层](../ui/architecture.md)和[小程序 API](../miniapp-api.md)中关于关联与启停的描述。
+- **同步更新文档。** 实现上线时同步修改[领域术语表](../../GLOSSARY.md)中“识别目标”的定义，以及[识别目标与匹配](../workbench/anchor-matching.md)、[后端契约](../workbench/team-workbench-backend-contract.md)、[地图交互](../workbench/map-asset-interaction.md)、[UI 分层](../ui/architecture.md)和[小程序 API](../miniapp/miniapp-api.md)中关于关联与启停的描述。
 
 ## 取舍
 

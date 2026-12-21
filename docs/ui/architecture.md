@@ -1,6 +1,6 @@
 # UI Architecture
 
-The repository uses one UI system: the tokens in `app/globals.css` and `tailwind.config.ts`, the primitives in `components/ui/`, and the rules in `docs/design-system.md`.
+The repository uses one UI system: the tokens in `app/globals.css` and `tailwind.config.ts`, the primitives in `components/ui/`, and the rules in `docs/ui/design-system.md`.
 
 ## Layers
 
@@ -16,7 +16,7 @@ Pages and containers own API calls, authorization decisions, navigation semantic
 
 Use an existing `components/ui` primitive directly when its API and appearance already match the product need. Add a product wrapper only when several consumers repeat a meaningful product contract, not to rename Radix or Tailwind props. Search existing components before creating anything new.
 
-Do not import Radix directly outside `components/ui/`. Follow the typography and semantic-token rules in `docs/design-system.md`.
+Do not import Radix directly outside `components/ui/`. Follow the typography and semantic-token rules in `docs/ui/design-system.md`.
 
 ## Navigation
 

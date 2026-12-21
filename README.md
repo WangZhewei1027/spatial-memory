@@ -2,21 +2,21 @@
 
 管理团队素材、3D 场景和地图投放，为空间记忆与 AR 体验提供内容与接口。线上网站：[spatialmemory.online](https://www.spatialmemory.online/)。
 
-本仓库只包含 Web 平台。微信小程序位于独立的兄弟仓库 `spatial-memory-mini-program`，通过 [小程序 API](docs/miniapp-api.md) 获取内容。
+本仓库只包含 Web 平台。微信小程序位于独立的兄弟仓库 `spatial-memory-mini-program`，通过 [小程序 API](docs/miniapp/miniapp-api.md) 获取内容。
 
-独立 CLI 位于同级 `spatial-memory-web-cli`，命令为 `spatial-memory`。名称约定与既有部署标识见[项目名称](docs/project-identity.md)。
+独立 CLI 位于同级 `spatial-memory-web-cli`，命令为 `spatial-memory`。名称约定与既有部署标识见[项目名称](docs/platform/project-identity.md)。
 
 ## 业务与架构
 
 - **Asset（素材）**：团队拥有的可编辑内容及其当前文件。
 - **Scene（场景）**：引用素材的空间组合与时间轴；保存后立即用于预览和投放。
-- **Activity（活动）**：团队管理的店铺打卡、弹幕留言或[林路](docs/forest.md)，同一时间最多关联一张地图；参与记录按投放分别保存。
+- **Activity（活动）**：团队管理的店铺打卡、弹幕留言或[林路](docs/workbench/forest.md)，同一时间最多关联一张地图；参与记录按投放分别保存。
 - **Collection（地图合集）**：数据库中的 `workspace`，用于组织地图投放与标签。
 - **Placement（投放）**：将素材或场景放置到地图的位置与展示配置。
 
 团队成员共享内容；owner/admin/member 可编辑，viewer 只读。授权由服务端统一执行，地图合集没有独立成员权限。
 
-Web 使用 Next.js、React 和 TypeScript；数据层是 PostgreSQL + PostGIS、Kysely，认证使用 Better Auth，媒体存储使用阿里云 OSS。Three.js 编辑器通过共享的 [Scene Core](packages/scene-core/README.md) 处理场景求值，地图使用 Cesium iframe。部署使用 Docker Compose，详见 [线上部署说明](docs/production-deployment.md)。
+Web 使用 Next.js、React 和 TypeScript；数据层是 PostgreSQL + PostGIS、Kysely，认证使用 Better Auth，媒体存储使用阿里云 OSS。Three.js 编辑器通过共享的 [Scene Core](packages/scene-core/README.md) 处理场景求值，地图使用 Cesium iframe。部署使用 Docker Compose，详见 [线上部署说明](docs/ops/production-deployment.md)。
 
 ## 本地开发
 
@@ -48,7 +48,7 @@ npm run db:migrate
 npm run dev
 ```
 
-访问 [localhost:3000](http://localhost:3000)。数据访问和鉴权约定见 [数据层说明](docs/data-layer.md)。
+访问 [localhost:3000](http://localhost:3000)。数据访问和鉴权约定见 [数据层说明](docs/platform/data-layer.md)。
 
 ## 检查与发布
 
@@ -60,7 +60,7 @@ npm run db:codegen  # 数据库结构变化后重新生成类型
 
 提交前自动执行 `npm run check:fast`。默认回归清单在 `scripts/run-unit-tests.mjs`；数据库、完整 HTTP 和跨端测试需按改动单独运行。检查范围、hook 安装说明和测试环境要求见 [贡献指南](CONTRIBUTING.md)。
 
-发布步骤、生产配置和备份见 [线上部署说明](docs/production-deployment.md)。部署脚本检查迁移状态，生产数据库迁移需单独执行。
+发布步骤、生产配置和备份见 [线上部署说明](docs/ops/production-deployment.md)。部署脚本检查迁移状态，生产数据库迁移需单独执行。
 
 ## 开发文档
 
@@ -68,9 +68,9 @@ npm run db:codegen  # 数据库结构变化后重新生成类型
 
 - [AGENTS.md](AGENTS.md)：工程约束、按模块阅读的文档入口及 Agent 技能配置。
 - [工程规范](CODING_STANDARDS.md) / [贡献指南](CONTRIBUTING.md)：代码审查标准、自动检查、提交和测试流程。
-- [团队工作台](docs/team-workbench.md) / [后端契约](docs/team-workbench-backend-contract.md)：内容模型、权限与 API。
-- [场景与播放](docs/scene-asset.md)：场景结构、编辑与播放约定。
-- [本地 Agent 编排](docs/scene-agent.md)：CLI 素材导入、草稿、编排、截图反馈与保存。
-- [设计系统](docs/design-system.md) / [UI 分层](docs/ui/architecture.md)：组件、排版和主题规则。
-- [存储生命周期](docs/asset-storage-lifecycle.md)：上传凭据、文件复用与回收。
+- [团队工作台](docs/workbench/team-workbench.md) / [后端契约](docs/workbench/team-workbench-backend-contract.md)：内容模型、权限与 API。
+- [场景与播放](docs/scenes/scene-asset.md)：场景结构、编辑与播放约定。
+- [本地 Agent 编排](docs/scenes/scene-agent.md)：CLI 素材导入、草稿、编排、截图反馈与保存。
+- [设计系统](docs/ui/design-system.md) / [UI 分层](docs/ui/architecture.md)：组件、排版和主题规则。
+- [存储生命周期](docs/assets/asset-storage-lifecycle.md)：上传凭据、文件复用与回收。
 - [GitHub Issues 工作流](docs/agents/issue-tracker.md)：需求、规格与实现任务。

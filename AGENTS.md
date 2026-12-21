@@ -20,14 +20,14 @@ Before implementing or reviewing code, read [CODING_STANDARDS.md](CODING_STANDAR
 
 | Change | Reference |
 | --- | --- |
-| UI, tokens, typography or shared components | [Design system](docs/design-system.md), [UI layers](docs/ui/architecture.md) |
-| Database, authentication or permission checks | [Data layer](docs/data-layer.md), [Permissions](docs/permissions.md) |
-| Team content, collections or content APIs | [Team workbench](docs/team-workbench.md), [Backend contract](docs/team-workbench-backend-contract.md) |
-| Scene editing, document structure or playback | [Scene asset](docs/scene-asset.md), [Editor design](app/manage/scenes/DESIGN.md), [Scene Core](packages/scene-core/README.md) |
-| Map editing or viewer messages | [Map interaction](docs/map-asset-interaction.md) |
-| Uploads, file reuse or garbage collection | [Storage lifecycle](docs/asset-storage-lifecycle.md) |
-| Mini-program API compatibility | [Mini-program API](docs/miniapp-api.md) |
-| Deployment or production migrations | [Production deployment](docs/production-deployment.md), [Content migration runbook](docs/content-model-migration-runbook.md) |
+| UI, tokens, typography or shared components | [Design system](docs/ui/design-system.md), [UI layers](docs/ui/architecture.md) |
+| Database, authentication or permission checks | [Data layer](docs/platform/data-layer.md), [Permissions](docs/platform/permissions.md) |
+| Team content, collections or content APIs | [Team workbench](docs/workbench/team-workbench.md), [Backend contract](docs/workbench/team-workbench-backend-contract.md) |
+| Scene editing, document structure or playback | [Scene asset](docs/scenes/scene-asset.md), [Editor design](app/manage/scenes/DESIGN.md), [Scene Core](packages/scene-core/README.md) |
+| Map editing or viewer messages | [Map interaction](docs/workbench/map-asset-interaction.md) |
+| Uploads, file reuse or garbage collection | [Storage lifecycle](docs/assets/asset-storage-lifecycle.md) |
+| Mini-program API compatibility | [Mini-program API](docs/miniapp/miniapp-api.md) |
+| Deployment or production migrations | [Production deployment](docs/ops/production-deployment.md), [Content migration runbook](docs/ops/content-model-migration-runbook.md) |
 
 For UI work, search existing components and reuse product patterns. Import Radix only through `components/ui/`, use semantic tokens and `Text`, and give icon-only controls accessible names. Preserve authentication, permission, route, API, database and iframe-message semantics during UI-system work. Check affected pages in both themes and both languages; update the design rules before introducing exceptions.
 

@@ -12,7 +12,7 @@
 | POST `/assets/huge` | `{p_organization_id,p_workspace_id?}`；启用的巨大模型投放 |
 | POST `/assets/scene` | `{asset_id,p_workspace_id?,p_organization_id?}`；asset_id 是 Placement ID，至少一个范围；返回其当前场景的播放清单 |
 | POST `/scenes/preview` | `{scene_id,organization_id}`；独立场景当前保存内容的播放清单，未归档团队/场景才可访问 |
-| POST `/forest` | [林路](forest.md) 的参与者快照、到场、种树、单行留言与照料 |
+| POST `/forest` | [林路](../workbench/forest.md) 的参与者快照、到场、种树、单行留言与照料 |
 | GET `/forest/media/[entry]` | 读取林路历史附件。投放须公开，树和留言均须可见，定时信须已到开启时间。支持音频分段读取 |
 | GET `/activities?workspace_id=…&organization_id=…&supports_forest=1` | 当前地图启用的活动关联；返回活动自身的类型、规则、范围及各打卡点的固定 ID、坐标和图片 |
 | GET `/activity-records?placement_id=…&user_lat=…&user_lng=…&max_distance_meters=…` | 当前投放的可见弹幕；坐标和距离可省略，距离最多 5000 米，每次最多 500 条 |
@@ -28,13 +28,13 @@ Asset 文件取当前 `asset_resource`，Scene 取当前 `scene.document` 并解
 
 播放字段 `file_type/file_url/text_content/metadata/config` 是公开渲染协议；`assets/scene` 的 asset_id 字段保持已印制地图入口的客户端契约。场景二维码使用 sceneId+organizationId，由独立预览页调用 `/scenes/preview`，不依赖合集或 GPS。未保存编辑不进入预览，归档场景禁止直接预览，既有地图投放继续使用其保存内容。
 
-小程序主页通过 `GET /api/templates?type=scene&limit=…&offset=…` 浏览官方场景，使用返回条目的 `id` 和 `organization_id` 调用独立预览接口。目录分页和封面定义见[官方模板库接口](team-workbench-backend-contract.md#official-templates)。发布时先部署带 `organization_id` 的 Web 接口，再上传小程序。
+小程序主页通过 `GET /api/templates?type=scene&limit=…&offset=…` 浏览官方场景，使用返回条目的 `id` 和 `organization_id` 调用独立预览接口。目录分页和封面定义见[官方模板库接口](../workbench/team-workbench-backend-contract.md#official-templates)。发布时先部署带 `organization_id` 的 Web 接口，再上传小程序。
 
-场景播放协议按内容选择：模型使用 schema 4/5，演出媒体和时间段使用 7，参数动画和空间音频使用 8，显式 `content.viewerPosition` 使用 9，`content.lighting` 使用 10（同时允许观察位置）。灯光字段、默认值及共享渲染约定见 [Scene Lighting](../packages/scene-lighting/README.md)，新旧客户端通过播放版本识别兼容性。观察位置以场景局部米制坐标保存；未设置时 Web 和小程序统一使用 `[0, 1.5, 2]`。小程序识别命中后（扫描与展示共用同一个 v2 SLAM 会话），将该位置对齐空间相机，仅旋转水平朝向；默认将场景原点放在手机前方 2 米、下方 1.5 米，并保留在会话世界空间。GPS 与 Scene QR 使用相同放置方式；1.5 米是约定观看高度，不是实测地面，不使用平面 hitTest。保存的新位置通过上述两个接口原样下发；启用 schema 9 场景需配套更新小程序。
+场景播放协议按内容选择：模型使用 schema 4/5，演出媒体和时间段使用 7，参数动画和空间音频使用 8，显式 `content.viewerPosition` 使用 9，`content.lighting` 使用 10（同时允许观察位置）。灯光字段、默认值及共享渲染约定见 [Scene Lighting](../../packages/scene-lighting/README.md)，新旧客户端通过播放版本识别兼容性。观察位置以场景局部米制坐标保存；未设置时 Web 和小程序统一使用 `[0, 1.5, 2]`。小程序识别命中后（扫描与展示共用同一个 v2 SLAM 会话），将该位置对齐空间相机，仅旋转水平朝向；默认将场景原点放在手机前方 2 米、下方 1.5 米，并保留在会话世界空间。GPS 与 Scene QR 使用相同放置方式；1.5 米是约定观看高度，不是实测地面，不使用平面 hitTest。保存的新位置通过上述两个接口原样下发；启用 schema 9 场景需配套更新小程序。
 
 弹幕留言长度由活动的 `config.maxLength` 决定；新活动及未显式配置有效上限时默认 50 字，已保存的 1–500 字有效配置继续生效。`GET /activities` 返回生效上限，留言提交按该值校验，默认规则接受 50 字、拒绝 51 字。参与写入每 IP 每分钟 60 次、每投放每分钟 120 次。提交事务重新检查团队、地图、活动及投放状态，打卡还检查所属点、归档状态和距固定地点的距离。识别候选与内容接口合计每设备每分钟 60 次（无合法 X-Client-Id 时按 IP），每合集每分钟 3000 次。
 
-音频同名 `.webm`/`.m4a` 文件由保留层相互保护；上传不自动生成衍生文件，见 [素材流水线](asset-pipeline.md)。微信合法域名需包含后端 request/uploadFile 域名；媒体域名同时加入 request（视频 MP4 Range 索引请求）和 downloadFile（模型、图片及旧媒体兼容下载）。
+音频同名 `.webm`/`.m4a` 文件由保留层相互保护；上传不自动生成衍生文件，见 [素材流水线](../assets/asset-pipeline.md)。微信合法域名需包含后端 request/uploadFile 域名；媒体域名同时加入 request（视频 MP4 Range 索引请求）和 downloadFile（模型、图片及旧媒体兼容下载）。
 
 ## 每个地图合集的小程序设置
 
@@ -60,7 +60,7 @@ Asset 文件取当前 `asset_resource`，Scene 取当前 `scene.document` 并解
 新版客户端以 `supports_forest=1` 获取林路投放。未声明支持的客户端继续只接收打卡和弹幕。`forest` 点位的 `forest` 字段包含区域、容量、限制半径及可选预置树。林路写入使用 `POST /forest`，`/activity-records` 不接受林路写入。
 
 - `plant` 在 AR 平面上直接种下独立的记忆树，无需预设点位或审核，不接受 `title` 或 `hook`。省略 `point_id` 时，`ar_offset: {east, north}` 为相对手机定位的水平偏移（米）。回访从快照中读取 `trees[].location`，`point_id` 使用独立树自身的 ID。旧点位树的偏移仍相对于活动点位。
-- `leaf` 除通用字段外只接受 `tree_id` 和 `content`。留言为非空单行纯文本，限定参与范围时需附通用定位字段。旧版的分枝、回答、附件、定时信和养料标记仅保留历史读取。各操作的字段、权限及发布顺序见[林路参与协议](forest.md)。
+- `leaf` 除通用字段外只接受 `tree_id` 和 `content`。留言为非空单行纯文本，限定参与范围时需附通用定位字段。旧版的分枝、回答、附件、定时信和养料标记仅保留历史读取。各操作的字段、权限及发布顺序见[林路参与协议](../workbench/forest.md)。
 
 活动记录独立于 Asset/Placement。`assets/nearby` 只返回普通内容，客户端通过活动接口发现投放并分别获取留言；两者可共用文字渲染，但不共享数据身份。客户端将活动记录标记为独立来源，在活动暂停、记录隐藏或离开投放范围后移除对应渲染。
 
@@ -68,15 +68,15 @@ Asset 文件取当前 `asset_resource`，Scene 取当前 `scene.document` 并解
 
 `participant_id` 是小程序保存在设备上的随机标识，不代表已验证账号或自然人。写入需要客户端请求幂等键，同一请求重试返回同一记录；同设备在同投放对同一点仅记一次打卡。管理端按团队权限查看记录并隐藏/恢复，公开接口不返回参与者标识。
 
-旧 `/shops`、`/text-assets` 已移除，组织级店铺功能开关不再控制活动。发布必须配套升级数据库、Web 与小程序。历史文字按审核决定保留为普通地图 Asset，不自动视为弹幕；迁移与备份副本演练见[活动迁移手册](activity-migration-runbook.md)。
+旧 `/shops`、`/text-assets` 已移除，组织级店铺功能开关不再控制活动。发布必须配套升级数据库、Web 与小程序。历史文字按审核决定保留为普通地图 Asset，不自动视为弹幕；迁移与备份副本演练见[活动迁移手册](../ops/activity-migration-runbook.md)。
 
 ## 识别参考图与内容
 
-独立场景码的 VPS 匹配使用专用灰度帧接口和地图版本，见[场景 VPS 地图](scene-vps.md)。下述参考图接口继续用于地图合集中的图像识别。
+独立场景码的 VPS 匹配使用专用灰度帧接口和地图版本，见[场景 VPS 地图](../scenes/scene-vps.md)。下述参考图接口继续用于地图合集中的图像识别。
 
 小程序在设备端用 MediaPipe 图像嵌入模型比对相机帧与参考图，服务端只负责按 GPS 筛选候选和返回命中后的内容。两个接口使用 JSON：`{workspace_id,latitude,longitude,accuracy,gps_timestamp,coordinate_system:"wgs84"}`。GPS 时间戳为毫秒，沿用服务端精度与时效校验；请求超时与重试由客户端管理。相机帧不上传。
 
-`candidates` 返回 `{candidates:[{id,name,image_url,image_urls,reference_version,distance_meters}],gps_radius_meters}`。`image_urls` 按顺序列出目标的全部识别图（1–5 张），`image_url` 等于其中第一张，供只读一张图的旧客户端使用；`reference_version` 覆盖全部识别图及顺序，单图目标的版本值与多图支持之前相同。候选是当前地图中有开启内容挂载的识别目标（未归档团队和地图），`name` 为目标自己的名称；按识别目标自身的唯一坐标计算距离，最多 200 米；没有坐标的目标不会成为候选（[ADR 0002](adr/0002-recognition-target-locations.md)、[ADR 0003](adr/0003-mount-team-recognition-targets.md)）。这里的 `id` 是 Anchor Asset ID，区别于返回内容里的 Placement ID。超过 200 个候选返回 422，客户端分批扫描所有候选，不静默截断。
+`candidates` 返回 `{candidates:[{id,name,image_url,image_urls,reference_version,distance_meters}],gps_radius_meters}`。`image_urls` 按顺序列出目标的全部识别图（1–5 张），`image_url` 等于其中第一张，供只读一张图的旧客户端使用；`reference_version` 覆盖全部识别图及顺序，单图目标的版本值与多图支持之前相同。候选是当前地图中有开启内容挂载的识别目标（未归档团队和地图），`name` 为目标自己的名称；按识别目标自身的唯一坐标计算距离，最多 200 米；没有坐标的目标不会成为候选（[ADR 0002](../adr/0002-recognition-target-locations.md)、[ADR 0003](../adr/0003-mount-team-recognition-targets.md)）。这里的 `id` 是 Anchor Asset ID，区别于返回内容里的 Placement ID。超过 200 个候选返回 422，客户端分批扫描所有候选，不静默截断。
 
 `content` 还需 `anchor_id` 和候选返回的 `reference_version`。服务端重新读取当前候选及挂载投放：目标离开 GPS 范围、本地图不再有开启的挂载内容、目标坐标被清除、删除或作用域归档返回 404，参考图版本变化返回 409。成功为 `{anchor:{id,name},assets:[...]}`，assets 仅包含当前启用的挂载投放，沿用公开播放字段。版本是服务端不透明校验值，客户端原样回传。
 

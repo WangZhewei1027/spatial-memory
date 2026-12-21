@@ -15,7 +15,7 @@ npm run hooks:install
 
 依赖安装不自动更改 Git 配置，因此 CI 和 Docker 的 `npm ci` 不依赖 `.git` 或本地 hook。现有 `package-lock.json` 与 `.npmrc` 是依赖安装依据；新增依赖需说明实际用途。
 
-媒体上传使用 sharp 和系统 FFmpeg/ffprobe（含 libmp3lame、libx264 和 AAC）；本地先安装 FFmpeg。模型缩略图使用锁定版本的 Playwright Chromium，安装依赖后执行 `npx playwright-core install --with-deps --only-shell chromium`（macOS 可省略 `--with-deps`）。默认离线回归实际转换合成媒体、渲染 GLB/Draco 模型并清理资源，不访问 OSS 或网络；CI 与生产镜像均安装这些运行依赖。缩略图协议和历史补全见 [素材缩略图](docs/asset-thumbnails.md)。
+媒体上传使用 sharp 和系统 FFmpeg/ffprobe（含 libmp3lame、libx264 和 AAC）；本地先安装 FFmpeg。模型缩略图使用锁定版本的 Playwright Chromium，安装依赖后执行 `npx playwright-core install --with-deps --only-shell chromium`（macOS 可省略 `--with-deps`）。默认离线回归实际转换合成媒体、渲染 GLB/Draco 模型并清理资源，不访问 OSS 或网络；CI 与生产镜像均安装这些运行依赖。缩略图协议和历史补全见 [素材缩略图](docs/assets/asset-thumbnails.md)。
 
 ## 日常命令
 
@@ -84,7 +84,7 @@ npm run test:integration
 
 修改场景播放、共享包或模型适配时，按 [Scene Core](packages/scene-core/README.md) 准备相邻小程序运行时，再执行 `test:cross-runtime`。普通 Web CI 不假定存在该兄弟仓库。
 
-UI 改动按 [设计系统](docs/design-system.md) 检查受影响页面。消息、二维码或小程序 API 变更需验证对应消费者，并在发布说明中列出配套发布顺序。
+UI 改动按 [设计系统](docs/ui/design-system.md) 检查受影响页面。消息、二维码或小程序 API 变更需验证对应消费者，并在发布说明中列出配套发布顺序。
 
 使用指南导航回归运行 `node scripts/test-instructions-navigation.mjs`，需要本地 Next 服务。脚本检查桌面与手机上的全局语言切换、旧书签和章节定位。
 
@@ -112,7 +112,7 @@ UI 改动按 [设计系统](docs/design-system.md) 检查受影响页面。消�
 
 活动独立编辑器运行 `node scripts/test-activity-editor.mjs`，需要上述本地 Next 服务（同样支持 `MANAGE_TEST_ORIGIN`），API 与 viewer 均使用隔离 fixture。六组语言、主题、宽度与权限组合分别运行弹幕和店铺打卡，共十二个场景，覆盖中英文、明暗主题、1440/1100/390/320px、只读与归档。验证活动卡片打开新标签页且原列表保留、共享顶栏保存与三栏/窄屏布局、切换页签及隐藏记录时保留草稿和地图、冲突保留输入与显式重载；弹幕验证默认 50 字、地图坐标和范围保存，店铺验证列表/地图选点打开检视器、点位与奖励图片、打卡距离、点位新增/移除/归档/恢复、隐藏检视器中的无效输入，以及从空活动添加首个点位。设置 `ACTIVITY_EDITOR_SCREENSHOTS` 保存截图；截图中的地图为 fixture，不能作为真实 Cesium 影像验收。该脚本不属于无需运行服务的默认测试组。
 
-[林路](docs/forest.md) 编辑器运行 `node scripts/test-forest-editor.mjs`，使用同一套本地服务和隔离 fixture，覆盖无预设地点的活动、区域设置、历史配置保留、树和留言的隐藏与恢复、只读与归档。接口回归 `scripts/test-forest.ts` 已纳入 `npm run test:integration`。准备好相邻小程序后，用同一个专用测试库运行 `npm run test:forest:cross-runtime`，验证小程序请求、连续种植和回访。
+[林路](docs/workbench/forest.md) 编辑器运行 `node scripts/test-forest-editor.mjs`，使用同一套本地服务和隔离 fixture，覆盖无预设地点的活动、区域设置、历史配置保留、树和留言的隐藏与恢复、只读与归档。接口回归 `scripts/test-forest.ts` 已纳入 `npm run test:integration`。准备好相邻小程序后，用同一个专用测试库运行 `npm run test:forest:cross-runtime`，验证小程序请求、连续种植和回访。
 
 `scripts/test-activities.ts` 使用上述专用测试库验证活动与暂停关联的原子创建、并发幂等重试、变更目标地图的幂等冲突、只读/跨团队/归档拒绝且不遗留活动，以及重放创建请求不恢复已取消的关联。
 
@@ -124,7 +124,7 @@ UI 改动按 [设计系统](docs/design-system.md) 检查受影响页面。消�
 
 保留现有工作流文件和 job ID；`ui-quality.yml` 的显示名称为 Engineering quality。PR 自动运行 `validate`（`npm run check`）与 `database-migrations`；主分支部署复用同一工作流，二者通过后才进入部署。
 
-这是仓库内的检查配置；GitHub 分支保护是否将检查设为必需项，由仓库设置决定。生产迁移、发布和外部服务操作按 [部署说明](docs/production-deployment.md) 执行。
+这是仓库内的检查配置；GitHub 分支保护是否将检查设为必需项，由仓库设置决定。生产迁移、发布和外部服务操作按 [部署说明](docs/ops/production-deployment.md) 执行。
 
 Scene 选择与灯光的浏览器回归运行 `node scripts/test-scene-editor-selection.mjs`，需要本地 Next 服务，使用隔离 API fixture，覆盖舞台/轨道全选、多选、复制删除撤销、灯光保存重开、中英文、窄屏和只读。`SCENE_EDITOR_SCREENSHOTS` 可保存截图。`test:cross-runtime` 额外运行实际两端 Three renderer 的 GPU 灯光与环境像素对比，需要浏览器和兄弟小程序的已构建 runtime。
 

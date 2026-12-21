@@ -2,12 +2,12 @@
 version: 1
 slug: "team-content-management"
 primary_target: "app/manage/content"
-related_targets: ["app/manage/workbench","app/manage/collections","app/manage/assets","app/manage/scenes/components","app/manage/components/placements","app/upload-onsite/components","docs/team-workbench.md"]
+related_targets: ["app/manage/workbench","app/manage/collections","app/manage/assets","app/manage/scenes/components","app/manage/components/placements","app/upload-onsite/components","docs/workbench/team-workbench.md"]
 ---
 
 # Team workbench and map collections
 
-- Scope: the team content surfaces after the 2026-10-17 team-workbench decision: the workbench (`/manage`), asset detail (`/manage/assets/[id]`), map collections (`/manage/collections`, `/manage/collections/[id]` hosting the placement map), onsite capture target (`/upload-onsite`), the team settings entry, and scene publish/model-picker integration. Mode: Operate. The scene editor (`/manage/scenes/[id]`) keeps its own brief for its Unity/Timeline layout; product truth comes from `PRODUCT.md`, `docs/team-workbench.md` and `docs/team-workbench-backend-contract.md`.
+- Scope: the team content surfaces after the 2026-10-17 team-workbench decision: the workbench (`/manage`), asset detail (`/manage/assets/[id]`), map collections (`/manage/collections`, `/manage/collections/[id]` hosting the placement map), onsite capture target (`/upload-onsite`), the team settings entry, and scene publish/model-picker integration. Mode: Operate. The scene editor (`/manage/scenes/[id]`) keeps its own brief for its Unity/Timeline layout; product truth comes from `PRODUCT.md`, `docs/workbench/team-workbench.md` and `docs/workbench/team-workbench-backend-contract.md`.
 - Audience and job: team members who find, upload and compose content, then place published scenes and assets on map collections; viewers who browse read-only. Main task: find or add content in one place, open it, and later put it on a map.
 - Confirmed direction (user, after researching logged-in Kivicube; supersedes the earlier row-only, no-collection rule): map collections, scenes and basic assets have separate sidebar entries (user screenshot, latest instruction); scenes and assets use independent thumbnail libraries; every team member shares all content and collections. Organization is called 团队. No global workspace selector, no project grants, no project member matrix, no maintainer gating; `maintained_by` is informational.
 - Extension of the incumbent console: semantic tokens, `components/ui` primitives, `<Text>` three-zone typography, Geist plus Chinese system fonts, hairline borders, 8px radius. No new palette or fonts, no hero metrics, no invented charts, no marketing composition.

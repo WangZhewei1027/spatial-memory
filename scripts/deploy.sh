@@ -62,7 +62,7 @@ docker save "$IMAGE:$TAG" | gzip -1 | ssh "$HOST" "gunzip | docker load"
 
 echo "▶ copying compose files"
 ssh "$HOST" "mkdir -p $DIR"
-ssh "$HOST" "test -s $DIR/pgadmin/private/login-password || { echo 'Provision pgAdmin first (docs/pgadmin.md)'; exit 1; }"
+ssh "$HOST" "test -s $DIR/pgadmin/private/login-password || { echo 'Provision pgAdmin first (docs/ops/pgadmin.md)'; exit 1; }"
 CADDYFILE=$(env_value CADDYFILE); CADDYFILE=${CADDYFILE:-Caddyfile}
 scp -q deploy/docker-compose.yml deploy/backup.sh "$HOST:$DIR/"
 scp -q deploy/pgadmin/servers.json deploy/pgadmin/provision.py "$HOST:$DIR/pgadmin/"

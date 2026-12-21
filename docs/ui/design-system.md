@@ -23,7 +23,7 @@
 
 ### 3. 强制层 —— 现状与缺口
 
-- `npm run check` 执行类型检查、lint、离线回归与 build；本地提交和 CI 的接入见 [贡献指南](../CONTRIBUTING.md)。
+- `npm run check` 执行类型检查、lint、离线回归与 build；本地提交和 CI 的接入见 [贡献指南](../../CONTRIBUTING.md)。
 - **lint error**：`app/`、`components/`、`lib/` 通过 `components/ui/` 使用 Radix；直接导入 `@radix-ui/*` 或 `radix-ui`（含重导出、require 和字面量动态导入）会阻止检查通过。
 - **零警告门槛**：任意值字号 `text-[..px]`、刻度外字号（text-xl/4xl/5xl…）及 Text 的 className 携带文字类由 ESLint 检查。`npm run lint` 使用 `--max-warnings 0`，warning 同样阻止提交和 CI。
 - **图片预览例外**：固定尺寸缩略图使用 `next/image`；用户素材可能来自外站或本地 Blob，使用 `unoptimized` 保留直接加载。匹配参考图需要未知尺寸下的自然高度和本地 Blob 预览，保留原生 `img`，在组件内注明该单行 lint 豁免；不得把该例外扩展成全局禁用。

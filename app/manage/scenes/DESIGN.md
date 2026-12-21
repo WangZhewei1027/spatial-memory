@@ -4,7 +4,7 @@
 
 场景编辑器在既有编排能力上扩展为浮岛式演出工作台。连续舞台承载空间内容，项目栏、素材库、原生工具、所选对象检视器和时间轴各自成为独立工作面；团队模型、图片、音频、视频与场景独有的空间文字共用选择、变换、分组和撤销模型。
 
-这是现有场景编辑器的 Operate 模式局部扩展。全站视觉规范仍以 `docs/design-system.md` 和现有语义 token 为准；固定 Light 主题、Three.js Editor r183 原生视口及应用管理的文档、关键帧和保存流程继续保留。层级与顺序由时间轴轨道头部管理，素材库负责复用素材，检视器只编辑当前选择，不另建对象树。
+这是现有场景编辑器的 Operate 模式局部扩展。全站视觉规范仍以 `docs/ui/design-system.md` 和现有语义 token 为准；固定 Light 主题、Three.js Editor r183 原生视口及应用管理的文档、关键帧和保存流程继续保留。层级与顺序由时间轴轨道头部管理，素材库负责复用素材，检视器只编辑当前选择，不另建对象树。
 
 ## Colors
 
@@ -96,7 +96,7 @@
 - 保留历史模型片段、关键帧曲线、统一撤销和真实播放协议兼容性。
 - 不重复实现 Three 原生变换工具，不开放其独立 JSON、大纲树、任意几何、材质、灯光或脚本入口。
 
-实现以 `SceneEditor`、素材库、对象检视器、`SceneTrack` / `SceneTimeline`、响应式 hooks、媒体表面与播放代码及局部 CSS 为准。`.impeccable/review/desktop.png`、`mobile.png` 和 `scene-validation-20261029/` 中的截图记录此前布局，不代表当前素材面板，也不替代真实媒体与手机播放验收。原生视口来源、MIT 许可、哈希和补丁见 `vendor/three-editor/README.md`；协议、迁移和自动验收见 `docs/scene-asset.md`。
+实现以 `SceneEditor`、素材库、对象检视器、`SceneTrack` / `SceneTimeline`、响应式 hooks、媒体表面与播放代码及局部 CSS 为准。`.impeccable/review/desktop.png`、`mobile.png` 和 `scene-validation-20261029/` 中的截图记录此前布局，不代表当前素材面板，也不替代真实媒体与手机播放验收。原生视口来源、MIT 许可、哈希和补丁见 `vendor/three-editor/README.md`；协议、迁移和自动验收见 `docs/scenes/scene-asset.md`。
 
 ### 多选与灯光设置
 

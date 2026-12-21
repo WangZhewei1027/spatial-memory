@@ -26,7 +26,7 @@ web
 - 识别目标库、店铺打卡、弹幕留言、参与记录及隐藏/恢复。
 - 团队角色为 owner/admin/member/viewer；地图不是独立权限范围。
 - 本地 Agent 通过独立 CLI 导入素材、编排、校验、截图与保存；没有内置网页 AI 聊天服务。
-- 以 docs/team-workbench.md、docs/scene-asset.md、docs/scene-agent.md 与当前源码为功能依据。不承诺产品未提供的订阅价格、统计看板或生产 SLA。
+- 以 docs/workbench/team-workbench.md、docs/scenes/scene-asset.md、docs/scenes/scene-agent.md 与当前源码为功能依据。不承诺产品未提供的订阅价格、统计看板或生产 SLA。
 
 ## Brand Commitments
 

@@ -1,6 +1,6 @@
 # 团队工作台与地图合集
 
-本文说明前端信息架构和数据流。团队权限见 [权限体系](permissions.md)，服务端请求与一致性规则见 [后端契约](team-workbench-backend-contract.md)。
+本文说明前端信息架构和数据流。团队权限见 [权限体系](../platform/permissions.md)，服务端请求与一致性规则见 [后端契约](team-workbench-backend-contract.md)。
 
 ## 内容组织
 
@@ -51,7 +51,7 @@ Organization 在界面上称为团队。团队拥有素材、Scene 和活动，�
 - 素材和场景均使用缩略图网格；搜索和归档筛选保留在页面状态。
 - 基础素材详情通过当前列表页的 `assetId` 参数选择，不触发页面导航。右侧浮岛与列表独立滚动，窄屏采用 Sheet；浏览器后退可关闭刚打开的详情，切换素材替换当前选择。详情写入后原位更新已加载的列表，保留筛选与滚动容器。
 
-原 workspace UUID 继续作为合集和二维码标识。地图读写的是 Placement，细节见 [地图交互](map-asset-interaction.md)；场景保存与播放见 [Scene](scene-asset.md)。
+原 workspace UUID 继续作为合集和二维码标识。地图读写的是 Placement，细节见 [地图交互](map-asset-interaction.md)；场景保存与播放见 [Scene](../scenes/scene-asset.md)。
 
 ## 活动与投放
 

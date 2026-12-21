@@ -23,7 +23,7 @@ node --import tsx --conditions react-server scripts/backfill-asset-thumbnails.ts
 node --import tsx --conditions react-server scripts/backfill-asset-thumbnails.ts --env-file .env.local --limit 10 --apply
 ```
 
-可用 `--asset-id UUID` 或 `--organization-id UUID` 限定范围。省略 `--limit` 会处理所有匹配项。生产执行前按[生产部署说明](production-deployment.md)核对目标数据库、备份和依赖；本脚本不会部署应用或迁移数据库。
+可用 `--asset-id UUID` 或 `--organization-id UUID` 限定范围。省略 `--limit` 会处理所有匹配项。生产执行前按[生产部署说明](../ops/production-deployment.md)核对目标数据库、备份和依赖；本脚本不会部署应用或迁移数据库。
 
 模型封面使用固定浅灰 `#F5F6F8` 背景。调整截图背景或灯光后，已有 PNG 不会随代码发布自动变化；使用 `--regenerate-models` 预览需要重绘的模型封面，加 `--apply` 执行。此模式通过生成记录或配对的上传回执识别系统封面。提交前会核对主文件与旧封面，成功后返回新旧存储键，便于核验和恢复。生成图片与现有图片相同时会跳过更新。
 
