@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { MapPin, MessageSquare } from "lucide-react";
+import { MapPin, MessageSquare, Trees } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ActivityDto } from "@/lib/activities/contracts";
 import { CrossOrganizationDuplicateButton } from "../CrossOrganizationDuplicate";
@@ -12,7 +12,7 @@ import { useContentFormat } from "../../content/useContentFormat";
 export function ActivityCard({ activity, href }: { activity: ActivityDto; href: string }) {
   const { t } = useTranslation();
   const format = useContentFormat();
-  const Icon = activity.type === "shop_checkin" ? MapPin : MessageSquare;
+  const Icon = activity.type === "shop_checkin" ? MapPin : activity?.type === "forest" ? Trees : MessageSquare;
   const cover = activity.type === "shop_checkin"
     ? activity.points.find(point => point.state === "active" && point.image_url)?.image_url
     : null;

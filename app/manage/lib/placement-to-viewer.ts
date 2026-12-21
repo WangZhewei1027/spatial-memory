@@ -155,7 +155,7 @@ export function toActivityViewerItems(placements: readonly ActivityPlacementDto[
   return placements.filter((placement) => placement.status !== "archived").flatMap((placement) => {
     const activity = definitions.get(placement.activity_id);
     if (!activity || activity.state !== "active") return [];
-    const points = activity.type === "shop_checkin"
+    const points = activity.type === "shop_checkin" || (activity.type === "forest" && activity.points.some(point => point.state === "active"))
       ? activity.points.filter((point) => point.state === "active").map((point) => ({ id: `${placement.id}:${point.id}`, name: `${activity.name} · ${point.name}`, location: point.location }))
       : [{ id: placement.id, name: activity.name, location: activity.location }];
     return points.flatMap((point) => point.location ? [{

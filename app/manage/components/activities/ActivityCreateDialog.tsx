@@ -56,8 +56,9 @@ export function ActivityCreateDialog({ organizationId, workspaceId, onCreated, c
               <Label htmlFor={typeId}>{t("activities.type")}</Label>
               <Select value={type} disabled={pending} onValueChange={value => { setType(value as ActivityType); intent.current = null; }}>
                 <SelectTrigger id={typeId} className="w-full"><SelectValue /></SelectTrigger>
-                <SelectContent>
+                <SelectContent position="item-aligned">
                   <SelectItem value="shop_checkin">{t("activities.types.shop_checkin")}</SelectItem>
+                  <SelectItem value="forest">{t("activities.types.forest")}</SelectItem>
                   <SelectItem value="danmaku">{t("activities.types.danmaku")}</SelectItem>
                 </SelectContent>
               </Select>

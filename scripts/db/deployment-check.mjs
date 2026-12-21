@@ -27,6 +27,10 @@ BEGIN
     ('scene','document'), ('placement','scene_id'), ('placement','asset_id'),
     ('activity','type'), ('activity','location'), ('activity','radius_meters'),
     ('activity_point','reward_asset_id'), ('activity_point','location'),
+    ('activity_point','forest'), ('activity_point','starter_id'), ('activity_point','starter_planted_at'),
+    ('forest_member','participant_hash'), ('forest_member','present_point_id'),
+    ('forest_entry','placement_id'), ('forest_entry','media'), ('forest_action','idempotency_key'),
+    ('forest_entry','ar_east_m'), ('forest_entry','ar_north_m'),
     ('activity_placement','activity_id'),
     ('activity_record','placement_id'), ('activity_record','kind'),
     ('workspace','archived_at'), ('organization','archived_at'),
@@ -36,6 +40,10 @@ BEGIN
     WHERE c.table_schema='public' AND c.table_name=r.table_name AND c.column_name=r.column_name);
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'Deployment blocked: migration ledger disagrees with schema; missing %', array_to_string(missing, ', ');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.forest_entry'::regclass
+      AND conname='forest_entry_location' AND convalidated) THEN
+    RAISE EXCEPTION 'Deployment blocked: missing forest_entry_location constraint';
   END IF;
   IF to_regclass('public.asset_version') IS NOT NULL OR to_regclass('public.scene_revision') IS NOT NULL
     OR to_regclass('public.activity_point_placement') IS NOT NULL

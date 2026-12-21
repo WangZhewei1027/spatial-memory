@@ -1,4 +1,6 @@
 import "server-only";
+import { validateForestSites } from "./forest-state.server";
+import { parseForestPoint } from "./forest-input";
 import { randomUUID } from "node:crypto";
 import { loadAssetContents, primaryResource } from "@/lib/assets/dto.server";
 import { assertOrgWritable, ensureAssetUse, loadOrgAccess, lockOrgForWrite, lockWorkspaceForWrite, requireOrgRead, requireOrgWrite, requireWorkspaceEdit, requireWorkspaceRead, type Actor, type OrgAccess } from "@/lib/content-model/access.server";
@@ -13,9 +15,9 @@ import { effectiveConfig, parseActivityArea, parseActivityConfig, parsePoints } 
 export const locationSql = (point: ActivityLocation | null) => point ? sql<string>`ST_SetSRID(ST_MakePoint(${point.longitude}::float8, ${point.latitude}::float8), 4326)` : null;
 export const locationOf = (row: { longitude: number | null; latitude: number | null }): ActivityLocation | null =>
   row.longitude === null || row.latitude === null ? null : { longitude: row.longitude, latitude: row.latitude };
-const typeOf = (value: string): ActivityType => requireEnum(value, "activity.type", ["shop_checkin", "danmaku"]);
+const typeOf = (value: string): ActivityType => requireEnum(value, "activity.type", ["shop_checkin", "danmaku", "forest"]);
 
-async function activityAccess(exec: Executor, actor: Actor, id: string) {
+export async function activityAccess(exec: Executor, actor: Actor, id: string) {
   const activity = await exec.selectFrom("activity").selectAll().where("id", "=", id).executeTakeFirst();
   if (!activity) throw notFound("活动不存在");
   const access = await loadOrgAccess(exec, actor, activity.organization_id);
@@ -43,6 +45,7 @@ async function activityDto(exec: Executor, id: string, access: OrgAccess): Promi
     capabilities: { can_read: access.canRead, can_edit: access.canWrite && !access.org.archived_at },
     points: points.map((point) => ({ id: point.id, activity_id: id, name: point.name, description: point.description, ordinal: point.ordinal,
       image_asset_id: point.image_asset_id, reward_asset_id: point.reward_asset_id, image_url: image(point.image_asset_id), reward_url: image(point.reward_asset_id),
+      ...(point.forest ? { forest: parseForestPoint(point.forest) } : {}),
       location: locationOf(point), state: requireEnum(point.state, "point.state", ["active", "archived"]) })),
   };
 }
@@ -96,13 +99,17 @@ export async function createActivity(actor: Actor, organizationId: string, value
   return getActivity(actor, id);
 }
 
-async function savePoints(trx: Trx, actor: Actor, activityId: string, access: OrgAccess, value: unknown): Promise<void> {
-  const points = parsePoints(value);
+async function savePoints(trx: Trx, actor: Actor, activityId: string, access: OrgAccess, type: ActivityType, value: unknown): Promise<void> {
+  const points = parsePoints(value, type);
   const previous = await trx.selectFrom("activity_point").selectAll().where("activity_id", "=", activityId).execute();
   const prior = new Map(previous.map((p) => [p.id, p]));
   for (const point of points) {
-    if (point.id && !prior.has(point.id)) throw invalid("打卡点不属于该活动");
+    if (point.id && !prior.has(point.id)) throw invalid("点位不属于该活动");
     const old = point.id ? prior.get(point.id) : undefined;
+    const starter = point.forest?.starter;
+    if (starter && starter.species !== "memory" && (!old?.forest || parseForestPoint(old.forest).starter?.species !== starter.species)) {
+      throw invalid("只能预置记忆树");
+    }
     for (const [id, oldId] of [[point.imageAssetId, old?.image_asset_id], [point.rewardAssetId, old?.reward_asset_id]]) {
       if (!id) continue;
       const asset = await ensureAssetUse(trx, actor, id, access, { existingReference: oldId === id });
@@ -113,7 +120,13 @@ async function savePoints(trx: Trx, actor: Actor, activityId: string, access: Or
   const omitted = previous.filter((p) => !retained.has(p.id)).map((p) => p.id);
   if (omitted.length) await trx.updateTable("activity_point").set({ state: "archived", updated_at: new Date() }).where("id", "in", omitted).execute();
   for (const point of points) {
-    const values = { name: point.name, description: point.description ?? null, ordinal: point.ordinal ?? 0, image_asset_id: point.imageAssetId ?? null,
+    // Editing a starter keeps its discussion. Removing and planting again starts a new one.
+    const old = point.id ? prior.get(point.id) : undefined;
+    const values = {
+      forest: point.forest ? JSON.stringify(point.forest) : null,
+      starter_id: point.forest?.starter ? old?.starter_id ?? randomUUID() : null,
+      starter_planted_at: point.forest?.starter ? old?.starter_planted_at ?? new Date() : null,
+      name: point.name, description: point.description ?? null, ordinal: point.ordinal ?? 0, image_asset_id: point.imageAssetId ?? null,
       reward_asset_id: point.rewardAssetId ?? null, ...(point.location === undefined ? {} : { location: locationSql(point.location) }),
       state: point.state ?? "active", updated_at: new Date() };
     if (point.id) {
@@ -141,13 +154,16 @@ export async function updateActivity(actor: Actor, id: string, value: unknown): 
     const type = typeOf(locked.type);
     const area = parseActivityArea(body, { location: locationOf(locked), radius_meters: locked.radius_meters });
     if (body.points !== undefined) {
-      if (type !== "shop_checkin") throw invalid("弹幕活动不包含打卡点");
-      await savePoints(trx, actor, id, access, body.points);
+      if (type === "danmaku") throw invalid("弹幕活动不包含打卡点");
+      await savePoints(trx, actor, id, access, type, body.points);
     }
+    if (type === "forest") await validateForestSites(trx, id, area);
+    const config = body.config !== undefined ? effectiveConfig(type, parseActivityConfig(body.config, type))
+      : type === "forest" ? effectiveConfig(type, locked.config) : null;
     await trx.updateTable("activity").set({
       ...(body.name === undefined ? {} : { name: requireString(body.name, "name") }),
       ...(body.description === undefined ? {} : { description: optionalString(body.description, "description", { max: 5000 }) }),
-      ...(body.config === undefined ? {} : { config: JSON.stringify(effectiveConfig(type, parseActivityConfig(body.config, type))) }),
+      ...(config ? { config: JSON.stringify(config) } : {}),
       location: locationSql(area.location), radius_meters: area.radius_meters,
       state, lock_version: locked.lock_version + 1, updated_at: new Date(), updated_by: actor.userId,
     }).where("id", "=", id).execute();

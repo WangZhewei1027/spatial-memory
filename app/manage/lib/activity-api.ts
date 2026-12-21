@@ -1,4 +1,4 @@
-import type { ActivityConfig, ActivityDto, ActivityLocation, ActivityPlacementDto, ActivityPlacementStatus, ActivityPointInput, ActivityRecordDto, ActivityType } from "@/lib/activities/contracts";
+import type { ActivityConfig, ActivityDto, ActivityLocation, ActivityPlacementDto, ActivityPlacementStatus, ActivityPointInput, ActivityRecordDto, ActivityType, ForestRecordDto } from "@/lib/activities/contracts";
 import { contentRequest } from "./content-api";
 
 type Data<T> = { data: T };
@@ -20,6 +20,12 @@ export const activityApi = {
   collectionPlacements: (workspaceId: string, signal?: AbortSignal) => contentRequest<Data<ActivityPlacementDto[]>>(`/api/collections/${id(workspaceId)}/activity-placements`, { signal }).then((result) => result.data),
   place: (activityId: string, body: ActivityPlacementInput) => contentRequest<Data<ActivityPlacementDto>>(`/api/activities/${id(activityId)}/placements`, { method: "POST", body }).then((result) => result.data),
   updatePlacement: (placementId: string, body: ActivityPlacementUpdate) => contentRequest<Data<ActivityPlacementDto>>(`/api/activity-placements/${id(placementId)}`, { method: "PATCH", body }).then((result) => result.data),
+  forestRecords: (activityId: string, signal?: AbortSignal) =>
+    contentRequest<Data<ForestRecordDto[]>>(`/api/activities/${id(activityId)}/forest`, { signal }).then(result => result.data),
+  moderateForest: (activityId: string, record: ForestRecordDto, status: "visible" | "hidden") =>
+    contentRequest<Data<{ id: string }>>(`/api/activities/${id(activityId)}/forest`, {
+      method: "PATCH", body: { id: record.id, expectedLockVersion: record.lock_version, status },
+    }).then(result => result.data),
   records: (activityId: string, query: { placementId?: string; limit: number; offset: number }, signal?: AbortSignal) => contentRequest<{ data: ActivityRecordDto[]; page: { total: number; limit: number; offset: number } }>(`/api/activities/${id(activityId)}/records`, { query, signal }),
   moderate: (record: ActivityRecordDto, status: "visible" | "hidden") => contentRequest<Data<ActivityRecordDto>>(`/api/activity-records/${id(record.id)}`, { method: "PATCH", body: { expectedLockVersion: record.lock_version, status } }).then((result) => result.data),
 };

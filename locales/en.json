@@ -1481,7 +1481,7 @@
       "description": {
         "asset": "Create an independent asset in the destination team, including all of its files.",
         "scene": "Copy the saved scene and every asset it references. References in the copy point to new assets owned by the destination team, so later edits are independent.",
-        "activity": "Copy the saved activity, check-in points and their images. The copy has no participant records or association with the original map.",
+        "activity": "Copy the saved activity, sites, starter trees and linked images. The copy has no participant records or association with the original map.",
         "collection": "Copy map settings, tags, non-archived placements and linked activities, including all referenced content. Content placement statuses are preserved; activity links start paused. Participant records are excluded.",
         "placement": "Copy the saved placement and its referenced scenes, assets and recognition targets to the destination map, preserving placement statuses."
       }
@@ -1516,7 +1516,8 @@
     "type": "Activity type",
     "types": {
       "shop_checkin": "Shop check-in",
-      "danmaku": "Messages"
+      "danmaku": "Messages",
+      "forest": "Forest Trail"
     },
     "description": "Description",
     "state": "Activity status",
@@ -1531,7 +1532,7 @@
     "search": "Search activities",
     "readOnly": "This team or activity is read-only.",
     "empty": "No matching activities",
-    "emptyHint": "Create a check-in or message activity, then place it on a map.",
+    "emptyHint": "Create a Forest Trail, check-in or message activity and link it to a map.",
     "loading": "Loading activities…",
     "settings": "Activity content",
     "checkinRadius": "Check-in distance (m)",
@@ -1647,6 +1648,62 @@
     "viewContent": "View activity content",
     "alreadyLinked": "Unlink the current map before linking another map collection.",
     "noEditableMaps": "No editable maps are available. Request map editing access first.",
-    "noAvailableActivities": "No activities are available to link. Unlink an activity from its current map, or create one."
+    "noAvailableActivities": "No activities are available to link. Unlink an activity from its current map, or create one.",
+    "forest": {
+      "pointDetails": "Forest site details",
+      "point": "Site",
+      "points": "Forest sites (optional)",
+      "addPoint": "Add site",
+      "noPoints": "Add a site to place a starter tree or mark a view-only or no-planting zone.",
+      "unnamedPoint": "Untitled site",
+      "pointNameRequired": "Enter a name for every forest site.",
+      "pointName": "Site name",
+      "archivePoint": "Archive site",
+      "removePoint": "Remove site",
+      "siteLocationRequired": "Place this site on the map or enter its coordinates.",
+      "intro": "Visitors scan a horizontal surface to plant an AR memory tree within the activity area. No preset site or approval is required.",
+      "rules": "Planting and growth",
+      "plantRadiusMeters": "Planting radius at fixed sites (m)",
+      "maxAccuracyMeters": "Maximum GPS error (m)",
+      "maxLength": "Characters per message",
+      "wiltDays": "Inactive days before wilting",
+      "rangeError": "Enter a whole number from {{min}} to {{max}} for “{{label}}”.",
+      "zone": "Zone",
+      "zones": {
+        "plant": "Planting site",
+        "observe": "View only",
+        "forbid": "No planting"
+      },
+      "zoneHints": {
+        "plant": "Choose a safe place to stop and add a starter tree if you wish. Visitors can also plant in open areas outside the site.",
+        "observe": "Visitors can view trees here. Planting is blocked within this radius.",
+        "forbid": "Mark crossings, roads and other areas where visitors should not stop. Planting is blocked within this radius."
+      },
+      "capacity": "Tree limit including starter",
+      "radiusMeters": "Zone radius (m)",
+      "starter": "Add a starter memory tree",
+      "starterHint": "Select this option and save to let visitors leave a one-sentence message on this tree.",
+      "moderation": "Forest Trail activity",
+      "refresh": "Refresh records",
+      "filter": "Filter records",
+      "kinds": {
+        "all": "All records",
+        "tree": "Memory tree",
+        "leaf": "Message"
+      },
+      "states": {
+        "visible": "Visible",
+        "hidden": "Hidden"
+      },
+      "photo": "Photo from an earlier message",
+      "recording": "Audio from an earlier message",
+      "outOfArea": "“{{name}}” lies outside the activity area. Move the site or adjust the area.",
+      "overlap": "“{{name}}” is within the restricted area of “{{other}}”. Move the site or adjust the radius.",
+      "backToSites": "Return to site editing",
+      "setCenter": "Set center on map",
+      "pickHint": "Click the map to set the activity center. Select a site to resume editing its location.",
+      "starterRemoved": "Saving this zone removes its starter tree and hides the associated messages.",
+      "bufferLabel": "{{zone}} · {{radius}} m"
+    }
   }
 }

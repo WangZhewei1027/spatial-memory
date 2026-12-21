@@ -8,7 +8,7 @@
 - **Assets** are reusable images, text, audio, video, models and other content.
 - A **scene** combines assets and spatial text into a composition with positions, animation and a timeline.
 - A **map collection** organizes placements. The same asset or scene can appear on several maps, with a separate position and display settings for each placement.
-- An **activity** provides shop check-ins or visitor messages. It can be linked to one map at a time. Remove the current association before linking another map; historical participation records are retained.
+- An **activity** can host a Forest Trail, shop check-ins or visitor messages. It can be linked to one map at a time. Remove the current association before linking another map; historical participation records are retained.
 
 A new team can create assets, scenes and activities before creating a map. Collections do not have separate membership permissions.
 
@@ -78,12 +78,21 @@ Choose a team and map within the on-site upload page, then allow browser locatio
 
 ## Managing activities
 
-Create a **shop check-in** or **visitor-message** activity, then associate it with a target map. New associations start paused and become discoverable when enabled. Each activity can be linked to one map at a time. Remove its current association before switching maps; this keeps the activity and participation records.
+Create a **Forest Trail**, **shop check-in** or **visitor-message** activity, then associate it with a target map. New associations start paused and become discoverable when enabled. Each activity can be linked to one map at a time. Remove its current association before switching maps; this keeps the activity and participation records.
 
 - **Shop check-in:** one activity contains several check-in points. Enter each point's details, select images and an optional reward image, and set its fixed location on the activity's map. After saving, the associated map uses these locations and rules.
 - **Visitor messages:** set the message length limit and participation area. A limited area uses a center and radius; visitors can submit within the permitted area.
 
 The activity editor's Records tab filters messages and check-ins by placement. Members with write access can hide or restore records. Historical records remain available after switching the map association; ordinary text assets remain in the asset library.
+
+### Organizing a Forest Trail
+
+Visitors can plant AR memory trees within the activity area without a preset site or prior approval. Visitors tap a tree to leave a one-sentence message. Each message adds a leaf.
+
+1. Create a Forest Trail in Activities. In the **Map** tab, link a map and enable the activity.
+2. To limit planting, set a center and radius in **Participation area** or use **Add site** to mark view-only or no-planting zones. To place a starter tree at a planting site, select **Add a starter memory tree** and save.
+3. Visitors open Forest Trail in WeChat, stop somewhere safe and move their phones slowly to scan the ground. They tap a horizontal surface to preview a sapling and confirm to plant it without entering a title. They can choose another spot to plant again. Each tree grows independently. On later visits, the tree’s position depends on GPS and compass accuracy.
+4. Use **Records** to view memory trees and messages. You can hide or restore content when needed.
 
 <h2 id="mini-program">QR codes and the mini-program</h2>
 
@@ -97,7 +106,7 @@ Visitors do not need a platform account. Scan with WeChat, confirm the team and 
 
 Map AR needs location and camera permissions. Look around slowly as nearby text, images, models and media appear. Walking can reveal new content. Ordinary assets are arranged near the camera; distant models use geographic position and direction. This display is not a precision measurement tool.
 
-Matching mode recognizes nearby reference images within a selected map and displays associated content after a match. When activities are enabled, visitors can select a messaging or check-in activity. The server verifies check-in distance.
+Matching mode recognizes nearby reference images within a selected map and displays associated content after a match. When activities are enabled, visitors can select a Forest Trail, messaging or check-in activity. The server verifies check-in distance.
 
 ### Independent scene preview
 
@@ -107,7 +116,7 @@ After placement, pause, resume or restart playback. Leaving, backgrounding or re
 
 ### Participation and device identity
 
-Check-ins and messages are stored on the server separately for each activity placement. The mini-program uses a locally stored anonymous device identifier to associate progress. Changing phones or clearing mini-program storage does not automatically restore the same participant identity. A failed submission does not count as completed; follow the retry prompt.
+The server keeps Forest Trail trees and messages, as well as check-ins and AR comments, separate for each activity placement. The mini-program uses a locally stored anonymous device identifier to associate progress. Changing phones or clearing mini-program storage does not automatically restore the same participant identity. A failed submission does not count as completed; follow the retry prompt.
 
 ## Roles and administration
 

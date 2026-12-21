@@ -52,6 +52,15 @@ async function main() {
     await db.query("alter table activity_point rename column location to obsolete_location");
     await reject(/ledger disagrees with schema/);
     await db.query("alter table activity_point rename column obsolete_location to location");
+    await db.query("alter table activity_point rename column starter_id to missing_starter");
+    await reject(/missing activity_point\.starter_id/);
+    await db.query("alter table activity_point rename column missing_starter to starter_id");
+    await db.query("alter table forest_entry rename column ar_east_m to missing_east");
+    await reject(/missing forest_entry\.ar_east_m/);
+    await db.query("alter table forest_entry rename column missing_east to ar_east_m");
+    await db.query("alter table forest_entry rename constraint forest_entry_location to old_location");
+    await reject(/missing forest_entry_location constraint/);
+    await db.query("alter table forest_entry rename constraint old_location to forest_entry_location");
     await db.query("create table activity_point_placement(id uuid)");
     await reject(/obsolete runtime content structures/);
     await db.query("drop table activity_point_placement");

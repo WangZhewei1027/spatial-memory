@@ -101,9 +101,11 @@ try {
     const trigger = page.locator("header").getByRole("button", { name: text.title, exact: true });
     await trigger.waitFor();
     assert.equal(await page.getByRole("tab", { name: text.title, exact: true }).count(), 0, "activities must leave the sidebar");
-    const anchors = page.getByRole("tab", { name: language === "zh" ? /^识别目标\s*\d*$/ : /^Anchors\s*\d*$/ });
+    // The placement list now mounts recognition targets directly (ADR 0003).
+    // Exercise its persistent multi-select mode when crossing the dialog boundary.
+    const selectMode = page.getByRole("button", { name: language === "zh" ? "多选" : "Select multiple", exact: true });
     if (width < 996) await page.getByRole("button", { name: language === "zh" ? "投放" : "Placements", exact: true }).click();
-    await anchors.click();
+    await selectMode.click();
     await trigger.scrollIntoViewIfNeeded();
     const iframe = await page.locator('iframe[title="3D Viewer"]').elementHandle();
     const frame = await iframe.contentFrame();
@@ -135,7 +137,7 @@ try {
     assert.equal(await dialog.getByRole("button", { name: text.editPlacement, exact: true }).count(), 0);
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
-    assert.equal(await anchors.getAttribute("data-state"), "active", "close must preserve the list tab");
+    assert.equal(await selectMode.getAttribute("aria-pressed"), "true", "close must preserve placement selection mode");
     assert.equal(await trigger.evaluate((node) => document.activeElement === node), true);
     assert.deepEqual(await iframe.boundingBox(), bounds);
 
@@ -224,7 +226,7 @@ try {
     }
     await dialog.getByRole("button", { name: locale.common.close, exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
-    assert.equal(await anchors.getAttribute("data-state"), "active");
+    assert.equal(await selectMode.getAttribute("aria-pressed"), "true");
     await trigger.click();
     await dialog.getByRole("heading", { name: activities[0].name, exact: true }).waitFor();
     assert.equal(await dialog.getByRole("combobox").count(), placements.length, "every relation has an inline status control");
@@ -280,7 +282,8 @@ try {
       const createdName = language === "zh" ? "地图中新建的活动" : "Activity created from this map";
       await name.fill(createdName);
       await createDialog.getByLabel(text.type, { exact: true }).click();
-      await page.getByRole("option", { name: text.types.danmaku, exact: true }).click();
+      const chosenType = width === 390 ? "forest" : "danmaku";
+      await page.getByRole("option", { name: text.types[chosenType], exact: true }).click();
       assert.equal(await createDialog.getByRole("combobox").count(), 1, "the shared form adds no map or status fields");
       const createBounds = await createDialog.boundingBox();
       assert.ok(createBounds.x >= 0 && createBounds.x + createBounds.width <= width && createBounds.y >= 0 && createBounds.y + createBounds.height <= height);
@@ -302,6 +305,7 @@ try {
       assert.equal(placements.length, currentPlacements + 1);
       assert.equal(placements.at(-1).status, "paused");
       assert.equal(mutations.at(-1).input.workspaceId, mapId);
+      assert.equal(mutations.at(-1).input.type, chosenType);
       if (language === "zh" && width === 1440) assert.equal(mutations.at(-1).input.idempotencyKey, priorCreate.input.idempotencyKey, "retry reuses the same creation intent");
       assert.equal(await iframe.evaluate(node => node.isConnected), true);
       assert.deepEqual(await iframe.boundingBox(), bounds, "creating an activity preserves the map workspace");

@@ -1469,7 +1469,7 @@
       "description": {
         "asset": "在目标团队创建独立素材副本，包含原素材的全部文件。",
         "scene": "复制已保存的场景及它引用的所有素材。副本中的引用将指向目标团队的新素材，后续编辑互不影响。",
-        "activity": "复制已保存的活动、打卡点及关联图片。新活动不含参与记录，也不关联原地图。",
+        "activity": "复制已保存的活动、点位、预置树及关联图片。新活动不含参与记录，也不关联原地图。",
         "collection": "复制地图设置、标签、未归档的投放和关联活动，以及它们引用的全部内容。保留普通投放状态，活动关联默认暂停，不包含参与记录。",
         "placement": "复制已保存的投放及它引用的场景、素材和识别目标到目标地图，保留投放状态。"
       }
@@ -1504,7 +1504,8 @@
     "type": "活动类型",
     "types": {
       "shop_checkin": "店铺打卡",
-      "danmaku": "弹幕留言"
+      "danmaku": "弹幕留言",
+      "forest": "林路"
     },
     "description": "介绍",
     "state": "活动状态",
@@ -1519,7 +1520,7 @@
     "search": "搜索活动",
     "readOnly": "当前团队或活动为只读，无法修改。",
     "empty": "没有符合条件的活动",
-    "emptyHint": "创建店铺打卡或弹幕留言活动，再选择地图投放。",
+    "emptyHint": "创建林路、店铺打卡或弹幕留言活动，再选择地图投放。",
     "loading": "正在加载活动…",
     "settings": "活动内容",
     "checkinRadius": "打卡距离（米）",
@@ -1634,6 +1635,62 @@
     "viewContent": "查看活动内容",
     "alreadyLinked": "请先取消当前地图关联，再关联新的地图合集。",
     "noEditableMaps": "暂无可编辑的地图，请先获取地图编辑权限。",
-    "noAvailableActivities": "暂无可关联活动。请先取消活动原有的地图关联，或创建活动。"
+    "noAvailableActivities": "暂无可关联活动。请先取消活动原有的地图关联，或创建活动。",
+    "forest": {
+      "pointDetails": "林路点位详情",
+      "point": "点位",
+      "points": "林路点位（可选）",
+      "addPoint": "添加点位",
+      "noPoints": "可添加点位预置记忆树，或标出观察区和禁种区。",
+      "unnamedPoint": "未命名点位",
+      "pointNameRequired": "请填写每个林路点位的名称。",
+      "pointName": "点位名称",
+      "archivePoint": "归档点位",
+      "removePoint": "移除点位",
+      "siteLocationRequired": "请在地图上标出这个点位，或输入经纬度。",
+      "intro": "访客用手机扫描水平面，在活动范围内直接种下 AR 记忆树。无需预设点位或审核。",
+      "rules": "种植与生长规则",
+      "plantRadiusMeters": "固定点位的种植半径（米）",
+      "maxAccuracyMeters": "允许的定位误差（米）",
+      "maxLength": "每条留言的字数上限",
+      "wiltDays": "枯萎前的无互动天数",
+      "rangeError": "{{label}}需为 {{min}} 到 {{max}} 的整数。",
+      "zone": "区域类型",
+      "zones": {
+        "plant": "可种点",
+        "observe": "观察区",
+        "forbid": "禁种区"
+      },
+      "zoneHints": {
+        "plant": "在安全的步行空间设置固定点位，可预置一棵记忆树。访客也可以在点位外的开放区域种树。",
+        "observe": "可在此观察树木。范围内不允许种植。",
+        "forbid": "标出路口、车行道等不应引导参与者停留的区域。范围内禁止种植。"
+      },
+      "capacity": "树木配额（含预置树）",
+      "radiusMeters": "区域半径（米）",
+      "starter": "预置一棵记忆树",
+      "starterHint": "勾选并保存后，访客就能在这棵树上留下一句话。",
+      "moderation": "林路参与记录",
+      "refresh": "刷新参与记录",
+      "filter": "按记录类型筛选",
+      "kinds": {
+        "all": "全部记录",
+        "tree": "记忆树",
+        "leaf": "留言"
+      },
+      "states": {
+        "visible": "展示中",
+        "hidden": "已隐藏"
+      },
+      "photo": "历史留言中的照片",
+      "recording": "历史留言中的录音",
+      "outOfArea": "可种点「{{name}}」在活动范围外，请调整点位或活动范围。",
+      "overlap": "可种点「{{name}}」位于「{{other}}」的限制范围内，请调整位置或范围。",
+      "backToSites": "返回点位选址",
+      "setCenter": "在地图上设置中心",
+      "pickHint": "点击地图设置活动中心。选中点位可继续编辑其位置。",
+      "starterRemoved": "保存后会移除此处的预置树，相关留言将停止展示。",
+      "bufferLabel": "{{zone}} · {{radius}} 米"
+    }
   }
 }

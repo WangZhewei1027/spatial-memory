@@ -1,4 +1,5 @@
 import "server-only";
+import { parseForestConfig } from "@/lib/activities/forest-input";
 import { db, sql } from "@/lib/db";
 import { insertSceneTx, parseDocument } from "@/lib/scene/service.server";
 import { asPlacementStatus, insertPlacementTx, resolveTargetForWrite } from "@/lib/placements/core.server";
@@ -126,14 +127,16 @@ class DuplicateGraph {
     }
     const created = await this.trx.insertInto("activity").values({
       organization_id: this.target.org.id, type: source.type, name: name ?? source.name,
-      description: source.description, config: JSON.stringify(source.config),
+      description: source.description, config: JSON.stringify(source.type === "forest" ? parseForestConfig(source.config) : source.config),
       // PostgreSQL's stored EWKB is passed back as a typed geometry parameter.
       location: source.location === null ? null : sql<string>`${source.location}::geometry`, radius_meters: source.radius_meters,
       state: "active", created_by: this.actor.userId, updated_by: this.actor.userId,
     }).returning("id").executeTakeFirstOrThrow();
     if (points.length) await this.trx.insertInto("activity_point").values(points.map((point) => ({
       activity_id: created.id, organization_id: this.target.org.id, name: point.name, description: point.description,
-      ordinal: point.ordinal, state: point.state,
+      ordinal: point.ordinal, state: point.state, forest: point.forest ? JSON.stringify(point.forest) : null,
+      starter_id: point.starter_id ? sql<string>`gen_random_uuid()` : null,
+      starter_planted_at: point.starter_id ? new Date() : null,
       image_asset_id: point.image_asset_id ? this.assets.get(point.image_asset_id)! : null,
       reward_asset_id: point.reward_asset_id ? this.assets.get(point.reward_asset_id)! : null,
       location: point.location === null ? null : sql<string>`${point.location}::geometry`,

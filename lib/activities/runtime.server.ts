@@ -1,4 +1,5 @@
 import "server-only";
+import { parseForestPoint } from "./forest-input";
 import { loadAssetContents, primaryResource } from "@/lib/assets/dto.server";
 import { ContentError, invalid, notFound } from "@/lib/content-model/errors";
 import { isRecord, optionalUuid, rejectUnknown, requireEnum, requireIdempotencyKey, requireString, requireUuid } from "@/lib/content-model/input";
@@ -27,7 +28,7 @@ function publicQuery(exec: Executor, scope: ActivityScope) {
 
 async function publicPoints(exec: Executor, activityId: string) {
   const rows = await exec.selectFrom("activity_point")
-    .select(["id", "id as point_id", "name", "description", "image_asset_id", "reward_asset_id",
+    .select(["id", "id as point_id", "name", "description", "forest", "image_asset_id", "reward_asset_id",
       sql<number | null>`ST_X(location)`.as("longitude"), sql<number | null>`ST_Y(location)`.as("latitude")])
     .where("activity_id", "=", activityId).where("state", "=", "active")
     .orderBy("ordinal").orderBy("id").execute();
@@ -38,15 +39,16 @@ async function publicPoints(exec: Executor, activityId: string) {
   }));
 }
 
-export async function publicActivities(scope: ActivityScope): Promise<PublicActivityDto[]> {
+export async function publicActivities(scope: ActivityScope, supportsForest = false): Promise<PublicActivityDto[]> {
   if (!scope.workspaceId && !scope.organizationId) throw invalid("请指定地图或团队");
-  const rows = await publicQuery(db, scope).orderBy("p.created_at").orderBy("p.id").execute();
+  const query = publicQuery(db, scope);
+  const rows = await (supportsForest ? query : query.where("a.type", "!=", "forest")).orderBy("p.created_at").orderBy("p.id").execute();
   return Promise.all(rows.map(async (row) => {
-    const type = requireEnum(row.type, "type", ["shop_checkin", "danmaku"]);
-    const points = type === "shop_checkin" ? await publicPoints(db, row.activity_id) : [];
+    const type = requireEnum(row.type, "type", ["shop_checkin", "danmaku", "forest"]);
+    const points = type !== "danmaku" ? await publicPoints(db, row.activity_id) : [];
     return { id: row.id, activity_id: row.activity_id, workspace_id: row.workspace_id, workspace_name: row.workspace_name, type, name: row.name,
       config: effectiveConfig(type, row.config), location: locationOf(row), radius_meters: row.radius_meters,
-      points: points.map((p) => ({ id: p.id, point_id: p.point_id, name: p.name, description: p.description, image_url: p.image_url, reward_url: p.reward_url, latitude: p.latitude, longitude: p.longitude })),
+      points: points.map((p) => ({ ...(p.forest ? { forest: parseForestPoint(p.forest) } : {}), id: p.id, point_id: p.point_id, name: p.name, description: p.description, image_url: p.image_url, reward_url: p.reward_url, latitude: p.latitude, longitude: p.longitude })),
     };
   }));
 }
@@ -79,7 +81,7 @@ export async function publicDanmaku(scope: ActivityScope, options: { placementId
     ...(options.location && row.longitude !== null && row.latitude !== null ? { distance: distanceMeters(options.location, { longitude: row.longitude, latitude: row.latitude }) } : {}) }));
 }
 
-async function lockPublicPlacement(trx: Trx, id: string) {
+export async function lockPublicPlacement(trx: Trx, id: string) {
   const initial = await publicQuery(trx, { workspaceId: null, organizationId: null }).where("p.id", "=", id).executeTakeFirst();
   if (!initial) throw notFound("活动投放不存在或未启用");
   // Use the same order as management writes; check again after acquiring locks.
@@ -120,8 +122,8 @@ function requireRecordBody(value: unknown): Record<string, unknown> { if (!isRec
 export async function submitActivityRecord(input: Submission) {
   return contentTransaction(async (trx) => {
     const placement = await lockPublicPlacement(trx, input.placementId);
-    const type: ActivityType = requireEnum(placement.type, "type", ["shop_checkin", "danmaku"]);
-    if ((input.kind === "checkin") !== (type === "shop_checkin")) throw invalid("记录类型与活动类型不匹配");
+    const type: ActivityType = requireEnum(placement.type, "type", ["shop_checkin", "danmaku", "forest"]);
+    if (type === "forest" || (input.kind === "checkin") !== (type === "shop_checkin")) throw invalid("记录类型与活动类型不匹配");
     const config = effectiveConfig(type, placement.config);
     const center = locationOf(placement);
     if (center && placement.radius_meters !== null && (!input.location || distanceMeters(center, input.location) > placement.radius_meters)) throw invalid("不在活动范围内");

@@ -50,6 +50,28 @@ test("map markers omit archived associations, archived points and points without
   assert.deepEqual(toActivityViewerItems([row], []), [], "missing definitions cannot invent a location");
 });
 
+test("forest sites use placement-scoped markers without turning trees into content placements", () => {
+  const row = { ...placement("trail", "map-a"), activity_type: "forest" as const };
+  const definition = { ...activity(), type: "forest" as const };
+  definition.points.push({ ...definition.points[0], id: "closed", state: "archived" });
+  const markers = toActivityViewerItems([row], [definition]);
+  assert.deepEqual(markers.map(({ id, activityPlacementId, sourceAssetId }) => ({ id, activityPlacementId, sourceAssetId })), [
+    { id: "trail:shared-point", activityPlacementId: "trail", sourceAssetId: null },
+  ]);
+  assert.deepEqual(markers[0].metadata, { longitude: 121, latitude: 31, height: 0 });
+});
+
+test("a forest without preset sites can show its activity area, never an invented planting location", () => {
+  const row = { ...placement("trail", "map-a"), activity_type: "forest" as const };
+  const definition = { ...activity(), type: "forest" as const, points: [] };
+  assert.deepEqual(toActivityViewerItems([row], [definition]), []);
+  const location = { longitude: 121.4, latitude: 31.2 };
+  const [marker] = toActivityViewerItems([row], [{ ...definition, location, radius_meters: 100 }]);
+  assert.equal(marker.id, row.id);
+  assert.equal(marker.activityPlacementId, row.id);
+  assert.deepEqual(marker.metadata, { ...location, height: 0 });
+});
+
 test("map-wide messages need no invented coordinate; scoped messages use their placement identity", () => {
   const row = { ...placement("messages", "map-a"), activity_type: "danmaku" as const };
   const definition = { ...activity(), type: "danmaku" as const, points: [] };

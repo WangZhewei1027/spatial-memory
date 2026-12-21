@@ -12,7 +12,9 @@
 | POST `/assets/huge` | `{p_organization_id,p_workspace_id?}`；启用的巨大模型投放 |
 | POST `/assets/scene` | `{asset_id,p_workspace_id?,p_organization_id?}`；asset_id 是 Placement ID，至少一个范围；返回其当前场景的播放清单 |
 | POST `/scenes/preview` | `{scene_id,organization_id}`；独立场景当前保存内容的播放清单，未归档团队/场景才可访问 |
-| GET `/activities?workspace_id=…&organization_id=…` | 当前地图启用的活动关联；返回活动自身的类型、规则、范围及各打卡点的固定 ID、坐标和图片 |
+| POST `/forest` | [林路](forest.md) 的参与者快照、到场、种树、单行留言与照料 |
+| GET `/forest/media/[entry]` | 读取林路历史附件。投放须公开，树和留言均须可见，定时信须已到开启时间。支持音频分段读取 |
+| GET `/activities?workspace_id=…&organization_id=…&supports_forest=1` | 当前地图启用的活动关联；返回活动自身的类型、规则、范围及各打卡点的固定 ID、坐标和图片 |
 | GET `/activity-records?placement_id=…&user_lat=…&user_lng=…&max_distance_meters=…` | 当前投放的可见弹幕；坐标和距离可省略，距离最多 5000 米，每次最多 500 条 |
 | POST `/activity-records` | `{placement_id,kind,point_id?,content?,participant_id,idempotency_key,user_lat,user_lng}`；写入独立活动记录，返回记录 ID |
 | GET `/activity-progress?placement_id=…&participant_id=…` | 指定设备在该次店铺活动投放中已完成的 `point_ids`，使用打卡点定义 ID |
@@ -30,7 +32,7 @@ Asset 文件取当前 `asset_resource`，Scene 取当前 `scene.document` 并解
 
 场景播放协议按内容选择：模型使用 schema 4/5，演出媒体和时间段使用 7，参数动画和空间音频使用 8，显式 `content.viewerPosition` 使用 9，`content.lighting` 使用 10（同时允许观察位置）。灯光字段、默认值及共享渲染约定见 [Scene Lighting](../packages/scene-lighting/README.md)，新旧客户端通过播放版本识别兼容性。观察位置以场景局部米制坐标保存；未设置时 Web 和小程序统一使用 `[0, 1.5, 2]`。小程序识别命中后（扫描与展示共用同一个 v2 SLAM 会话），将该位置对齐空间相机，仅旋转水平朝向；默认将场景原点放在手机前方 2 米、下方 1.5 米，并保留在会话世界空间。GPS 与 Scene QR 使用相同放置方式；1.5 米是约定观看高度，不是实测地面，不使用平面 hitTest。保存的新位置通过上述两个接口原样下发；启用 schema 9 场景需配套更新小程序。
 
-活动留言长度由活动的 `config.maxLength` 决定；新活动及未显式配置有效上限时默认 50 字，已保存的 1–500 字有效配置继续生效。`GET /activities` 返回生效上限，留言提交按该值校验，默认规则接受 50 字、拒绝 51 字。参与写入每 IP 每分钟 60 次、每投放每分钟 120 次。提交事务重新检查团队、地图、活动及投放状态，打卡还检查所属点、归档状态和距固定地点的距离。识别候选与内容接口合计每设备每分钟 60 次（无合法 X-Client-Id 时按 IP），每合集每分钟 3000 次。
+弹幕留言长度由活动的 `config.maxLength` 决定；新活动及未显式配置有效上限时默认 50 字，已保存的 1–500 字有效配置继续生效。`GET /activities` 返回生效上限，留言提交按该值校验，默认规则接受 50 字、拒绝 51 字。参与写入每 IP 每分钟 60 次、每投放每分钟 120 次。提交事务重新检查团队、地图、活动及投放状态，打卡还检查所属点、归档状态和距固定地点的距离。识别候选与内容接口合计每设备每分钟 60 次（无合法 X-Client-Id 时按 IP），每合集每分钟 3000 次。
 
 音频同名 `.webm`/`.m4a` 文件由保留层相互保护；上传不自动生成衍生文件，见 [素材流水线](asset-pipeline.md)。微信合法域名需包含后端 request/uploadFile 域名；媒体域名同时加入 request（视频 MP4 Range 索引请求）和 downloadFile（模型、图片及旧媒体兼容下载）。
 
@@ -54,6 +56,11 @@ Asset 文件取当前 `asset_resource`，Scene 取当前 `scene.document` 并解
 发布顺序：先备份数据库并执行 `20261108000000_collection_miniapp_config.sql`，再发布 Web，最后发布配套小程序。迁移把每个团队原有的三个显示设置一次性复制到其全部地图（含已归档地图），识别方式初始化为 GPS；之后各地图独立保存，新地图使用表中默认值。原组织 JSON 只保留作回滚依据，新配置不会双写回组织。旧小程序不能执行服务端识别方式，必须配套升级；新小程序访问未升级 Web 会提示配置加载失败。迁移回归见 `scripts/test-collection-config-migration.ts`，真实路由见 `scripts/test-collection-settings.ts`。
 
 ## 活动与普通内容
+
+新版客户端以 `supports_forest=1` 获取林路投放。未声明支持的客户端继续只接收打卡和弹幕。`forest` 点位的 `forest` 字段包含区域、容量、限制半径及可选预置树。林路写入使用 `POST /forest`，`/activity-records` 不接受林路写入。
+
+- `plant` 在 AR 平面上直接种下独立的记忆树，无需预设点位或审核，不接受 `title` 或 `hook`。省略 `point_id` 时，`ar_offset: {east, north}` 为相对手机定位的水平偏移（米）。回访从快照中读取 `trees[].location`，`point_id` 使用独立树自身的 ID。旧点位树的偏移仍相对于活动点位。
+- `leaf` 除通用字段外只接受 `tree_id` 和 `content`。留言为非空单行纯文本，限定参与范围时需附通用定位字段。旧版的分枝、回答、附件、定时信和养料标记仅保留历史读取。各操作的字段、权限及发布顺序见[林路参与协议](forest.md)。
 
 活动记录独立于 Asset/Placement。`assets/nearby` 只返回普通内容，客户端通过活动接口发现投放并分别获取留言；两者可共用文字渲染，但不共享数据身份。客户端将活动记录标记为独立来源，在活动暂停、记录隐藏或离开投放范围后移除对应渲染。
 

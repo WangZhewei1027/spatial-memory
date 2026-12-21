@@ -1,9 +1,11 @@
+import { parseForestConfig, parseForestPoint } from "./forest-input";
 import { invalid } from "@/lib/content-model/errors";
 import { optionalString, optionalUuid, rejectUnknown, requireEnum, requireInt, requireNumber, requireRecord, requireString, requireUuid } from "@/lib/content-model/input";
 import type { ActivityConfig, ActivityLocation, ActivityPointInput, ActivityType } from "./contracts";
 import { DEFAULT_DANMAKU_MAX_LENGTH } from "./defaults";
 
 export function parseActivityConfig(value: unknown, type: ActivityType): ActivityConfig {
+  if (type === "forest") return parseForestConfig(value, "input");
   const body = requireRecord(value, "config");
   rejectUnknown(body, type === "shop_checkin" ? ["checkinRadiusMeters"] : ["maxLength"], "config");
   return type === "shop_checkin"
@@ -12,6 +14,7 @@ export function parseActivityConfig(value: unknown, type: ActivityType): Activit
 }
 
 export function effectiveConfig(type: ActivityType, base: unknown): ActivityConfig {
+  if (type === "forest") return parseForestConfig(base);
   const read = (value: unknown): ActivityConfig => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return {};
     const object = value as Record<string, unknown>;
@@ -41,16 +44,20 @@ export function parseActivityArea(body: Record<string, unknown>, previous?: { lo
   return { location, radius_meters: radius };
 }
 
-export function parsePoints(value: unknown): ActivityPointInput[] {
+export function parsePoints(value: unknown, type: ActivityType = "shop_checkin"): ActivityPointInput[] {
   if (!Array.isArray(value) || value.length > 500) throw invalid("points 必须是最多 500 项的数组");
   const ids = new Set<string>();
   return value.map((item, ordinal): ActivityPointInput => {
     const body = requireRecord(item, "point");
-    rejectUnknown(body, ["id", "name", "description", "ordinal", "imageAssetId", "rewardAssetId", "location", "state"], "point");
+    rejectUnknown(body, ["id", "name", "description", "ordinal", "imageAssetId", "rewardAssetId", "location", "state", ...(type === "forest" ? ["forest"] : [])], "point");
+    if (type === "forest" && (body.imageAssetId != null || body.rewardAssetId != null || (body.state !== "archived" && !body.location))) {
+      throw invalid("启用的林路点位需要坐标，不能关联打卡图片");
+    }
     const id = body.id === undefined ? undefined : requireUuid(body.id, "point.id");
     if (id && ids.has(id)) throw invalid("打卡点 ID 不能重复");
     if (id) ids.add(id);
     return {
+      ...(type === "forest" ? { forest: parseForestPoint(body.forest) } : {}),
       ...(id ? { id } : {}), name: requireString(body.name, "point.name"),
       description: optionalString(body.description, "point.description", { max: 5000 }) ?? null,
       ordinal: body.ordinal === undefined ? ordinal : requireInt(body.ordinal, "point.ordinal", 0, 100000),

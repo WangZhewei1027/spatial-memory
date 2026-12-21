@@ -2,7 +2,7 @@
 
 import { useCallback, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { MapPin, MessageSquare } from "lucide-react";
+import { MapPin, MessageSquare, Trees } from "lucide-react";
 import type { ActivityDto } from "@/lib/activities/contracts";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -18,6 +18,7 @@ import { CrossOrganizationDuplicateButton } from "../CrossOrganizationDuplicate"
 import { ActivityEditor } from "./ActivityEditor";
 import { ActivityPlacements } from "./ActivityPlacements";
 import { ActivityRecords } from "./ActivityRecords";
+import { ForestRecords } from "./ForestRecords";
 
 export function ActivityDetailRoute({ activityId }: { activityId: string }) {
   const { t } = useTranslation();
@@ -32,7 +33,7 @@ export function ActivityDetailRoute({ activityId }: { activityId: string }) {
   const resourceTeam = useResourceTeam(activity?.organization_id, "/manage/activities");
   const reload = () => { setSaved(null); setReloadEpoch((value) => value + 1); query.reload(); };
   const onSaved = (value: ActivityDto) => { setSaved(value); query.reload(); };
-  const Icon = activity?.type === "shop_checkin" ? MapPin : MessageSquare;
+  const Icon = activity?.type === "shop_checkin" ? MapPin : activity?.type === "forest" ? Trees : MessageSquare;
   const frame = (body: ReactNode, actions?: ReactNode) => (
     <main className="flex h-dvh flex-col overflow-hidden bg-muted/40">
       <EditorHeaderBar
@@ -51,7 +52,9 @@ export function ActivityDetailRoute({ activityId }: { activityId: string }) {
   if (!activity || !resourceTeam.settled) return frame(<ManageLayoutSkeleton fill />);
   const editorKey = `${activity.id}:${activity.lock_version}:${reloadEpoch}`;
 
-  const shop = activity.type === "shop_checkin";
+  const forest = activity.type === "forest";
+  const withPoints = forest || activity.type === "shop_checkin";
+  const defaultTab = activity.type === "shop_checkin" || (forest && activity.points.length > 0) ? "point" : "placements";
   return (
     <ActivityEditor key={editorKey} activity={activity} onSaved={onSaved} onReload={reload} onInspectPoint={() => setSidebarTab("point")}
       renderWorkspace={({ settings, map, actions, pointDetails }) => frame(
@@ -61,15 +64,17 @@ export function ActivityDetailRoute({ activityId }: { activityId: string }) {
             <div className="min-h-0 flex-1 overflow-y-auto p-4">{settings}</div>
           </section>}
           viewer={map}
-          sidebar={<Tabs value={sidebarTab ?? (shop ? "point" : "placements")} onValueChange={setSidebarTab} className="flex h-full min-h-0 flex-col gap-0 overflow-hidden rounded-lg border bg-background">
-            <div className="shrink-0 border-b p-3"><TabsList className={`grid w-full group-data-[orientation=horizontal]/tabs:h-auto ${shop ? "grid-cols-3" : "grid-cols-2"}`}>
-              {shop && <TabsTrigger value="point" aria-label={t("activities.pointDetails")} className="h-auto min-h-8 px-1 whitespace-normal">{t("activities.editorTabs.point")}</TabsTrigger>}
-              <TabsTrigger value="placements" aria-label={t("activities.placements")} className="h-auto min-h-8 px-1 whitespace-normal">{t(shop ? "activities.editorTabs.map" : "activities.placements")}</TabsTrigger>
-              <TabsTrigger value="records" aria-label={t("activities.records")} className="h-auto min-h-8 px-1 whitespace-normal">{t(shop ? "activities.editorTabs.records" : "activities.records")}</TabsTrigger>
+          sidebar={<Tabs value={sidebarTab ?? defaultTab} onValueChange={setSidebarTab} className="flex h-full min-h-0 flex-col gap-0 overflow-hidden rounded-lg border bg-background">
+            <div className="shrink-0 border-b p-3"><TabsList className={`grid w-full group-data-[orientation=horizontal]/tabs:h-auto ${withPoints ? "grid-cols-3" : "grid-cols-2"}`}>
+              {withPoints && <TabsTrigger value="point" aria-label={t(forest ? "activities.forest.pointDetails" : "activities.pointDetails")} className="h-auto min-h-8 px-1 whitespace-normal">{t(forest ? "activities.forest.point" : "activities.editorTabs.point")}</TabsTrigger>}
+              <TabsTrigger value="placements" aria-label={t("activities.placements")} className="h-auto min-h-8 px-1 whitespace-normal">{t(withPoints ? "activities.editorTabs.map" : "activities.placements")}</TabsTrigger>
+              <TabsTrigger value="records" aria-label={t("activities.records")} className="h-auto min-h-8 px-1 whitespace-normal">{t(withPoints ? "activities.editorTabs.records" : "activities.records")}</TabsTrigger>
             </TabsList></div>
-            {shop && <TabsContent value="point" forceMount className="mt-0 min-h-0 flex-1 overflow-y-auto p-4 data-[state=inactive]:hidden">{pointDetails}</TabsContent>}
+            {withPoints && <TabsContent value="point" forceMount className="mt-0 min-h-0 flex-1 overflow-y-auto p-4 data-[state=inactive]:hidden">{pointDetails}</TabsContent>}
             <TabsContent value="placements" forceMount className="mt-0 min-h-0 flex-1 overflow-y-auto p-4 data-[state=inactive]:hidden"><ActivityPlacements activity={activity} compact /></TabsContent>
-            <TabsContent value="records" className="mt-0 min-h-0 flex-1 overflow-y-auto p-4"><ActivityRecords activity={activity} /></TabsContent>
+            <TabsContent value="records" className="mt-0 min-h-0 flex-1 overflow-y-auto p-4">
+              {forest ? <ForestRecords activity={activity} /> : <ActivityRecords activity={activity} />}
+            </TabsContent>
           </Tabs>}
         />, actions,
       )}

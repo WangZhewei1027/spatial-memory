@@ -59,6 +59,7 @@ export interface ActivityPoint {
   activity_id: string;
   created_at: Generated<Timestamp>;
   description: string | null;
+  forest: Json | null;
   id: Generated<string>;
   image_asset_id: string | null;
   location: string | null;
@@ -66,6 +67,8 @@ export interface ActivityPoint {
   ordinal: Generated<number>;
   organization_id: string;
   reward_asset_id: string | null;
+  starter_id: string | null;
+  starter_planted_at: Timestamp | null;
   state: Generated<string>;
   updated_at: Generated<Timestamp>;
 }
@@ -222,6 +225,57 @@ export interface ErrorLog {
   scope: string | null;
   status: number | null;
   user_id: string | null;
+}
+
+export interface ForestAction {
+  action: string;
+  created_at: Generated<Timestamp>;
+  idempotency_key: string;
+  member_id: string;
+  placement_id: string;
+  request_hash: string;
+  tree_id: string | null;
+}
+
+export interface ForestEntry {
+  activity_id: string;
+  answer: Generated<boolean>;
+  ar_east_m: number | null;
+  ar_north_m: number | null;
+  author_id: string;
+  branch: string | null;
+  content: string;
+  created_at: Generated<Timestamp>;
+  hook: string | null;
+  id: Generated<string>;
+  invited_id: string | null;
+  kind: string;
+  latitude: number | null;
+  lock_version: Generated<number>;
+  longitude: number | null;
+  media: Buffer | null;
+  media_mime: string | null;
+  nutrient_at: Timestamp | null;
+  onsite: Generated<boolean>;
+  open_at: Timestamp | null;
+  organization_id: string;
+  partner_id: string | null;
+  placement_id: string;
+  point_id: string | null;
+  species: string | null;
+  status: Generated<string>;
+  tree_id: string | null;
+}
+
+export interface ForestMember {
+  code: string;
+  color: string;
+  id: Generated<string>;
+  participant_hash: string;
+  placement_id: string;
+  present_point_id: string | null;
+  present_until: Timestamp | null;
+  shape: string;
 }
 
 export interface Organization {
@@ -413,6 +467,9 @@ export interface DB {
   content_audit_log: ContentAuditLog;
   content_command_idempotency: ContentCommandIdempotency;
   error_log: ErrorLog;
+  forest_action: ForestAction;
+  forest_entry: ForestEntry;
+  forest_member: ForestMember;
   organization: Organization;
   organization_invitation: OrganizationInvitation;
   organization_member: OrganizationMember;
