@@ -45,6 +45,7 @@ async function main(): Promise<void> {
   const upload = (await import("../app/api/upload/route")).POST;
   const createAsset = (await import("../app/api/organizations/[id]/assets/route")).POST;
   const updateAsset = (await import("../app/api/assets/[id]/route")).PATCH;
+  const { claimModelThumbnail, renderClaimedModel } = await import("../lib/assets/model-worker.server");
   const { isKeyProtected } = await import("../lib/storage/retention.server");
   const byHash = (await import("../app/api/assets/by-hash/route")).GET;
   const f = fixtureIds();
@@ -100,22 +101,32 @@ async function main(): Promise<void> {
     const first = await send(f.users.unassigned, { organization_id: team, workspace_id: f.workspaces.a });
     assert.equal(first.status, 200, JSON.stringify(first.body));
     assert.ok(first.body.storagePath && oss.stubObjects.has(first.body.storagePath));
-    const firstThumbnail = await thumbnailReceipt(first.body.data.id);
-    assert.equal(firstThumbnail.mime_type, "image/png");
-    assert.equal(firstThumbnail.created_by, f.users.unassigned); assert.equal(firstThumbnail.organization_id, team);
-    assert.equal(firstThumbnail.consumed_at, null);
-    assert.equal(oss.stubObjects.get(firstThumbnail.storage_key)?.contentType, "image/png");
-    assert.equal(await isKeyProtected(db, firstThumbnail.storage_key), true, "the thumbnail lease protects it before any asset exists");
+    assert.equal((await client.query("select thumbnail_receipt_id from upload_receipt where id=$1", [first.body.data.id])).rows[0].thumbnail_receipt_id, null);
+    assert.equal(await claimModelThumbnail(), undefined, "uncommitted uploads do not start a browser");
     const committed = await call(f.users.unassigned, createAsset, `/api/organizations/${team}/assets`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: "dedup box", fileType: "model", payload: { kind: "model" }, resources: [{ role: "primary", receiptId: first.body.data.id }], idempotencyKey: `${f.run}-dedup` }),
     }, { id: team });
     assert.equal(committed.status, 201, JSON.stringify(committed.body));
     const modelAsset = committed.body.data.asset;
-    assert.deepEqual((await resources(modelAsset.id)).map(row => row.role), ["primary", "thumbnail"], "primary-only clients receive both asset resources");
-    assert.equal((await resources(modelAsset.id)).find(row => row.role === "thumbnail")?.storage_key, firstThumbnail.storage_key);
-    const consumed = await client.query("select consumed_at from upload_receipt where id=any($1::uuid[])", [[first.body.data.id, firstThumbnail.id]]);
-    assert.ok(consumed.rows.every(row => row.consumed_at), "both receipts are consumed in the content transaction");
+    assert.deepEqual((await resources(modelAsset.id)).map(row => row.role), ["primary"]);
+    const firstClaim = await claimModelThumbnail();
+    assert.ok(firstClaim);
+    assert.equal(firstClaim.asset_id, modelAsset.id);
+    assert.equal(await claimModelThumbnail(), undefined, "another worker cannot acquire the lease");
+    await renderClaimedModel(firstClaim);
+    const generatedCover = async (id: string) => {
+      const cover = (await resources(id)).find(row => row.role === "thumbnail");
+      assert.ok(cover);
+      assert.equal(oss.stubObjects.get(cover.storage_key)?.contentType, "image/png");
+      const receipt = await client.query("select id, storage_key, consumed_at from upload_receipt where storage_key=$1", [cover.storage_key]);
+      assert.ok(receipt.rows[0].consumed_at);
+      return receipt.rows[0];
+    };
+    const firstThumbnail = await generatedCover(modelAsset.id);
+    assert.equal(await isKeyProtected(db, firstThumbnail.storage_key), true);
+    assert.equal(await claimModelThumbnail(), undefined, "success removes the job");
+    assert.ok((await client.query("select consumed_at from upload_receipt where id=$1", [first.body.data.id])).rows[0].consumed_at);
     const written = oss.stubObjects.size;
 
     const sameTeam: Record<string, string>[] = [{ organization_id: team, workspace_id: f.workspaces.b }, { workspace_id: f.workspaces.secret }, { organization_id: team }];
@@ -126,9 +137,7 @@ async function main(): Promise<void> {
       assert.equal(again.body.url, first.body.url);
       assert.equal(again.body.data.reused, true);
       assert.equal(again.body.data.organization_id, team);
-      const cover = await thumbnailReceipt(again.body.data.id);
-      assert.equal(cover.storage_key, firstThumbnail.storage_key, "deterministic model thumbnails deduplicate within the team");
-      assert.equal(cover.created_by, f.users.editor, "reuse issues the caller's own cover receipt");
+      assert.equal(await claimModelThumbnail(), undefined);
     }
     assert.equal(oss.stubObjects.size, written, "reuse never writes a new object");
 
@@ -136,7 +145,16 @@ async function main(): Promise<void> {
     assert.equal(other.status, 200, JSON.stringify(other.body));
     assert.ok(other.body.storagePath && other.body.storagePath !== first.body.storagePath, "dedup never crosses teams");
     assert.equal(other.body.data.reused, false);
-    const foreignThumbnail = await thumbnailReceipt(other.body.data.id);
+    const foreign = await call(f.users.foreign, createAsset, `/api/organizations/${f.organizations.foreign}/assets`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "foreign box", fileType: "model", payload: { kind: "model" },
+        resources: [{ role: "primary", receiptId: other.body.data.id }], idempotencyKey: `${f.run}-foreign` }),
+    }, { id: f.organizations.foreign });
+    assert.equal(foreign.status, 201, JSON.stringify(foreign.body));
+    const foreignClaim = await claimModelThumbnail();
+    assert.ok(foreignClaim);
+    await renderClaimedModel(foreignClaim);
+    const foreignThumbnail = await generatedCover(foreign.body.data.asset.id);
     assert.notEqual(foreignThumbnail.storage_key, firstThumbnail.storage_key, "thumbnail dedup also respects the team boundary");
     assert.equal((await send(f.users.foreign, { workspace_id: f.workspaces.b })).status, 404, "another team's collection looks missing");
     assert.equal((await send(f.users.foreign, { organization_id: team })).status, 403);
@@ -157,22 +175,41 @@ async function main(): Promise<void> {
     assert.deepEqual(await resources(copied.body.data.asset.id), await resources(modelAsset.id), "copying the primary inherits its thumbnail");
     const changedModel = await send(f.users.editor, { organization_id: team }, modelGlb([0, 0, 1, 1]));
     assert.equal(changedModel.status, 200, JSON.stringify(changedModel.body));
-    const changedModelThumbnail = await thumbnailReceipt(changedModel.body.data.id);
-    assert.notEqual(changedModelThumbnail.storage_key, firstThumbnail.storage_key, "changing the model changes the rendered cover");
     const savedModel = await call(f.users.editor, updateAsset, `/api/assets/${modelAsset.id}`, {
       method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ expectedLockVersion: modelAsset.lock_version, payload: { kind: "model" }, resources: [
+      body: JSON.stringify({ expectedLockVersion: modelAsset.lock_version + 1, payload: { kind: "model" }, resources: [
         { role: "primary", receiptId: changedModel.body.data.id },
         { role: "thumbnail", fromAssetId: copied.body.data.asset.id, fromRole: "thumbnail" },
       ] }),
     }, { id: modelAsset.id });
     assert.equal(savedModel.status, 200, JSON.stringify(savedModel.body));
-    const modelResources = await resources(modelAsset.id);
-    assert.equal(modelResources.find(row => row.role === "primary")?.storage_key, changedModel.body.data.storage_key);
-    assert.equal(modelResources.find(row => row.role === "thumbnail")?.storage_key, changedModelThumbnail.storage_key,
-      "a new primary's generated cover wins even when a client resubmits the old cover");
+    assert.deepEqual((await resources(modelAsset.id)).map(row => row.role), ["primary"], "old cover cleared on replacement");
+    await renderClaimedModel(firstClaim);
+    const modelClaim = await claimModelThumbnail();
+    assert.ok(modelClaim, "stale claim cannot consume the replacement job");
+    assert.equal(modelClaim.storage_key, changedModel.body.data.storage_key);
+    await renderClaimedModel(modelClaim);
+    const changedModelThumbnail = await generatedCover(modelAsset.id);
+    assert.notEqual(changedModelThumbnail.storage_key, firstThumbnail.storage_key);
     assert.equal((await resources(copied.body.data.asset.id)).find(row => row.role === "thumbnail")?.storage_key, firstThumbnail.storage_key,
       "a copied asset retains its own previous primary and thumbnail");
+
+    // An invalid render after commit leaves a usable original and a bounded retry record.
+    const broken = await send(f.users.editor, { organization_id: team }, modelGlb([0, 1, 0, 1]));
+    const pending = await createFromReceipt(f.users.editor, "model", broken.body.data.id, "retry");
+    assert.equal(pending.status, 201, JSON.stringify(pending.body));
+    await oss.putObject(broken.body.data.storage_key, Buffer.from("bad"), { contentType: "model/gltf-binary" });
+    for (const attempt of [1, 2, 3]) {
+      const job = await claimModelThumbnail();
+      assert.ok(job);
+      assert.equal(job.attempts, attempt);
+      await renderClaimedModel(job);
+      assert.equal(await claimModelThumbnail(), undefined, "no tight retry loop");
+      await client.query("update model_thumbnail_job set available_at=now() where asset_id=$1", [job.asset_id]);
+    }
+    assert.equal(await claimModelThumbnail(), undefined, "retry limit reached");
+    assert.deepEqual((await resources(pending.body.data.asset.id)).map(row => row.role), ["primary"]);
+    console.log("PASS queued model rendering, stale leases, team isolation and bounded retries");
 
     // > 10 MiB original exercises the new source limit independently of the
     // 5 MiB stored-file cap. The stream is valid PCM and shorter than 10 min.
@@ -211,7 +248,7 @@ async function main(): Promise<void> {
     const brokenModel = await sendMedia(f.users.editor, new File(["not a model"], "broken.glb", { type: "model/gltf-binary" }), "model");
     assert.equal(brokenModel.status, 400, JSON.stringify(brokenModel.body));
     assert.equal(Number((await client.query("select count(*) n from upload_receipt where organization_id=$1", [team])).rows[0].n), receiptCount,
-      "a failed model render cannot issue a usable main receipt");
+      "an invalid model cannot issue a usable main receipt");
     assert.equal(oss.stubObjects.size, beforeFailure, "failed processing never writes an original or issues a usable object");
     console.log("PASS >10 MiB originals, server MP3/JPEG receipts, processed-byte dedup and failed-upload isolation");
     // Real route, processor, object double and receipts through the stream contract.

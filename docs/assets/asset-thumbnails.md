@@ -1,18 +1,27 @@
 # 视频与模型缩略图
 
-视频与 3D 模型上传时由服务端生成静态图片，存入现有 OSS，并登记为同一素材的 `thumbnail` 资源。主文件仍使用 `primary`。缩略图与主文件使用同一套上传回执、团队内去重、对象锁和文件保留协议。
+主文件登记为 `primary`，静态封面登记为同一素材的 `thumbnail`。两者共用 OSS、团队内去重、上传回执、对象锁与文件保留协议。Web 和 CLI 都只需提交主回执。
 
-视频使用 FFmpeg 从最终视频截帧，模型使用隔离的无头 Chromium / Three.js 渲染。模型依赖必须内嵌；渲染过程不访问用户模型指定的网络 URL 或本地文件。服务端运行环境需要安装 FFmpeg 与 Chromium，具体依赖随 Docker 镜像和 CI 安装。
-
-上传回执关联服务端生成的缩略图回执。创建或替换素材时，服务端自动登记两份资源，因此现有 Web、CLI 上传入口无需自己截图。更换主文件会同时更换缩略图；失败时不把旧文件的图片配到新文件上。素材列表与场景素材库读取 `thumbnail`；视频详情将同一图片用于播放前封面。
-
-替换主文件的新回执若带有生成图片，它优先于请求中携带的旧 `thumbnail`，防止提交完整旧资源列表的客户端留下过期封面。主文件与图片的租约一并创建，上传补偿也一并释放两份未消费租约；物理删除仍由统一保留层控制。
+- 视频继续由 FFmpeg 在上传时截帧，最长边 512px。视频和旧版本已配对的模型回执在保存时一次提交主文件和封面。
+- 模型上传只校验 5 MiB 上限、glTF 2.0 结构、几何预算和内嵌依赖，按原始字节去重、写入 OSS 并返回回执。只有素材保存成功，工作进程才看得到任务。替换模型时会移除旧封面，等待期间主文件可用。新建副本有封面则复用，缺封面的受管模型单独排队。
+- `model-thumbnail` 每次领取一条任务，读取受管主文件，用隔离的 Chromium 和 Three.js 生成 512 × 512 PNG。渲染使用本地 Draco、Meshopt 解码器、固定相机、灯光与软件 WebGL，限时 90 秒。浏览器只读取允许的模块和本次模型，不访问外部资源。写回前重新核对团队、素材状态、任务、主文件和已有封面，写入时递增乐观锁，记录审计并删除任务。素材库会在近期模型缺图时限次刷新。
 
 ## 运行与发布
 
-本地安装：`npx playwright-core install --with-deps --only-shell chromium`；macOS 可省略 `--with-deps`。服务端为每份模型启动独立的 Chromium，使用软件 WebGL、固定相机与光照，支持 Draco 与 Meshopt；单进程同时最多处理一个模型截图，渲染时限为 30 秒。视频从最终 MP4 的前段截取一帧，缩放至最长边 512px；模型图片为 512 × 512 PNG。
+先按迁移流程应用 `20261104000000_upload_thumbnails.sql` 与 `20261221000000_model_thumbnail_jobs.sql`。新表不扫描历史模型。生产与 Web 共用镜像，独立容器限制为 1 CPU、640 MiB 内存和 3 个数据库连接，无对外端口。构建时执行离线渲染测试。可在服务器用 `docker compose logs --tail 30 model-thumbnail` 查看运行记录。
 
-发布此版本前需要应用 `db/migrations/20261104000000_upload_thumbnails.sql`，为上传回执增加可空的 `thumbnail_receipt_id` 关联；原有回执与客户端响应保持兼容。按生产迁移流程验证副本、备份和门禁后，再发布带 Chromium 的镜像。历史补全只上传普通图片并登记资源，不依赖此新增列，可先在原生产版本执行。
+本地先执行 `npx playwright-core install --with-deps --only-shell chromium`，macOS 可省略 `--with-deps`。使用开发环境的数据库和 OSS 配置启动工作进程。
+
+```bash
+node --env-file=.env.local --import tsx --conditions react-server scripts/model-thumbnail-worker.ts
+```
+
+空闲时每 5 秒查询一次。领取后租约为 10 分钟，进程退出后任务可在租约过期时重领。处理失败后分别等待 30 秒和 120 秒，最多尝试 3 次。失败记录保留在表内，原模型仍可使用。最近一次领取后的 `lease_expired` 仅在租约到期后表示进程未完成。归档期间暂停领取，外部链接不入队。可查询已耗尽尝试次数的任务，排除源文件或存储故障后重新上传主文件，或用下方脚本定向补图。
+
+```sql
+select asset_id, last_error, available_at from model_thumbnail_job
+where attempts >= 3 and available_at <= now();
+```
 
 ## 历史素材补全
 

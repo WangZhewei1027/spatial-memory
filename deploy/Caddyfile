@@ -17,10 +17,8 @@
 		max_size 35MB
 	}
 
-	# The gateway authenticates every model request and enforces GPU allocation policy.
-	handle_path /_sage/* {
-		reverse_proxy {$SAGE_GATEWAY_UPSTREAM:172.18.0.1:18080}
-	}
+	@retired path /_sage /_sage/*
+	respond @retired 410
 	reverse_proxy app:3000
 
 	log {
@@ -49,6 +47,9 @@
 {$PGADMIN_DOMAIN:db.spatialmemory.online} {
 	encode zstd gzip
 	reverse_proxy pgadmin:80
+	handle_errors 502 503 504 {
+		respond "pgAdmin is offline" 503
+	}
 	log {
 		output stdout
 		format console

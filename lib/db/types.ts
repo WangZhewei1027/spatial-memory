@@ -278,6 +278,15 @@ export interface ForestMember {
   shape: string;
 }
 
+export interface ModelThumbnailJob {
+  asset_id: string;
+  attempts: Generated<number>;
+  available_at: Generated<Timestamp>;
+  job_id: Generated<string>;
+  last_error: string | null;
+  storage_key: string;
+}
+
 export interface Organization {
   allowed_file_types: string[] | null;
   archived_at: Timestamp | null;
@@ -470,6 +479,7 @@ export interface DB {
   forest_action: ForestAction;
   forest_entry: ForestEntry;
   forest_member: ForestMember;
+  model_thumbnail_job: ModelThumbnailJob;
   organization: Organization;
   organization_invitation: OrganizationInvitation;
   organization_member: OrganizationMember;

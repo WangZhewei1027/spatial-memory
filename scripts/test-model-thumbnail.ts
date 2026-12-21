@@ -56,13 +56,13 @@ test("lighting preserves middle gray and the chroma of colored materials", async
   assert.ok(neutral >= 110 && neutral <= 145, `unlit gray should retain its own midtone, got ${neutral}/255`);
 });
 
-test("model upload keeps the original bytes and supplies a separately generated PNG", async () => {
+test("model upload validates the original without waiting for a renderer", async () => {
   const source = modelGlb();
   const result = await processUploadMedia(new File([new Uint8Array(source)], "triangle.glb", { type: "model/gltf-binary" }), "model");
   assert.deepEqual(result.buffer, source);
-  assert.equal(result.thumbnail?.mimeType, "image/png");
-  assert.ok(result.thumbnail);
-  await assertVisiblePng(result.thumbnail.buffer);
+  assert.equal(result.thumbnail, undefined);
+  const bad = new File(["{}"], "bad.glb", { type: "model/gltf-binary" });
+  await assert.rejects(processUploadMedia(bad, "model"), (error: unknown) => error instanceof ContentError && error.code === "VALIDATION_FAILED");
 });
 
 test("Draco and Meshopt models render with bundled local decoders", async () => {

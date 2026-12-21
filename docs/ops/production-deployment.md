@@ -1,19 +1,20 @@
 # 线上部署与服务说明
 
-**2026-12-21 13:35（北京时间）巡检**。正式入口 <https://www.spatialmemory.online/> 返回 200，上海主机、四个 Compose 容器和数据库查询正常。线上镜像为 `spatial-memory:3c614ec9…`，与 [12 月 3 日的 Deploy](https://github.com/WangZhewei1027/spatial-memory/actions/runs/47066002225) 和本次核对时的远端 `main` 一致。
+**2026-12-21（北京时间）**。上海轻量应用服务器保留 2 核 2 GiB 规格。发布前线上版本为 `3c614ec9`，正式入口 <https://www.spatialmemory.online/> 返回 200。本版常驻服务为 Caddy、Next.js、PostgreSQL 和模型缩略图工作进程。pgAdmin 改为按需启停，旧 SAGE 网关已停用。
 
-地图合集、Scene、基础素材和活动共用上海的 Next.js 应用与 PostgreSQL。媒体与数据库备份分别存放在两个上海 OSS 桶中。Google 登录经香港函数中转。小程序的图像匹配在设备端完成，旧 SAGE 网关仍在运行，GPU 均已停止。
+地图合集、Scene、基础素材和活动共用上海的 Next.js 应用与 PostgreSQL。媒体与数据库备份分别存放在两个上海 OSS 桶中。Google 登录经香港函数中转。小程序的图像匹配在设备端完成。
 
-## 发布前需要处理的事项
+## 数据库与发布范围
 
-**本地版本尚不能直接部署。** 在生产库上运行本地 `a8a857dd` 的[只读部署检查](../../scripts/db/deployment-check.mjs)，迁移账本缺少以下 5 项。检查在此处停止，后续结构校验尚未执行。现网继续运行原版本，本次未执行迁移或发布。
+已在隔离副本演练并在生产库应用下方 6 项迁移。[只读部署检查](../../scripts/db/deployment-check.mjs)通过，素材、资源、场景、投放及活动的数据指纹与迁移前一致。
 
-| 功能 | 生产库待应用的迁移，按执行顺序 |
+| 功能 | 本次迁移，按执行顺序 |
 | --- | --- |
 | [场景 VPS 地图](../scenes/scene-vps.md) | `20261209000000_vps_map_versions.sql` |
 | [林路](../workbench/forest.md) | `20261213000000_forest_activity.sql`、`20261215000000_forest_plane_offset.sql`、`20261215010000_forest_direct_planting.sql`、`20261216000000_forest_independent_trees.sql` |
+| [模型异步缩略图](../assets/asset-thumbnails.md) | `20261221000000_model_thumbnail_jobs.sql` |
 
-VPS 地图桶的 ACL 为私有，抽查对象匿名读取返回 403。生产应用容器尚未配置 `VPS_OSS_BUCKET`、`VPS_WORKER_URL` 和 `VPS_WORKER_TOKEN`，未验证生产定位服务。发布前按[迁移手册](content-model-migration-runbook.md)在备份副本演练，核对私有工作进程和存储配置，完成生产迁移后重新运行部署检查。小程序需单独确认发布版本和真机结果。
+VPS 地图桶的 ACL 为私有，抽查对象匿名读取返回 403。生产应用容器尚未配置 `VPS_OSS_BUCKET`、`VPS_WORKER_URL` 和 `VPS_WORKER_TOKEN`，生产 VPS 上传和定位功能尚未启用。小程序需单独确认发布版本和真机结果。
 
 历史版本与验收见 [Web 发布历史](../history/web-releases.md)。2026-11-01 的生产身份切换与恢复材料见[迁移记录](../history/spatial-memory-migration.md)。
 
@@ -31,23 +32,22 @@ flowchart TB
     subgraph SERVER["阿里云轻量应用服务器 · 上海 · 139.196.189.102"]
         CADDY["Caddy 容器 · HTTPS 入口<br/>www.spatialmemory.online<br/>证书自动续期"]
         APP["Next.js 容器 · 网站 + 后端 API<br/>登录、地图合集、Scene、基础素材"]
-        PGADMIN["pgAdmin 4 容器 · 数据库管理<br/>db.spatialmemory.online<br/>独立登录 / 只读与维护连接"]
+        PGADMIN["pgAdmin 4 容器 · 按需启动<br/>db.spatialmemory.online<br/>独立登录 / 只读与维护连接"]
         DB[("PostgreSQL + PostGIS 容器<br/>用户、业务数据、空间位置<br/>仅内部访问")]
-        SAGE["SAGE 网关 · systemd 服务<br/>选择 GPU、按需启动、故障切换"]
+        WORKER["模型缩略图容器<br/>单任务渲染"]
         BACKUP["定时备份任务<br/>每天北京时间 03:30"]
 
         CADDY -->|"页面和 API 请求"| APP
         CADDY -->|"db 子域名"| PGADMIN
         PGADMIN -->|"内部连接"| DB
         APP -->|"读写数据"| DB
-        CADDY -->|"/_sage 路由"| SAGE
+        WORKER -->|"领取任务、提交封面"| DB
         DB -.->|"pg_dump"| BACKUP
     end
 
     subgraph CLOUD["独立云服务"]
         MEDIA[("OSS 素材存储<br/>spatial-memory-media<br/>图片、视频、音频、模型、二维码")]
         ARCHIVE[("OSS 私有备份存储<br/>spatial-memory-backups<br/>数据库备份文件")]
-        GPU["阿里云 PAI-EAS · SAGE 推理<br/>GU30 / L20 / A10 按需选择<br/>核对时均已停止，等待请求启动"]
         WX["微信开放接口<br/>生成小程序二维码"]
         SMS["阿里云号码认证服务<br/>手机验证码"]
         GOOGLE["Google OAuth<br/>授权页、令牌与签名公钥"]
@@ -67,7 +67,7 @@ flowchart TB
     APP --> SMS
     APP -->|"POST /token、GET /jwks<br/>HTTPS + 独立调用密钥"| GOOGLE_RELAY
     GOOGLE_RELAY -->|"令牌交换 / 刷新、获取签名公钥"| GOOGLE
-    SAGE -->|"旧链路，按需启动、空闲后停止"| GPU
+    WORKER -->|"读取模型、写入封面"| MEDIA
     BACKUP -.->|"上传备份"| ARCHIVE
     CI -.->|"SSH 更新 Compose、Caddy 配置"| CADDY
     CI -.->|"SSH 部署镜像与 Compose 配置"| APP
@@ -85,9 +85,10 @@ Web 主机是阿里云**轻量应用服务器**，地域 `cn-shanghai`，部署�
 | Caddy | HTTPS、域名跳转、反向代理、证书自动续期 | Compose 的 `caddy`；容器 `spatial-memory-caddy-1`，镜像 `caddy:2-alpine`；挂载 `/opt/spatial-memory/Caddyfile`，证书保存在 `spatial-memory_caddy-data` 卷 | 运行中。域名和原 IP 的 HTTPS 首页均返回 200，跳转保留查询参数 |
 | Next.js | Web 页面、管理 API、小程序 API、Better Auth 登录鉴权、上传、识别候选与内容接口 | Compose 的 `app`；容器 `spatial-memory-app-1`，镜像 `spatial-memory:latest`；Node.js 22 + Next standalone，`linux/amd64` | `healthy`。匿名会话接口返回 200 和 `null`，用测试 UUID 查询小程序团队返回 200 和空数组。镜像内有 FFmpeg 和 ffprobe |
 | PostgreSQL + PostGIS | 账号会话、团队、地图合集、素材、Scene、投放和空间查询 | Compose 的 `db`；容器 `spatial-memory-db-1`，镜像 `postgis/postgis:17-3.5`；数据库 `spatial_memory`，数据卷 `spatial-memory_db-data` | `healthy`。只读 SQL 确认 PostgreSQL 17.5、PostGIS 3.5.2，数据库处于主库模式，主机端口只绑定回环地址 |
-| pgAdmin 4 | 浏览表格、JSON、执行 SQL 和维护数据 | Compose 的 `pgadmin`；镜像 `dpage/pgadmin4:9.18`，独立配置卷 `spatial-memory_pgadmin-data`，512 MiB 内存上限；Caddy 提供 `db.spatialmemory.online` HTTPS | `healthy`。根路径 302 到 `/login`，`/misc/ping` 返回 200 和 `PING`。未登录管理账号，操作见 [pgAdmin 说明](pgadmin.md) |
-| SAGE 网关 | 管理 GPU 生命周期、选择合格候选、预热校验和转发图片向量请求；Web 已不再调用，待单独退役 | 主机 Python 虚拟环境 + `sage-fallback.service`，代码位于 `/opt/spatial-memory/sage-fallback`；独立于 Docker Compose | systemd 为 `active`，`/readyz` 返回 200。鉴权查询 `/status` 显示 `off`，无当前候选，保留一条限流记录，详见下节 |
-| SAGE 推理 | 原用于将参考图、相机图片转为特征向量；识别已改为小程序本机执行，待单独退役 | 阿里云 PAI-EAS 上海服务，GPU 由网关按需启动；详情见下节 | PAI-EAS 的 5 个服务均为 `Stopped`，运行实例合计 0。未唤醒或测试推理 |
+| 模型缩略图 | 在素材保存后生成 PNG | Compose 的 `model-thumbnail` 与 Web 使用同一镜像，限制 1 CPU、640 MiB 内存和 3 个数据库连接 | 单并发，无公网端口，队列和重试记录保存在 PostgreSQL |
+| pgAdmin 4 | 数据库管理 | Compose 的 `admin` 配置组，保留 `spatial-memory_pgadmin-data` 卷和私有凭据 | 默认关闭，管理域名返回 503，见 [按需启停](pgadmin.md) |
+| SAGE 网关 | 已退役的图片特征网关 | 主机 `sage-fallback.service` | 进程已停止并禁用自启 |
+| SAGE 推理 | 保留已停止的模型服务 | 阿里云上海 PAI-EAS | 5 个服务均为 `Stopped`，运行实例合计 0 |
 | OSS 素材桶 | 保存媒体、3D 模型、二维码和部分静态资源 | 上海桶 `spatial-memory-media`；应用经 OSS SDK 上传，客户端经公开 HTTPS 地址读取 | `public-read`。抽查缓存图片，HEAD 和跨域预检均为 200，Range 读取为 206 |
 | 数据库备份任务 | 导出生产数据库并上传到主机外的存储 | 主机 cron 执行 `/opt/spatial-memory/backup.sh`；`/etc/cron.d/spatial-memory-backup` 配置每天 03:30，服务器时区 `Asia/Shanghai` | cron 运行中。近 30 天每天都有 03:30 的备份，最新文件与 OSS 核对结果见下文 |
 | OSS 备份桶 | 保存用于恢复的数据库 dump | 私有桶 `spatial-memory-backups`，对象前缀 `db/`；由备份脚本上传 | `private`。匿名请求最新对象返回 403，`db/` 前缀的 30 天过期规则已启用 |
@@ -112,8 +113,7 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 | `app:3000` | Docker 内部网络 | Caddy 转发到 Next.js；未映射为主机公网端口 |
 | `pgadmin:80` | Docker 内部网络 | Caddy 转发到数据库管理页面；未映射主机端口 |
 | `db:5432` / `127.0.0.1:5432` | 应用容器 / 主机回环 | 应用数据库访问；外部运维通过 SSH 隧道进入 |
-| `172.18.0.1:18080` | 主机 Docker 网桥 | SAGE 网关；原 `SAGE_EAS_ENDPOINT` 指向此地址，Web 已不再读取 |
-| `/_sage/*` | 经 Caddy 的 HTTPS 入口 | 去掉前缀后转发至网关；`/health`、`/embed`、`/status` 仍需网关 Token |
+| `/_sage/*` | 经 Caddy 的 HTTPS 入口 | 已退役，直接返回 HTTP 410 |
 | `spatialth-relay-vsuiocyxbq.cn-hongkong.fcapp.run` | 公网 HTTPS 入口，函数校验独立调用密钥 | 香港 Google 中转，仅支持 `POST /token` 和 `GET /jwks`；调用密钥只在服务端配置 |
 
 典型请求路径：
@@ -124,20 +124,9 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 - 识别：小程序 → Next.js 候选接口读取附近参考图 → 手机端比对 → Next.js 内容接口返回关联投放；相机图片不上传，Web 不调用 SAGE。
 - Google 登录：浏览器访问 Google 授权页 → 浏览器回调 Caddy / Next.js → 香港 FC → Google 令牌与公钥接口 → Next.js 验签并在 PostgreSQL 中创建或关联账号、保存会话。
 
-## SAGE 独立部署与运行策略
+## SAGE 网关退役
 
-匹配点识别已改为小程序本机执行，Web 不再调用 SAGE。场景 VPS 使用独立的定位服务。SAGE 仍保留旧网关和 5 个已停止的推理服务，退役与计费需单独处理。
-
-本次查询到 `phase=off`、`candidate=null`、`next_retry=0`，`last_error` 仍为 `Throttling`。主机日志中最近一次同类记录在 2026-12-18 00:26（北京时间），巡检前 24 小时内未见同类记录。未执行冷启动，无法据此判断下次启动能否成功。
-
-网关与模型源码位于兄弟项目 `ai-location`，主要说明在 `ai-location/deploy/sage/fallback/README.md`。**Web 的 GitHub Actions 和 `npm run deploy` 不会更新这两项服务。**
-
-- 网关：Python 程序、虚拟环境和依赖部署到 `/opt/spatial-memory/sage-fallback`，由 systemd 管理；私有配置与云凭据在 `/etc/sage-fallback/`，恢复状态在 `/var/lib/sage-fallback/state.json`。更新后通过 systemd 重启并核对状态。
-- 模型：通过 `ai-location/deploy/sage/` 的部署工具与阿里云 PAI-EAS 管理接口更新。模型、容器、规格或挂载变化需重新验证候选资格并更新网关注册表，不能只更新某个推理服务就视为全部发布完成。
-- 正式候选按顺序尝试：GU30 32 核 `sage_qual_gu30_32_1014` → L20 `sage_qual_l20_1014` → A10 `sage_anchor_gpu`。名字含 `qual` 的前两项已用于正式调度。
-- 两个未通过资格验证的服务 `sage_qual_gu30_1014`（8 核）、`sage_qual_gu30_16_1014`（16 核）保持停止，不参与自动启动。
-- 顺序启动与回退，确认旧实例释放后才启动下一个；有需求时启动，空闲 1800 秒后释放。首次请求可能经历冷启动或缺货等待，不代表模型随时已就绪。
-- `/readyz` 仅检查网关存活；带 Token 的 `/status` 只读状态。**`/health` 和 `/embed` 会登记需求，不能用作保持空闲时的定时巡检。**
+小程序已在设备端执行匹配，Web 不再调用 SAGE。场景 VPS 使用独立服务。已检查调用记录和 EAS 实例，执行 `systemctl disable --now sage-fallback.service`。Caddy 不再代理旧路径，主机网桥的 18080 端口应无监听。保留主机部署文件、私有配置和停止的 EAS 服务定义供恢复。旧版调度机制见兄弟项目 `ai-location/deploy/sage/fallback/README.md`。不要调用可启动 GPU 的旧健康检查或推理接口。
 
 ## Web 发布方式
 
@@ -159,9 +148,9 @@ pgAdmin 的首次 secret 和数据库角色需按 [部署说明](pgadmin.md) 初
 
 镜像构建参数 `APP_RELEASE` 为提交号（CI 用 `github.sha`，手工脚本用镜像标签），写入每条 `error_log` 的 `context.release`；未提供时本地构建读取 Git，Docker 构建记为 `dev`。生产构建生成不带 `sourceMappingURL` 的客户端 source map，`scripts/extract-client-sourcemaps.mjs` 将其从公开的 `.next/static` 移到 `.next/client-sourcemaps`，镜像单独复制该目录。`/api/errors` 只用当前版本的 map 把浏览器堆栈还原到 `context.stack_original`；旧版本页面上报的堆栈保持原样。
 
-### 服务端素材缩略图（2026-11-04）
+### 服务端素材缩略图（2026-12-21）
 
-视频上传在服务端用 FFmpeg 截帧，模型上传用无头 Chromium / Three.js 生成图片；替换主文件时同时更新图片。生产镜像安装与锁定的 `playwright-core` 匹配的 Chromium headless shell 及系统依赖，Next standalone 包含本地渲染器、Draco 与 Meshopt 解码器。部署后应实际运行一次模型渲染验证 Linux 软件 WebGL，不能只检查首页。
+视频上传在服务端用 FFmpeg 截帧，模型在保存后由独立容器使用 Chromium 和 Three.js 渲染。替换主文件会先移除旧封面。生产镜像安装与锁定的 `playwright-core` 匹配的 Chromium headless shell 及系统依赖，Next standalone 包含本地渲染器、Draco 与 Meshopt 解码器。部署后应实际运行一次模型渲染验证 Linux 软件 WebGL，不能只检查首页。
 
 生产已应用 `20261104000000_upload_thumbnails.sql`，素材、资源、场景、投放及既有回执的数据指纹保持一致。迁移前完整备份已恢复到隔离库验证；本机备份与核对记录位于 `.local-db-backups/release-20261104-thumbnails/`。历史已补齐 137 个模型、5 个视频，6 条源文件异常及运行方法见 [素材缩略图](../assets/asset-thumbnails.md)。
 
@@ -226,13 +215,12 @@ aliyun ossutil api list-objects-v2 --bucket spatial-memory-backups --prefix db/ 
 ssh root@139.196.189.102 'cd /opt/spatial-memory && docker compose ps'
 ssh root@139.196.189.102 'docker image inspect "$(docker inspect --format "{{.Image}}" spatial-memory-app-1)" --format "{{json .RepoTags}}"'
 ssh root@139.196.189.102 'systemctl status sage-fallback --no-pager'
-ssh root@139.196.189.102 'curl --fail --silent --show-error http://172.18.0.1:18080/readyz'
 ssh root@139.196.189.102 'tail -n 10 /var/log/spatial-memory-backup.log'
 curl --head https://www.spatialmemory.online/
-curl --fail --silent --show-error https://db.spatialmemory.online/misc/ping
-curl --fail --silent --show-error https://www.spatialmemory.online/_sage/readyz
+curl --head https://db.spatialmemory.online/misc/ping
+curl --head https://www.spatialmemory.online/_sage/readyz
 ```
 
-`/readyz` 成功只表示网关存活，不表示 GPU 已启动；首页成功也不覆盖短信、识别或手机 AR 全链路。更新域名、端口、Compose、GPU 候选、备份策略或小程序发布状态时，同时更新本文的核对日期与对应条目。
+pgAdmin 关闭时返回 503，旧网关路径返回 410。首页成功不覆盖短信、识别或手机 AR 全链路。更新域名、端口、Compose、GPU 候选、备份策略或小程序发布状态时，同时更新本文的核对日期与对应条目。
 
 服务职责以本文和部署配置为准；数据库升级与恢复统一查阅 [迁移手册](content-model-migration-runbook.md)。上文运行状态仅代表文首标注的核对日期。

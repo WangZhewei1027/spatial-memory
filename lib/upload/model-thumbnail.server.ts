@@ -3,10 +3,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser } from "playwright-core";
 import { ContentError } from "@/lib/content-model/errors";
+import { validateModel } from "./model-validation.server";
 
 const ORIGIN = "https://model-thumbnail.invalid";
-const MAX_INPUT_BYTES = 5 * 1024 * 1024;
-const RENDER_TIMEOUT_MS = 30_000;
+const RENDER_TIMEOUT_MS = 90_000;
 let active = false;
 
 // An exact allowlist, never a filesystem path derived from the uploaded model.
@@ -22,53 +22,6 @@ const MODULES = [
 const HTML = `<!doctype html><meta charset="utf-8">
 <script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
 <script type="module" src="/renderer.mjs"></script>`;
-
-/** Inspect the glTF envelope before giving bytes to a renderer. External URLs and
- * sibling files are unsupported: an uploaded asset must be self-contained. */
-function validateModel(buffer: Buffer): void {
-  if (!buffer.length || buffer.length > MAX_INPUT_BYTES)
-    throw new ContentError("VALIDATION_FAILED", "模型文件为空或超过 5 MiB 限制", undefined, 413);
-  try {
-    let json = buffer;
-    if (buffer.subarray(0, 4).toString() === "glTF") {
-      if (buffer.length < 20 || buffer.readUInt32LE(4) !== 2 || buffer.readUInt32LE(8) !== buffer.length || buffer.readUInt32LE(16) !== 0x4e4f534a)
-        throw new Error("Invalid GLB header");
-      const length = buffer.readUInt32LE(12);
-      if (length > buffer.length - 20) throw new Error("Invalid JSON chunk");
-      json = buffer.subarray(20, 20 + length);
-    }
-    const document: unknown = JSON.parse(json.toString("utf8"));
-    if (!document || typeof document !== "object" || Array.isArray(document)) throw new Error("Invalid glTF");
-    const asset = (document as Record<string, unknown>).asset;
-    if (!asset || typeof asset !== "object" || (asset as Record<string, unknown>).version !== "2.0") throw new Error("Only glTF 2.0 is supported");
-    const gltf = document as Record<string, unknown>;
-    if (Array.isArray(gltf.nodes) && gltf.nodes.length > 10_000) throw new Error("Too many model nodes");
-    if (Array.isArray(gltf.accessors)) {
-      let elements = 0;
-      for (const accessor of gltf.accessors) {
-        const count: unknown = accessor?.count;
-        if (typeof count !== "number" || !Number.isInteger(count) || count < 0 || count > 2_000_000) throw new Error("Invalid geometry budget");
-        elements += count;
-      }
-      if (elements > 10_000_000) throw new Error("Geometry budget exceeded");
-    }
-    if (Array.isArray(gltf.buffers) && gltf.buffers.some((buffer) => typeof buffer?.byteLength !== "number" || buffer.byteLength < 0 || buffer.byteLength > 128 * 1024 * 1024))
-      throw new Error("Invalid buffer size");
-    const pending: unknown[] = [document];
-    while (pending.length) {
-      const value = pending.pop();
-      if (!value || typeof value !== "object") continue;
-      for (const [key, child] of Object.entries(value)) {
-        if (key === "uri" && (typeof child !== "string" || !/^data:(?:application\/(?:octet-stream|gltf-buffer)|image\/(?:png|jpeg|webp));base64,[A-Za-z0-9+/=\r\n]*$/i.test(child)))
-          throw new ContentError("VALIDATION_FAILED", "模型引用了外部文件，请上传包含纹理和几何数据的 GLB 或自包含 glTF");
-        if (child && typeof child === "object") pending.push(child);
-      }
-    }
-  } catch (error) {
-    if (error instanceof ContentError) throw error;
-    throw new ContentError("VALIDATION_FAILED", "模型不是有效的 glTF 2.0 / GLB 文件");
-  }
-}
 
 /** Render a fixed, lit, animation-free view as a 512 × 512 PNG. Each call owns
  * its browser, including decoder workers and WebGL memory; closing it releases

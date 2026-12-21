@@ -1,4 +1,5 @@
 import "server-only";
+import type { ModelClaim } from "./model-queue.server";
 import { db, sql } from "@/lib/db";
 import type { UploadReceiptDto } from "@/lib/content-model/contracts";
 import { ContentError } from "@/lib/content-model/errors";
@@ -98,7 +99,7 @@ async function leaseOwner(candidate: ThumbnailBackfillCandidate): Promise<string
  * before swapping the generated image.
  */
 export async function attachBackfilledThumbnail(
-  candidate: ThumbnailBackfillCandidate, userId: string, receiptId: string,
+  candidate: ThumbnailBackfillCandidate, userId: string, receiptId: string, claim?: ModelClaim,
 ): Promise<ThumbnailBackfillResult> {
   const result = await contentTransaction<ThumbnailBackfillResult>(async (trx) => {
     // Match content writers' organization → asset → object lock ordering.
@@ -106,11 +107,18 @@ export async function attachBackfilledThumbnail(
       .where("id", "=", candidate.organizationId).forShare().executeTakeFirst();
     if (!organization) return { status: "skipped", reason: "organization_deleted" };
     if (organization.archived_at) return { status: "skipped", reason: "organization_archived" };
-    const asset = await trx.selectFrom("asset").select(["id", "organization_id", "file_type"])
+    const asset = await trx.selectFrom("asset").select(["id", "organization_id", "file_type", "state"])
       .where("id", "=", candidate.id).forUpdate().executeTakeFirst();
     if (!asset) return { status: "skipped", reason: "asset_deleted" };
     if (asset.organization_id !== candidate.organizationId || asset.file_type !== candidate.type)
       return { status: "skipped", reason: "asset_changed" };
+    if (claim) {
+      if (asset.state !== "active") return { status: "skipped", reason: "asset_archived" };
+      const current = await trx.selectFrom("model_thumbnail_job").select("asset_id")
+        .where("asset_id", "=", asset.id).where("job_id", "=", claim.job_id).where("attempts", "=", claim.attempts)
+        .forUpdate().executeTakeFirst();
+      if (!current) return { status: "skipped", reason: "job_changed" };
+    }
     const resources = await trx.selectFrom("asset_resource").selectAll().where("asset_id", "=", candidate.id).execute();
     const previous = candidate.previousThumbnail;
     const currentCover = resources.find((resource) => resource.role === "thumbnail" && resource.ordinal === 0);
@@ -143,6 +151,7 @@ export async function attachBackfilledThumbnail(
     }
     await trx.updateTable("asset").set((eb) => ({ lock_version: eb("lock_version", "+", 1) })).where("id", "=", candidate.id).execute();
     await markReceiptsConsumed(trx, [receiptId]);
+    if (claim) await trx.deleteFrom("model_thumbnail_job").where("asset_id", "=", asset.id).execute();
     // Record maintenance explicitly; the lease owner did not initiate this operation.
     await audit(trx, { organizationId: candidate.organizationId, actorId: null, action: previous ? "asset.thumbnail.regenerate" : "asset.thumbnail.backfill",
       objectType: "asset", objectId: candidate.id, details: { primary_storage_key: primary.storage_key, thumbnail_storage_key: receipt.storage_key,
@@ -166,7 +175,7 @@ async function abandonReceipt(receipt: UploadReceiptDto, userId: string): Promis
 }
 
 /** Sequential caller limits historical rendering pressure to one asset at a time. */
-export async function backfillAssetThumbnail(candidate: ThumbnailBackfillCandidate): Promise<ThumbnailBackfillResult> {
+export async function backfillAssetThumbnail(candidate: ThumbnailBackfillCandidate, claim?: ModelClaim): Promise<ThumbnailBackfillResult> {
   if (candidate.organizationArchived) return { status: "skipped", reason: "organization_archived" };
   if (!candidate.storageKey) return { status: "skipped", reason: candidate.externalUrl ? "external_url_requires_import" : "primary_missing" };
   const userId = await leaseOwner(candidate);
@@ -187,7 +196,7 @@ export async function backfillAssetThumbnail(candidate: ThumbnailBackfillCandida
   { organizationId: candidate.organizationId, workspaceId: null, userId, uploadType: "image", purpose: "asset" });
   let attached = false;
   try {
-    const result = await attachBackfilledThumbnail(candidate, userId, uploaded.data.id);
+    const result = await attachBackfilledThumbnail(candidate, userId, uploaded.data.id, claim);
     attached = result.status === "updated";
     return result;
   } finally {

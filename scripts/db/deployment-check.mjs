@@ -24,7 +24,9 @@ BEGIN
   END IF;
   SELECT array_agg(r.table_name || '.' || r.column_name) INTO missing
   FROM (VALUES ('asset','payload'), ('asset_resource','asset_id'),
-    ('scene','document'), ('placement','scene_id'), ('placement','asset_id'),
+    ('model_thumbnail_job','asset_id'), ('model_thumbnail_job','job_id'), ('model_thumbnail_job','storage_key'),
+    ('model_thumbnail_job','available_at'), ('model_thumbnail_job','attempts'), ('model_thumbnail_job','last_error'),
+    ('scene','vps_map_version_id'), ('scene','document'), ('placement','scene_id'), ('placement','asset_id'),
     ('activity','type'), ('activity','location'), ('activity','radius_meters'),
     ('activity_point','reward_asset_id'), ('activity_point','location'),
     ('activity_point','forest'), ('activity_point','starter_id'), ('activity_point','starter_planted_at'),

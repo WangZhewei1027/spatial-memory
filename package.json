@@ -5,6 +5,7 @@
   },
   "scripts": {
     "dev": "next dev",
+    "build:thumbnail-worker": "esbuild scripts/model-thumbnail-worker.ts --bundle --platform=node --target=node22 --format=cjs --conditions=react-server --external:playwright-core --external:ali-oss --external:pg --external:sharp --outfile=.next/model-thumbnail-worker.cjs",
     "build": "next build --webpack && node scripts/extract-client-sourcemaps.mjs && node scripts/check-client-bundles.mjs",
     "start": "next start",
     "lint": "eslint . --max-warnings 0",
@@ -92,6 +93,7 @@
     "@types/react-dom": "^19",
     "@types/three": "^0.183.1",
     "autoprefixer": "^10.4.20",
+    "esbuild": "0.28.1",
     "eslint": "^9",
     "eslint-config-next": "15.3.1",
     "kysely-codegen": "^0.20.0",

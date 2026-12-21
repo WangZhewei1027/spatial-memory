@@ -1,4 +1,5 @@
 import "server-only";
+import { syncModelThumbnailJob } from "@/lib/assets/model-queue.server";
 import { parseForestConfig } from "@/lib/activities/forest-input";
 import { db, sql } from "@/lib/db";
 import { insertSceneTx, parseDocument } from "@/lib/scene/service.server";
@@ -87,6 +88,7 @@ class DuplicateGraph {
       maintained_by: this.actor.userId, created_by: this.actor.userId,
     }).returning("id").executeTakeFirstOrThrow();
     if (resources.length) await this.trx.insertInto("asset_resource").values(resources.map((resource) => ({ ...resource, asset_id: created.id }))).execute();
+    if (source.file_type === "model") await syncModelThumbnailJob(this.trx, created.id, resources);
     // Anchor descriptors are derived caches tied to the old identity/generation;
     // its reference images above are sufficient for rebuilding on the new asset.
     this.assets.set(sourceId, created.id);

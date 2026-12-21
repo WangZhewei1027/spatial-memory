@@ -7,7 +7,7 @@ import sharp from "sharp";
 import { ContentError } from "@/lib/content-model/errors";
 import { MAX_MATCH_IMAGE_BYTES } from "@/lib/anchor-matching";
 import { runMediaCommand } from "./media-command.server";
-import { generateModelThumbnail } from "./model-thumbnail.server";
+import { validateModel } from "./model-validation.server";
 import { STORED_FILE_MAX_BYTES, VIDEO_MAX_DURATION_SECONDS } from "./policy";
 import type { UploadType } from "./types";
 import "server-only";
@@ -258,8 +258,10 @@ export async function processUploadMedia(file: File, type: UploadType, options: 
   return withMediaSlot(async () => {
     if (type === "video") return await transcodeVideo(file);
     const buffer = Buffer.from(await file.arrayBuffer());
-    if (type === "model") return { buffer, fileName: file.name, mimeType: file.type || "model/gltf-binary",
-      thumbnail: { buffer: await generateModelThumbnail(buffer), fileName: outputName(file.name, "thumbnail.png"), mimeType: "image/png" } };
+    if (type === "model") {
+      validateModel(buffer);
+      return { buffer, fileName: file.name, mimeType: file.type || "model/gltf-binary" };
+    }
     if (type === "audio") return await transcodeAudio(buffer, file.name);
     return await compressImage(buffer, file.name, type === "anchor", type === "image" && options.preserveAnimation === true);
   });

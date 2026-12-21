@@ -23,7 +23,7 @@ ENV APP_RELEASE=$APP_RELEASE \
     NEXT_PUBLIC_TIANDITU_KEY=$NEXT_PUBLIC_TIANDITU_KEY \
     NEXT_TELEMETRY_DISABLED=1 \
     NODE_OPTIONS=--max-old-space-size=4096
-RUN npm run build
+RUN npm run build && npm run build:thumbnail-worker
 
 FROM node:22-bookworm-slim AS runner
 WORKDIR /app
@@ -45,7 +45,11 @@ COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 # Read by /api/errors to map browser stacks; never served as static files.
 COPY --from=builder --chown=node:node /app/.next/client-sourcemaps ./.next/client-sourcemaps
+# Web requests no longer import Playwright. The separate worker shares this image.
+COPY --from=deps /app/node_modules/playwright-core ./node_modules/playwright-core
+COPY --from=builder /app/.next/model-thumbnail-worker.cjs ./
 COPY --chown=node:node scripts/standalone-http.cjs ./
 USER node
+RUN node model-thumbnail-worker.cjs --smoke
 EXPOSE 3000
 CMD ["node", "--require", "./standalone-http.cjs", "server.js"]

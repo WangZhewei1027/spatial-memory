@@ -4,6 +4,7 @@ import { ensureAssetUse, loadOrgAccess, type Actor, type AssetIdentity, type Org
 import { ContentError, invalid } from "@/lib/content-model/errors";
 import type { Trx } from "@/lib/content-model/tx.server";
 import { lockObjectKeys } from "@/lib/storage/retention.server";
+import { syncModelThumbnailJob } from "./model-queue.server";
 import { loadCommitReceipts, markReceiptsConsumed } from "@/lib/upload/receipts.server";
 
 interface ResourceRow {
@@ -25,8 +26,7 @@ export async function writeAssetContent(
     await ensureAssetUse(trx, actor, id, access);
   }
   const sources = sourceIds.length ? await trx.selectFrom("asset_resource").selectAll().where("asset_id", "in", sourceIds).execute() : [];
-  // Upload-generated covers are server-owned associations. Existing clients
-  // submit only the main receipt and still commit both resources atomically.
+  // Videos and pre-migration model receipts can already have a paired cover.
   let effectiveInputs = inputs;
   if (payload.kind === "model" || payload.kind === "video") {
     const primary = inputs.find((i) => i.role === "primary" && (i.ordinal ?? 0) === 0);
@@ -35,6 +35,7 @@ export async function writeAssetContent(
       // A replacement cannot accidentally carry forward its previous cover,
       // even when a client resubmits the full old resource list.
       if (receipt?.thumbnail_receipt_id) effectiveInputs = [...inputs.filter((i) => i.role !== "thumbnail"), { role: "thumbnail", receiptId: receipt.thumbnail_receipt_id }];
+      else if (payload.kind === "model") effectiveInputs = inputs.filter((i) => i.role !== "thumbnail");
     } else if (!inputs.some((i) => i.role === "thumbnail") && primary && "fromAssetId" in primary && primary.fromRole === "primary" && (primary.fromOrdinal ?? 0) === 0) {
       const thumbnail = sources.find((r) => r.asset_id === primary.fromAssetId && r.role === "thumbnail" && r.ordinal === 0);
       if (thumbnail) effectiveInputs = [...inputs, { role: "thumbnail", fromAssetId: primary.fromAssetId, fromRole: "thumbnail", fromOrdinal: 0 }];
@@ -65,6 +66,10 @@ export async function writeAssetContent(
   await trx.deleteFrom("asset_resource").where("asset_id", "=", asset.id).execute();
   if (rows.length) await trx.insertInto("asset_resource").values(rows.map((r) => ({ ...r, asset_id: asset.id }))).execute();
   await trx.updateTable("asset").set({ payload: JSON.stringify(payload) }).where("id", "=", asset.id).execute();
+  if (payload.kind === "model") {
+    const uploaded = effectiveInputs.some((input) => input.role === "primary" && (input.ordinal ?? 0) === 0 && "receiptId" in input);
+    await syncModelThumbnailJob(trx, asset.id, rows, uploaded);
+  }
   await markReceiptsConsumed(trx, receiptIds);
   return previous.flatMap((r) => r.storage_key ? [r.storage_key] : []);
 }

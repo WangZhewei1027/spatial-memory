@@ -2,6 +2,17 @@
 
 入口：**<https://db.spatialmemory.online/>**。独立于网站登录，管理员账号为 `admin@spatialmemory.online`；它是登录标识，不依赖该邮箱收件。登录密码与数据库连接密码分别生成，存放在服务器 `/opt/spatial-memory/pgadmin/private/credentials.json`，仅 root 可读，不提交 Git。
 
+## 按需启停
+
+pgAdmin 属于 Compose 的 `admin` 配置组，默认关闭，主机重启和常规发布不会自动启动它。关闭时管理域名返回 HTTP 503。登录服务器后按需运行，使用完毕再停止。两条命令都保留配置卷、账号、数据库和证书。
+
+```bash
+cd /opt/spatial-memory
+docker compose --profile admin up -d --no-deps --wait pgadmin
+# 使用结束并断开数据库会话后执行
+docker compose --profile admin stop pgadmin
+```
+
 ## 日常使用
 
 登录后展开左侧 `Spatial Memory`：
@@ -48,11 +59,11 @@
 只读巡检：
 
 ```bash
-ssh root@139.196.189.102 'cd /opt/spatial-memory && docker compose ps pgadmin'
+ssh root@139.196.189.102 'cd /opt/spatial-memory && docker compose --profile admin ps -a pgadmin'
 ssh root@139.196.189.102 'docker stats --no-stream spatial-memory-pgadmin-1'
 curl --head https://db.spatialmemory.online/login
 ```
 
-停止入口时先移除 Caddy 中的 pgAdmin 站点配置并 reload，再停止 `pgadmin`；保留配置卷和凭据供恢复。只有确认不再使用后，才单独审核移除数据库角色。
+日常启停无需修改 Caddy。只有确认不再使用后，才单独审核移除数据库角色。
 
 参考：[官方容器部署](https://www.pgadmin.org/docs/pgadmin4/latest/container_deployment.html)、[表格编辑](https://www.pgadmin.org/docs/pgadmin4/latest/editgrid.html)、[线上部署总览](production-deployment.md)。

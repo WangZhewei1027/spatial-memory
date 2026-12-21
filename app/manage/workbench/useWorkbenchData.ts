@@ -25,5 +25,19 @@ export function useWorkbenchData(organizationId: string, kind: ContentLibraryKin
     return [toWorkbenchScene(row, NO_PEOPLE)];
   }), [list.items, kind]);
 
+  // A newly saved model can precede its cover. Revalidate in place, without
+  // resetting scroll or continuously polling historical missing files.
+  const latestUncovered = items.reduce((latest, item) =>
+    item.kind === "asset" && item.type === "model" && !item.thumbnailUrl && item.state === "active"
+      ? Math.max(latest, Date.parse(item.updatedAt) || 0) : latest, 0);
+  const refresh = list.refresh;
+  useEffect(() => {
+    if (!active || Date.now() - latestUncovered > 300_000) return;
+    const timers = [5, 12, 25, 50, 100, 180].map((seconds) => setTimeout(() => {
+      if (!document.hidden) refresh();
+    }, seconds * 1000));
+    return () => timers.forEach(clearTimeout);
+  }, [active, latestUncovered, refresh]);
+
   return { ...list, items, sceneLock: (id: string) => list.items.find(item => item.id === id)?.lock_version ?? 0 };
 }

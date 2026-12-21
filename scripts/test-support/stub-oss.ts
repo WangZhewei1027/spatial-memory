@@ -16,6 +16,7 @@ export interface ObjectInfo {
 }
 
 const objects = new Map<string, ObjectInfo>();
+const bodies = new Map<string, Buffer>();
 
 /** Objects written by the code under test, for assertions. */
 export const stubObjects: ReadonlyMap<string, ObjectInfo> = objects;
@@ -25,6 +26,7 @@ export function seedStubObject(key: string, size = 1): void {
 }
 
 export async function putObject(key: string, body: Buffer | Uint8Array, options: PutObjectOptions): Promise<string> {
+  bodies.set(key, Buffer.from(body));
   objects.set(key, { key, size: body.length, lastModified: new Date(), contentType: options.contentType });
   return mediaUrl(key);
 }
@@ -43,5 +45,5 @@ export async function* listObjects(prefix: string): AsyncGenerator<ObjectInfo> {
 
 export async function getObject(key: string): Promise<Buffer> {
   if (!objects.has(key)) throw new Error(`No stub object ${key}`);
-  return Buffer.alloc(objects.get(key)!.size);
+  return bodies.get(key) ?? Buffer.alloc(objects.get(key)!.size);
 }
