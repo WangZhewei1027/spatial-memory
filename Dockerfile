@@ -1,5 +1,5 @@
 # Production image for the Next.js app (standalone output). Built for
-# linux/amd64 by scripts/deploy.sh and shipped to the server over SSH.
+# linux/amd64 by CI (incremental OCI transfer) or scripts/deploy.sh.
 
 FROM node:22-bookworm-slim AS deps
 WORKDIR /app
@@ -23,7 +23,10 @@ ENV APP_RELEASE=$APP_RELEASE \
     NEXT_PUBLIC_TIANDITU_KEY=$NEXT_PUBLIC_TIANDITU_KEY \
     NEXT_TELEMETRY_DISABLED=1 \
     NODE_OPTIONS=--max-old-space-size=4096
-RUN npm run build && npm run build:thumbnail-worker
+# Keep the traced Linux dependencies in their own layer. A new Next build ID
+# changes the application bundle even if every dependency is unchanged.
+RUN npm run build && npm run build:thumbnail-worker \
+    && mv .next/standalone/node_modules .next/traced_modules
 
 FROM node:22-bookworm-slim AS runner
 WORKDIR /app
@@ -40,13 +43,13 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     PORT=3000 \
     NEXT_TELEMETRY_DISABLED=1
+COPY --from=deps /app/node_modules/playwright-core ./node_modules/playwright-core
+COPY --from=builder --chown=node:node /app/.next/traced_modules ./node_modules
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 # Read by /api/errors to map browser stacks; never served as static files.
 COPY --from=builder --chown=node:node /app/.next/client-sourcemaps ./.next/client-sourcemaps
-# Web requests no longer import Playwright. The separate worker shares this image.
-COPY --from=deps /app/node_modules/playwright-core ./node_modules/playwright-core
 COPY --from=builder /app/.next/model-thumbnail-worker.cjs ./
 COPY --chown=node:node scripts/standalone-http.cjs ./
 USER node

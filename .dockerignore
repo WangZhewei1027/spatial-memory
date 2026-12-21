@@ -1,4 +1,6 @@
 .git
+.github
+.githooks
 node_modules
 .next
 out

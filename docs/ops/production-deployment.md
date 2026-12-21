@@ -70,7 +70,9 @@ flowchart TB
     WORKER -->|"读取模型、写入封面"| MEDIA
     BACKUP -.->|"上传备份"| ARCHIVE
     CI -.->|"SSH 更新 Compose、Caddy 配置"| CADDY
-    CI -.->|"SSH 部署镜像与 Compose 配置"| APP
+    CI -.->|"SSH 控制发布"| APP
+    CI -.->|"上传缺少的镜像层"| ARCHIVE
+    ARCHIVE -.->|"内网下载并核验"| APP
     FC_DEPLOY -.->|"阿里云 API · 独立发布"| GOOGLE_RELAY
 ```
 
@@ -133,12 +135,15 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 日常自动部署以 [Deploy](../../.github/workflows/deploy.yml) 和 [质量检查](../../.github/workflows/ui-quality.yml) 为准：
 
 1. push `main` 或手动运行工作流，先完成 `npm run check`（类型、零警告 lint、离线回归、生产构建）以及隔离 PostGIS 的迁移、服务、路由与上传去重测试。
-2. 构建 `linux/amd64` 的 `spatial-memory:<commit SHA>` 镜像。`NEXT_PUBLIC_*` 在构建时写入前端包，修改这类配置需要重新构建。
-3. 经 SSH 对目标数据库运行只读部署门禁，核对迁移账本和实际结构；缺迁移或残留旧结构时阻止部署。
-4. 使用 `docker save | gzip` 经 SSH 传输镜像，再在服务器 `docker load`；当前链路不使用镜像仓库。复制 Compose、Caddy 和备份脚本，保留服务器 `/opt/spatial-memory/.env`。
-5. 将目标镜像标为 `spatial-memory:latest`，执行 Compose 更新、Caddy reload，最后访问首页做 HTTP 200 冒烟检查。
+2. BuildKit 构建 `linux/amd64` 的 OCI 镜像，使用 GitHub Actions 缓存。系统运行环境、Playwright、Next 跟踪出的 Linux 依赖、应用和静态文件分层。构建时执行模型渲染测试，并把提交号写入镜像标签与应用。
+3. 通过 SSH 运行目标库的只读迁移门禁。部署需要已有的 `DEPLOY_SSH_KEY` 密钥、`DEPLOY_HOST` 变量和 `DEPLOY_HOST_KEY` 变量。主机公钥格式为 `ssh-ed25519 <base64>`，更换时从可信云控制台核对后再更新。
+4. [发送脚本](../../deploy/ci/ship.sh)把校验清单交给[服务器脚本](../../deploy/ci/host.sh)。服务器通过 `ctr -n moby` 只读提取本机已有的相同 SHA-256 数据块。缺少缓存或没有可用的 ctr 时，仍通过 OSS 传输缺失内容。需要支持 OCI 导入和并行 curl 的主机。现有 Docker 29 使用 containerd 存储。
+5. 服务器用现有镜像中的 [OSS SDK](../../deploy/ci/oss.mjs) 签发有效期 30 分钟、限单个对象的 PUT 地址。GitHub 通过 HTTPS 将缺失数据分成 8 MiB 片，最多并行上传 8 片。服务器从上海内网取回。整包 SHA-256、重组后的全部文件及导入镜像的提交标签均须通过验证。SSH 仅传递控制命令、签名链接、校验清单和小型配置文件，服务器保留原 `.env`。
+6. 验证 Compose 和 Caddy 配置，保存上一镜像标识与配置，更新 Web 和渲染容器，检查健康状态并重载 Caddy。切换期间失败会尝试恢复上一镜像和配置。GitHub 最后单独检查公网首页，失败时需排查公网和容器状态。部署不执行数据库迁移。
 
-手工发布入口是 [`scripts/deploy.sh`](../../scripts/deploy.sh)（`npm run deploy`）：本地构建后走相同的 SSH 传输方式，并安装备份 cron。与 CI 不同，**手工脚本会用所选环境文件覆盖服务器 `.env`**；应先核对该文件，避免覆盖现有域名、SAGE 或凭据配置。
+GitHub Actions 的任务摘要会列出复用的数据块数量、完整 OCI 与实际上传的字节数、分片数及各阶段耗时。临时文件位于私有备份桶 `ops/deploy/<运行编号>-<尝试编号>-<随机值>/` 下，部署结束由脚本删除。签名过期不会自动删除文件。若执行机被强制终止或清理失败，核查对应运行的临时前缀及服务器的同名 `.deploy-*` 目录，勿操作数据库备份的 `db/` 前缀。GitHub 不需要配置阿里云长期密钥。
+
+手工发布入口 [`scripts/deploy.sh`](../../scripts/deploy.sh) 仍使用 SSH 传输完整镜像，并安装备份 cron。**手工脚本会用所选环境文件覆盖服务器 `.env`**，执行前先核对域名和凭据。
 
 部署配置索引：[`Dockerfile`](../../Dockerfile)、[`docker-compose.yml`](../../deploy/docker-compose.yml)、[`Caddyfile`](../../deploy/Caddyfile)、[`env.example`](../../deploy/env.example)。密钥、服务器 `.env`、SAGE 私有注册表和数据库 dump 均不提交 Git。
 
