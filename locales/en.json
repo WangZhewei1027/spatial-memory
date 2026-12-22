@@ -26,6 +26,21 @@
     "noResults": "No results",
     "updateFailed": "Update failed"
   },
+  "mapTools": {
+    "search": "Search for a place or address",
+    "placeholder": "Find a place",
+    "clear": "Clear search",
+    "layer": "Base map",
+    "street": "Street",
+    "satellite": "Satellite",
+    "failed": "Tianditu search is unavailable. Try again later or pick a point on the map.",
+    "denied": "Tianditu is unavailable. Showing the global map.",
+    "retry": "Retry Tianditu",
+    "empty": "No matches. Try adding the city name.",
+    "pick": "Pick on map",
+    "hide": "Hide map",
+    "centerHint": "Click the map to set the center, then save your changes."
+  },
   "workspace": {
     "selectPlaceholder": "Select collection...",
     "allWorkspaces": "All collections",

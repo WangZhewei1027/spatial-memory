@@ -8,7 +8,7 @@ import { usePlacementViewer } from "../../hooks/usePlacementViewer";
 import { usePlacementStore } from "../../lib/placement-store";
 import { placementScopeKey, toActivityViewerItems, toViewerItems } from "../../lib/placement-to-viewer";
 import type { Organization, Workspace } from "../../types";
-import { ViewerFrame } from "../ViewerFrame";
+import { ViewerFrame } from "@/components/map/ViewerFrame";
 import { ManageGridLayout } from "./ManageGridLayout";
 import { PlacementList } from "./PlacementList";
 import { PlacementMapProvider, type PlacementMapContextValue } from "./PlacementMapContext";
@@ -145,7 +145,7 @@ export function PlacementMapView({ scope }: { scope: PlacementMapScope }) {
         viewer={
           <>
             <PlacementSelectionBar />
-            <ViewerFrame iframeRef={iframeRef} organizationId={organizationId} />
+            <ViewerFrame iframeRef={iframeRef} organizationId={organizationId} searchScope={scopeKey} />
             <div ref={setMapOverlay} className="pointer-events-none absolute inset-0 z-20" />
           </>
         }

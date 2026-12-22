@@ -9,41 +9,19 @@ import {
   TIANDITU_KEY,
 } from "../utils/config.js";
 import { getOriginCoordinates } from "../utils/coordinateUtils.js";
+import { manageBaseMaps } from "./baseMapManager.js";
 import { preferWebgl1 } from "./recoveryManager.js";
 
 let viewer = null;
+let baseMaps;
 
-/**
- * 天地图 WMTS 图层（球面墨卡托 "w" 瓦片集，EPSG:3857）
- * @param {"img" | "cia"} layer - img 影像；cia 影像注记
- */
-function tiandituLayer(layer) {
-  return Cesium.ImageryLayer.fromProviderAsync(
-    Promise.resolve(
-      new Cesium.WebMapTileServiceImageryProvider({
-        url: `https://t{s}.tianditu.gov.cn/${layer}_w/wmts?tk=${TIANDITU_KEY}`,
-        layer,
-        style: "default",
-        format: "tiles",
-        tileMatrixSetID: "w",
-        subdomains: ["0", "1", "2", "3", "4", "5", "6", "7"],
-        maximumLevel: 18,
-        credit: "天地图",
-      }),
-    ),
-  );
-}
-
-/** 基础 Viewer 选项：配置了天地图 key 时用天地图影像做底图 */
-function baseConfig() {
-  return TIANDITU_KEY
-    ? { ...VIEWER_CONFIG, baseLayer: tiandituLayer("img") }
-    : VIEWER_CONFIG;
+export function setBaseMap(mode) {
+  baseMaps?.setMode(mode);
 }
 
 /** 在基础选项上追加 WebGL1 降级选项 */
 function webgl1Config() {
-  const base = baseConfig();
+  const base = VIEWER_CONFIG;
   return {
     ...base,
     contextOptions: { ...base.contextOptions, requestWebgl1: true },
@@ -65,18 +43,13 @@ export function initViewer(containerId = "cesiumContainer") {
   try {
     viewer = new Cesium.Viewer(
       containerId,
-      useWebgl1 ? webgl1Config() : baseConfig(),
+      useWebgl1 ? webgl1Config() : VIEWER_CONFIG,
     );
   } catch (error) {
     // iOS Safari 偶发返回残缺的 WebGL2 上下文，回退到 WebGL1 重试
     console.warn("WebGL2 初始化失败，回退到 WebGL1 重试:", error);
     document.getElementById(containerId).innerHTML = "";
     viewer = new Cesium.Viewer(containerId, webgl1Config());
-  }
-
-  if (TIANDITU_KEY) {
-    // 影像之上叠加地名注记
-    viewer.imageryLayers.add(tiandituLayer("cia"));
   }
 
   if (IS_MOBILE) {
@@ -101,7 +74,7 @@ export function initViewer(containerId = "cesiumContainer") {
     destination: Cesium.Cartesian3.fromDegrees(
       origin.longitude,
       origin.latitude,
-      origin.altitude + CAMERA_CONFIG.focusHeight,
+      origin.altitude + CAMERA_CONFIG.originHeight,
     ),
     orientation: {
       heading: Cesium.Math.toRadians(CAMERA_CONFIG.defaultHeading),
@@ -110,6 +83,7 @@ export function initViewer(containerId = "cesiumContainer") {
     },
   });
 
+  baseMaps = TIANDITU_KEY ? manageBaseMaps(viewer, TIANDITU_KEY) : null;
   return viewer;
 }
 
@@ -161,6 +135,7 @@ export function flyTo(longitude, latitude, height = 0, options = {}) {
     heading = 0,
   } = options;
 
+  baseMaps?.prepareFlight(longitude, latitude);
   viewer.camera.flyTo({
     destination: Cesium.Cartesian3.fromDegrees(
       longitude,
@@ -214,6 +189,7 @@ export function flyToOrigin() {
   );
 
   flyTo(origin.longitude, origin.latitude, origin.altitude, {
+    offset: CAMERA_CONFIG.originHeight,
     pitch: CAMERA_CONFIG.defaultPitch,
     duration: CAMERA_CONFIG.flyDuration,
   });

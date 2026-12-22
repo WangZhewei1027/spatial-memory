@@ -2,16 +2,16 @@
  * Cesium Viewer 配置模块
  */
 
-// 页面参数（由 app/manage/components/ViewerFrame.tsx 拼到 iframe 地址上）
+// 页面参数（由 components/map/ViewerFrame.tsx 拼到 iframe 地址上）
 const PAGE_PARAMS = new URLSearchParams(window.location.search);
 
 // 对象存储基址（NEXT_PUBLIC_MEDIA_BASE_URL）：Cesium 库在 static/cesium/<版本>/，瓦片在 tiles/。
 // 为空时回退到仓库内的本地瓦片（public/js/viewer/terra_b3dms），仅用于本地调试。
 export const MEDIA_BASE_URL = (PAGE_PARAMS.get("media") || "").replace(/\/+$/, "");
 
-// 天地图 key（NEXT_PUBLIC_TIANDITU_KEY）：配置后底图用天地图影像 + 注记（WGS84，与 GPS 一致），
-// 不再依赖境外的 Cesium Ion / Bing 影像；为空则沿用 Ion 默认底图
-export const TIANDITU_KEY = PAGE_PARAMS.get("tdt") || "";
+// 天地图街道/影像共用浏览器 Key。图层切换不改变业务坐标。
+export const TIANDITU_KEY =
+  new URLSearchParams(window.location.hash?.slice(1)).get("tdt") || PAGE_PARAMS.get("tdt") || "";
 
 // Cesium Ion token (使用默认 token，生产环境需要自己的 token)
 export const CESIUM_ION_TOKEN =
@@ -97,8 +97,9 @@ export const TILESET_CONFIG = {
 export const VIEWER_CONFIG = {
   timeline: false,
   animation: false,
-  // 天地图模式下底图固定，不显示 Ion 图层选择器
-  baseLayerPicker: !TIANDITU_KEY,
+  // 境外沿用原生图层选择器。配置天地图时，等首个视野确定后再加载底图。
+  baseLayerPicker: true,
+  ...(TIANDITU_KEY ? { imageryProviderViewModels: [] } : {}),
   geocoder: false,
   homeButton: false,
   navigationHelpButton: false,
@@ -136,9 +137,10 @@ export const TEXT_CONFIG = {
 
 // 相机配置
 export const CAMERA_CONFIG = {
-  defaultPitch: -45, // 度
+  defaultPitch: TIANDITU_KEY ? -90 : -45, // 度
   defaultHeading: 0,
   focusHeight: 30, // 聚焦时相机高度偏移（米）
+  originHeight: TIANDITU_KEY ? 1200 : 30, // 街道图首次打开时看清周边路网
   flyDuration: 2.0, // 飞行动画时长（秒）
 };
 

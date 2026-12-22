@@ -17,6 +17,7 @@ import { usePlacementActions } from "./usePlacementActions";
 export function PlacementSelectionBar() {
   const { tx, workspaceId, isAll, workspaces, canWrite, canCopy, clearViewerSelection } = usePlacementMap();
   const ids = usePlacementStore((state) => state.selectedPlacementIds);
+  const picking = usePlacementStore((state) => state.locationPickOwner !== null);
   const placements = usePlacementStore((state) => state.placements);
   const actions = usePlacementActions();
   const [busy, setBusy] = useState(false);
@@ -30,7 +31,7 @@ export function PlacementSelectionBar() {
   const archivable = selected.filter((placement) => canWrite(placement) && placement.status !== "archived");
   const copyTarget = isAll ? targetId : workspaceId;
 
-  if (selected.length === 0) return null;
+  if (selected.length === 0 || picking) return null;
 
   const clearAll = () => {
     usePlacementStore.getState().setSelectedPlacementIds([]);
@@ -48,7 +49,7 @@ export function PlacementSelectionBar() {
   };
 
   return (
-    <div className="absolute left-1/2 top-2 z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-full border bg-background/95 px-3 py-1.5 shadow-lg backdrop-blur">
+    <div className="absolute bottom-10 left-1/2 z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border bg-background/95 px-3 py-1.5 shadow-lg backdrop-blur">
       <span className="whitespace-nowrap text-sm font-medium">{tx("contentModel.integration.map.selection.count", { count: selected.length })}</span>
       {isAll && (
         <Select value={targetId ?? ""} onValueChange={setTargetId}>

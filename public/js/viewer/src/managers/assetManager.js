@@ -241,12 +241,6 @@ function _getBillboardImage(asset) {
  * @param {Object} assetData - 资产数据
  */
 export function focusOnAsset(assetData) {
-  const viewer = getViewer();
-  if (!viewer) {
-    console.warn("Viewer not initialized");
-    return;
-  }
-
   const { id, longitude, latitude, height } = assetData;
 
   if (longitude === undefined || latitude === undefined) {
@@ -257,6 +251,15 @@ export function focusOnAsset(assetData) {
   console.log(
     `聚焦到资产: ${id} (${longitude.toFixed(6)}°, ${latitude.toFixed(6)}°)`
   );
+
+  focusLocation(longitude, latitude, height || 0);
+}
+
+// A search result shares the short-lived highlight, never the placement ID,
+// selection or the marker used for an explicit map pick.
+export function focusLocation(longitude, latitude, height, offset) {
+  const viewer = getViewer();
+  if (!viewer) return;
 
   // 创建目标位置
   const position = Cesium.Cartesian3.fromDegrees(
@@ -294,7 +297,7 @@ export function focusOnAsset(assetData) {
   });
 
   // 平滑飞行到目标位置
-  flyTo(longitude, latitude, height || 0);
+  flyTo(longitude, latitude, height, { offset });
 
   // 飞行到位后再停留 2 秒自动移除聚焦标记，避免长时间占用画面
   focusMarkerTimer = setTimeout(

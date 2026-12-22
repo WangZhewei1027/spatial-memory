@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Text } from "@/components/ui/typography";
 import type { AssetDetailDto, GeoCoordinateDto } from "@/lib/content-model/contracts";
-import { ActivityLocationMap } from "../activities/ActivityLocationMap";
+import { LocationMap } from "@/components/map/LocationMap";
 
 interface Draft { longitude: string; latitude: string }
 
@@ -78,7 +78,7 @@ export function AnchorLocation({ asset, canEdit, onSave }: {
             <Text as="p" variant="bodySm" tone="subdued">{t("matching.location.missing")}</Text>
           </div>
         )}
-        <ActivityLocationMap
+        <LocationMap
           markers={markers}
           selectedId={asset.id}
           onSelect={() => {}}

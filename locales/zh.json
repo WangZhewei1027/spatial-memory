@@ -26,6 +26,21 @@
     "noResults": "无搜索结果",
     "updateFailed": "更新失败"
   },
+  "mapTools": {
+    "search": "搜索地名或地址",
+    "placeholder": "搜地名、地址",
+    "clear": "清除搜索",
+    "layer": "底图",
+    "street": "街道",
+    "satellite": "卫星",
+    "failed": "天地图搜索暂不可用，请稍后重试或直接在地图上选点。",
+    "denied": "天地图暂不可用，已切换到全球底图。",
+    "retry": "重试天地图",
+    "empty": "没找到匹配的地点，试试加上城市名。",
+    "pick": "地图选点",
+    "hide": "收起地图",
+    "centerHint": "点击地图设置中心点，保存更改后生效。"
+  },
   "workspace": {
     "selectPlaceholder": "选择合集...",
     "allWorkspaces": "全部合集",

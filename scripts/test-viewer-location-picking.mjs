@@ -17,9 +17,11 @@ const viewer = {
 };
 const color = { withAlpha: () => color };
 const window = { addEventListener: (name, handler) => listeners.set(name, handler), parent: { postMessage: message => sent.push(message) } };
+window.location = { origin: "https://editor.test" };
+const modes = [], flights = [];
 const modules = new Map([
-  [path.join(root, "managers/viewerManager.js"), { getViewer: () => viewer, flyToOrigin() {} }],
-  [path.join(root, "managers/assetManager.js"), { displayAssets() {}, focusOnAsset() {}, getAssetBillboards: () => [asset], getEntityByAssetId: () => asset, setEntityPositionDegrees: (_entity, x, y, z) => { position = { x, y, z }; } }],
+  [path.join(root, "managers/viewerManager.js"), { getViewer: () => viewer, flyToOrigin() {}, setBaseMap: mode => modes.push(mode) }],
+  [path.join(root, "managers/assetManager.js"), { displayAssets() {}, focusOnAsset() {}, focusLocation: (...args) => flights.push(args), getAssetBillboards: () => [asset], getEntityByAssetId: () => asset, setEntityPositionDegrees: (_entity, x, y, z) => { position = { x, y, z }; } }],
   [path.join(root, "managers/selectionManager.js"), { setSelection() {}, clearSelection() {}, reapplyHighlight() {}, isSelected: () => false, getSelectedIds: () => [], setOnSelectionChange() {} }],
   [path.join(root, "utils/config.js"), { setOrigin() {}, CLICK_MARKER_CONFIG: { pointColor: color, outlineColor: color } }],
   [path.join(root, "utils/coordinateUtils.js"), { cartesianToLonLat: p => ({ longitude: p.x, latitude: p.y, height: p.z }) }],
@@ -57,6 +59,20 @@ assert.equal(sent.length, 0, "point picking never persists a drag or changes the
 click(at(122, 32));
 assert.deepEqual(JSON.parse(JSON.stringify(sent.at(-1))), { type: "LOCATION_CLICKED", payload: { longitude: 122, latitude: 32, height: 2 }, source: "viewer", version: 1 });
 assert.equal(markers.size, 1, "clicking an existing asset still picks a location");
+const command = (type, payload, origin = window.location.origin) => listeners.get("message")({
+  origin, source: window.parent, data: { source: "manage", type, payload, version: 1 },
+});
+const place = { longitude: 121.45, latitude: 31.15, offset: 600 };
+command("SET_BASE_MAP", { mode: "satellite" });
+command("FOCUS_LOCATION", place, "https://untrusted.test");
+command("FOCUS_LOCATION", { ...place, latitude: 100 });
+command("FOCUS_LOCATION", { ...place, offset: Infinity });
+command("FOCUS_LOCATION", place);
+assert.deepEqual(modes, ["satellite"]);
+assert.deepEqual(flights, [[121.45, 31.15, 0, 600]]);
+assert.equal(markers.size, 1, "search and layer changes preserve the pending pick");
+assert.equal(sent.length, 1, "navigation never emits a location click or write");
+assert.deepEqual(position, { x: 10, y: 20, z: 3 });
 toggle(false);
 assert.equal(markers.size, 0, "finishing removes the temporary marker");
 assert.equal(interaction.getMode(), "move", "the previous tool is restored");

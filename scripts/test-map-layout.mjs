@@ -131,6 +131,59 @@ async function verifyResize(page, label, width, height) {
   console.log(`PASS map resizing ${label}: pointer, keyboard, bounds, responsive restore and mounted viewer`);
 }
 
+async function verifyMapTools(page, label) {
+  const frame = page.locator('iframe[title="3D Viewer"]');
+  const configured = await frame.evaluate((node) => new URLSearchParams(new URL(node.src).hash.slice(1)).has("tdt"));
+  const tools = page.locator("[data-map-tools]");
+  if (!configured) {
+    assert.equal(await tools.count(), 0);
+    return;
+  }
+  await tools.waitFor();
+  const modes = tools.getByRole("group").getByRole("button");
+  assert.equal(await modes.first().getAttribute("aria-pressed"), "true");
+  await modes.last().click();
+  const input = tools.getByRole("textbox");
+  await input.fill("上海");
+  await input.press("Enter");
+  const candidates = tools.locator("[aria-live] button");
+  await candidates.last().waitFor();
+  assert.equal(await candidates.count(), 2);
+  assert.ok(await candidates.evaluateAll((rows) => rows.every((row) => row.scrollHeight <= row.clientHeight)),
+    "address and place name fit inside each button");
+  await input.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector("iframe").contentWindow.commands?.some((msg) => msg.type === "FOCUS_LOCATION"));
+  const commands = await frame.evaluate(node => node.contentWindow.commands);
+  assert.equal(commands.filter(msg => msg.type === "SET_BASE_MAP").at(-1).payload.mode, "satellite");
+  assert.deepEqual(commands.filter(msg => msg.type === "FOCUS_LOCATION").map(msg => msg.payload),
+    [{ longitude: 121.455, latitude: 31.151, offset: 600 }]);
+  await input.fill("empty");
+  await input.press("Enter");
+  await tools.locator("[aria-live] p").filter({ hasText: /没找到|No matches/ }).waitFor();
+  await input.fill("denied");
+  await input.press("Enter");
+  await tools.locator("[aria-live] p").filter({ hasText: /不可用|unavailable/ }).waitFor();
+  await input.press("Escape");
+  assert.equal(await tools.locator("[aria-live]").count(), 0);
+  const viewerMessage = (type, payload) => page.frameLocator('iframe[title="3D Viewer"]').locator("body")
+    .evaluate((_, message) => parent.postMessage(message, location.origin), { type, payload, source: "viewer", version: 1 });
+  await viewerMessage("BASE_MAP_REGION", { domestic: false, mixed: true });
+  await modes.first().waitFor({ state: "hidden" });
+  assert.ok(await input.isVisible(), "mixed view keeps domestic place search accessible");
+  await viewerMessage("BASE_MAP_REGION", { domestic: true, mixed: false });
+  await modes.last().waitFor();
+  assert.equal(await modes.last().getAttribute("aria-pressed"), "true");
+  await viewerMessage("BASE_MAP_ERROR", { mode: "satellite" });
+  const retry = tools.getByRole("button", { name: /重试天地图|Retry Tianditu/ });
+  await retry.waitFor();
+  assert.equal(await tools.getByRole("alert").count(), 0, "no blocking overlay on the global fallback");
+  await retry.click();
+  await modes.last().waitFor();
+  console.log(`PASS map tools ${label}: layers, keyboard navigation, addresses, empty and failed searches`);
+}
+
 const browser = await chromium.launch();
 try {
   for (const [width, height, language, theme] of [
@@ -159,7 +212,22 @@ try {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
     });
     // Keep the real iframe boundary and message bridge without external map services.
-    await context.route("**/js/viewer/index.html*", (route) => route.fulfill({ contentType: "text/html", body: '<!doctype html><body style="margin:0;background:#e5e7eb">Map fixture<script>parent.postMessage({type:"VIEWER_READY",source:"viewer",version:1},location.origin)</script>' }));
+    await context.route("https://api.tianditu.gov.cn/**", (route) => {
+      const url = new URL(route.request().url());
+      const query = JSON.parse(url.searchParams.get("postStr")).keyWord;
+      const pois = query === "empty" ? [] : [
+        { name: "上海植物园", address: "上海市徐汇区龙吴路", lonlat: "121.45,31.15" },
+        { name: "上海植物园一号门", address: "上海市徐汇区龙吴路1111号", lonlat: "121.455,31.151" },
+      ];
+      return route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" },
+        status: query === "denied" ? 403 : 200, json: { status: { infocode: 1000 }, pois } });
+    });
+    await context.route("**/js/viewer/index.html*", (route) => route.fulfill({ contentType: "text/html", body: `<!doctype html><body style="margin:0;background:#e5e7eb">Map fixture<script>
+      window.commands = [];
+      addEventListener("message", ({ data }) => { if (data?.source === "manage") commands.push(data); });
+      parent.postMessage({type:"VIEWER_READY",source:"viewer",version:1},location.origin);
+      parent.postMessage({type:"BASE_MAP_REGION",source:"viewer",version:1,payload:{domestic:true}},location.origin);
+    </script>` }));
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -167,6 +235,7 @@ try {
     await page.goto(mapUrl, { waitUntil: "domcontentloaded" });
     await verifyLayout(page, `${label} entry`, width);
     if (captureDir) await page.screenshot({ path: `${captureDir}/${width}-${height}-${language}-${theme}.png` });
+    await verifyMapTools(page, label);
     await verifyResize(page, label, width, height);
     await page.reload({ waitUntil: "domcontentloaded" });
     await verifyLayout(page, `${label} refresh`, width);

@@ -3,23 +3,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RotateCw } from "lucide-react";
-import type { ActivityLocation } from "@/lib/activities/contracts";
+import type { GeoCoordinateDto } from "@/lib/content-model/contracts";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/typography";
-import { ViewerFrame } from "../ViewerFrame";
+import { ViewerFrame } from "./ViewerFrame";
 
-export interface ActivityMapMarker {
+export interface MapMarker {
   id: string;
   name: string;
-  location: ActivityLocation | null;
+  location: GeoCoordinateDto | null;
 }
 
-interface ActivityLocationMapProps {
-  markers: ActivityMapMarker[];
+interface LocationMapProps {
+  markers: MapMarker[];
   selectedId: string | null;
   onSelect: (id: string) => void;
-  onLocationChange: (id: string, location: ActivityLocation) => void;
+  onLocationChange: (id: string, location: GeoCoordinateDto) => void;
   center?: { lat: number; lng: number } | null;
   disabled: boolean;
   title: string;
@@ -35,7 +35,7 @@ function record(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-function locationFrom(value: unknown): ActivityLocation | null {
+function locationFrom(value: unknown): GeoCoordinateDto | null {
   const data = record(value);
   if (!data || typeof data.longitude !== "number" || typeof data.latitude !== "number") return null;
   if (!Number.isFinite(data.longitude) || !Number.isFinite(data.latitude) || Math.abs(data.longitude) > 180 || Math.abs(data.latitude) > 90) return null;
@@ -43,7 +43,7 @@ function locationFrom(value: unknown): ActivityLocation | null {
 }
 
 /** Owns an isolated viewer; every edit updates this form's drafts, never a saved Placement. */
-export function ActivityLocationMap(props: ActivityLocationMapProps) {
+export function LocationMap(props: LocationMapProps) {
   const { t } = useTranslation();
   const { markers, selectedId, center, title } = props;
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -183,7 +183,7 @@ export function ActivityLocationMap(props: ActivityLocationMapProps) {
 
   return (
     <div role="region" aria-label={title} aria-busy={status === "loading"} className={`relative min-w-0 overflow-hidden bg-muted ${props.fill ? "h-full" : "h-80 rounded-lg border sm:h-96"}`}>
-      <ViewerFrame key={attempt} iframeRef={iframeRef} title={title} />
+      <ViewerFrame key={attempt} iframeRef={iframeRef} title={title} searchScope={selectedId} />
       {status !== "ready" && (
         <div role={status === "unavailable" ? "alert" : "status"} className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-background p-6 text-center">
           {status === "loading" && <Skeleton className="h-24 w-full max-w-sm" />}

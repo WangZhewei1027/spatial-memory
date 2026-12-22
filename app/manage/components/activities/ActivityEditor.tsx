@@ -17,7 +17,7 @@ import { useManageStore } from "../../store";
 import { ActivityFailure } from "./ActivityFeedback";
 import { ActivityImagePicker, type ImageChoice } from "./ActivityImagePicker";
 import { ForestRules, ForestSiteFields, forestRulesDraft, forestRulesInput, forestSiteDraft, forestSiteInput, validateForestSites } from "./ForestFields";
-import { ActivityLocationMap } from "./ActivityLocationMap";
+import { LocationMap } from "@/components/map/LocationMap";
 
 interface LocationDraft { longitude: string; latitude: string }
 interface PointDraft {
@@ -267,7 +267,7 @@ export function ActivityEditor({ activity, onSaved, onReload, renderWorkspace, o
         <Text as="p" variant="bodySm" tone="subdued">{t(mapHint)}</Text>
       </div>
       <div className="min-h-0 flex-1">
-        <ActivityLocationMap fill markers={markers} selectedId={selectedMarker}
+        <LocationMap fill markers={markers} selectedId={selectedMarker}
           onSelect={withPoints ? selectPoint : () => {}} onLocationChange={updateLocation} center={mapCenter}
           disabled={centerMode ? disabled || !scoped : targetDisabled} title={t("activities.locationMapTitle")} />
       </div>

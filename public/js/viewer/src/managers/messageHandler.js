@@ -2,9 +2,9 @@
  * 消息通信处理模块
  */
 
-import { displayAssets, focusOnAsset } from "./assetManager.js";
+import { displayAssets, focusOnAsset, focusLocation } from "./assetManager.js";
 import { setOrigin } from "../utils/config.js";
-import { flyToOrigin } from "./viewerManager.js";
+import { flyToOrigin, setBaseMap } from "./viewerManager.js";
 import { setLocationPicking } from "./interactionManager.js";
 import { clearClickMarker } from "./clickHandler.js";
 import {
@@ -30,6 +30,20 @@ function handleMessage(event) {
     const { type, payload } = event.data;
 
     switch (type) {
+      case "SET_BASE_MAP":
+      case "FOCUS_LOCATION": {
+        if (event.source !== window.parent || event.origin !== window.location.origin || event.data.version !== 1) return;
+        if (type === "SET_BASE_MAP") {
+          setBaseMap(payload?.mode);
+          break;
+        }
+        const { longitude, latitude, offset } = payload ?? {};
+        if (!Number.isFinite(longitude) || Math.abs(longitude) > 180 ||
+            !Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
+            !Number.isFinite(offset) || offset < 30 || offset > 20000000) return;
+        focusLocation(longitude, latitude, 0, offset);
+        break;
+      }
       case "SET_LOCATION_PICKING":
         setLocationPicking(payload?.enabled === true);
         clearClickMarker();

@@ -178,6 +178,20 @@ button:hover {
   }
 }
 
+/* Leave the top row free for the host's search and map type switch. */
+.tianditu .cesium-viewer-toolbar {
+  display: none;
+}
+
+.map-search #toolbar {
+  top: 66px;
+}
+
+.tianditu #controls {
+  top: 60px;
+  right: 5px;
+}
+
 /* 框选覆盖矩形 */
 #selectionRect {
   position: absolute;
