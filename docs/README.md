@@ -41,7 +41,8 @@
 
 ## 运维与迁移 · `ops/`
 
-- [线上部署](ops/production-deployment.md) 涵盖服务关系、发布、备份与巡检。数据库管理见 [pgAdmin](ops/pgadmin.md)，登录中转见 [Google 中转部署](ops/google-auth-relay.md)。
+- [线上部署](ops/production-deployment.md) 记录生产版本、服务关系、资源分配、备份与巡检。数据库管理见 [pgAdmin](ops/pgadmin.md)，登录中转见 [Google 中转部署](ops/google-auth-relay.md)。
+- [Web 部署流程与原理](ops/web-deployment.md) 说明 GitHub Actions 如何构建镜像、通过 OSS 传输缺失数据、校验上线，以及如何定位失败和回退。
 - [内容模型迁移](ops/content-model-migration-runbook.md) 说明数据库升级、数据保留、审核与回滚。
 - [活动迁移](ops/activity-migration-runbook.md) 说明店铺多点活动、历史文字审核、备份副本演练与配套发布。
 
