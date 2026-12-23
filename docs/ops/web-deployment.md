@@ -34,7 +34,7 @@ sequenceDiagram
 3. **传输与校验。** 脚本计算文件摘要，[host.sh](../../deploy/ci/host.sh) 在服务器提取可复用的文件。本机把缺少的部分直接上传到上海 OSS，服务器用 [oss.mjs](../../deploy/ci/oss.mjs) 签发的内网链接下载，先验证传输包，再验证完整目录中的每个文件，最后执行 `docker load` 并核对镜像的提交标签。
 4. **切换与验收。** 服务器验证 [Compose](../../deploy/docker-compose.yml) 和 [Caddy](../../deploy/Caddyfile) 配置，记录旧镜像 ID，备份即将覆盖的配置。把 `spatial-memory:<完整提交号>` 标为 `spatial-memory:latest` 后运行 Compose，最多等 180 秒。随后重载 Caddy，检查 `app` 和 `model-thumbnail` 的实际镜像 ID。本机最后从公网检查首页，最多请求 12 次。
 
-当前只有一台主机。容器重建期间可能短暂返回 502，最终首页检查通过也不能证明切换期间没有中断。
+当前只有一台主机。容器重建期间会短暂返回 502，12 月 23 日实测约 3 秒，最终首页检查通过也不能证明切换期间没有中断。
 
 ## 增量发生在哪里
 
@@ -118,25 +118,24 @@ curl -sS -o /dev/null -w 'session %{http_code}\n' https://www.spatialmemory.onli
 
 ## 如何解读发布耗时
 
-| 运行 | Linux 镜像构建 | 传输与切换 | 整个 deploy 任务 |
+| 运行 | Linux 镜像构建 | 传输与切换 | 从开始到上线 |
 | --- | ---: | ---: | ---: |
-| [2026-12-03 SSH 发布](https://github.com/WangZhewei1027/spatial-memory/actions/runs/47066002225) | 3 分 00 秒 | 9 分 00 秒 | 12 分 23 秒 |
-| [2026-12-21 首次 OSS 发布](https://github.com/WangZhewei1027/spatial-memory/actions/runs/50756301246) | 3 分 16 秒 | 1 分 45 秒 | 5 分 45 秒 |
-| [2026-12-23 Web 整理与林路发布](https://github.com/WangZhewei1027/spatial-memory/actions/runs/51283463077) | 4 分 29 秒 | 1 分 54 秒 | 7 分 04 秒 |
+| 2026-12-23 首次本机发布，`bb25a4aa` | 2 分 15 秒 | 1 分 17 秒 | 5 分 16 秒，其中等 GitHub 检查 1 分 35 秒 |
+| [2026-12-23 GitHub 发布](https://github.com/WangZhewei1027/spatial-memory/actions/runs/51283463077) | 4 分 29 秒 | 1 分 54 秒 | 11 分 33 秒 |
+| [2026-12-21 首次 OSS 发布](https://github.com/WangZhewei1027/spatial-memory/actions/runs/50756301246) | 3 分 16 秒 | 1 分 45 秒 | 10 分 01 秒 |
 
-首次 OSS 发布从触发到完成共 **10 分 01 秒**，包含排队和前置质量检查。表中 `deploy` 任务在质量检查之后开始。12 月 23 日的发布从触发到完成共 11 分 33 秒，其中质量检查 4 分 16 秒。前两次发布的传输与切换相差 7 分 15 秒，耗时缩短约 **81%**。两次的代码和网络条件不同，单次对比只能说明当次效果。
+改为本机构建，是因为 12 月 23 日的[另一次 GitHub 发布](https://github.com/WangZhewei1027/spatial-memory/actions/runs/51329538182)向上海 OSS 上传 12 MB 用了 14 分钟。同一天本机上传 367 MB 用了 30 秒。
 
-在 Actions 运行摘要中展开 **OCI transfer**，按下面的方式读数。
+脚本每一步开始时输出一行 `▶`。按下面的方式读数。
 
-| 字段 | 首次结果 | 如何判断 |
+| 输出 | 首次结果 | 如何判断 |
 | --- | --- | --- |
-| `Reused` | 1 / 23 | 上次手工组装的镜像与本次分层不同，只匹配到一个 2 字节的 blob。命中数量和节省字节数可能相差很大 |
-| `OCI bytes` / `OSS bytes` | 465,505,892 / 465,530,880 字节 | 前者是 OCI 目录大小，后者是传输包大小。首次接近全量，tar 开销使传输包略大，约 444 MiB，分 56 片 |
-| `Prepare` / `upload` / `download and verify` / `Rollout` | 3 / 18 / 54 / 16 秒 | 下载阶段包括校验和镜像导入。整步另有 SSH 准备、配置分发和清理耗时 |
-
-本次 BuildKit 有 5 个步骤命中缓存。上线后用**同一份镜像清单**做只读复查，23 个 blob 全部能从主机提取并通过校验，提取耗时 35.3 秒。复查没有再次发布。新提交能复用多少数据，要看新旧摘要的实际交集。
-
-下次排查速度时，先看耗时增加在哪一步。构建慢就检查 `CACHED` 和依赖清单变动。上传慢时对照 `OSS bytes` 和 `upload`，区分数据增多与传输变慢。`OSS bytes` 很小但 `Prepare` 较长时，检查服务器提取缓存的磁盘开销。`Rollout` 较长时，查看两个应用容器的健康检查记录。
+| `building` | 2 分 15 秒，10 个步骤命中缓存 | 没有构建缓存时约 8 分钟，主要花在 `npm ci` 和安装 Chromium。Apple 芯片的 Mac 需要模拟 `linux/amd64` |
+| `waiting for the GitHub checks` | 1 分 35 秒 | 检查本身约 4 分钟，从推送开始计时 |
+| `comparing layers` | 39 秒 | 服务器从 containerd 提取已有文件，受磁盘速度影响 |
+| `uploading` | 12 MB，2 片，不到 1 秒，21 个文件复用 11 个 | 换一台电脑构建，或基础镜像、依赖变化时会明显变大。12 月 23 日第一次试传为 367 MB |
+| `imported` | 20 秒 | 包括内网下载、校验和 `docker load`。全量导入约 45 秒 |
+| `switching containers` | 18 秒 | 每半秒访问一次首页，约 3 秒返回 502 |
 
 ## 排查与回退
 

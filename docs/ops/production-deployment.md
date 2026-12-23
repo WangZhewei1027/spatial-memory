@@ -2,7 +2,7 @@
 
 [生产网站](https://www.spatialmemory.online/)和小程序 API 共用上海一台 **2 核 2 GiB** 轻量应用服务器。Caddy、Next.js、PostgreSQL 和模型缩略图工作进程常驻。pgAdmin 按需启动，SAGE 网关已退役。手机空间定位和 Google 登录中转不在这台服务器上，运行在[阿里云函数计算](#函数计算)的函数中，模型封面也由函数渲染。
 
-**2026-12-23 16:24（北京时间）巡检**。生产 Web 与缩略图进程均运行 [`59b9eb5d`](https://github.com/WangZhewei1027/spatial-memory/commit/59b9eb5daaf6929e436a6ecc24d41142c12b9bb8) 。[自动发布](https://github.com/WangZhewei1027/spatial-memory/actions/runs/51283463077)已通过，首页返回 200，两个应用容器健康、重启次数为 0。配套小程序 1.4.0 已上传微信，见[小程序发布](#小程序发布)。
+**2026-12-23 20:53（北京时间）巡检**。生产 Web 与缩略图进程均运行 [`bb25a4aa`](https://github.com/WangZhewei1027/spatial-memory/commit/bb25a4aa6ef9abca2823e6441cbc75915ff207d3)，由本机发布。首页返回 200，两个应用容器健康、重启次数为 0。配套小程序 1.4.0 已上传微信，见[小程序发布](#小程序发布)。
 
 | 需要做什么 | 查阅 |
 | --- | --- |
@@ -69,18 +69,18 @@ Next.js 直接调用微信开放接口和阿里云号码认证服务。函数只
 
 ### 资源分配
 
-下表为 12 月 23 日 16:24 的一次采样，刚完成发布，缩略图进程正在渲染 9 个新模型的封面。系统可见内存为 1,613 MiB，可用约 645 MiB。交换空间共 2,047 MiB，已用 31 MiB。系统盘 40 GiB，使用率 67%，可用约 13 GiB。应用与数据库共用主机，部署解包、视频转码、模型渲染和数据库查询都会争用资源。
+下表为 12 月 23 日 20:53 的一次采样，刚完成发布和两次封面测试。系统可见内存为 1,613 MiB，可用约 747 MiB。交换空间共 2,047 MiB，已用 31 MiB。系统盘 40 GiB，使用率 71%，可用约 12 GiB。应用与数据库共用主机，部署解包、视频转码和数据库查询都会争用资源。
 
 | Compose 服务 | CPU 与内存配置 | 当时内存用量 |
 | --- | --- | ---: |
-| `app` | 与主机共享，未单设 CPU 或内存上限 | 95.6 MiB |
-| `model-thumbnail` | 最多 1 核，内存上限 640 MiB，内存与交换空间合计上限 768 MiB | 388.3 MiB |
-| `db` | 与主机共享，`shared_buffers=256MB`，最多 50 个连接 | 114.0 MiB |
-| `caddy` | 与主机共享，未单设 CPU 或内存上限 | 41.3 MiB |
+| `app` | 与主机共享，未单设 CPU 或内存上限 | 112.8 MiB |
+| `model-thumbnail` | 最多 1 核，内存上限 640 MiB，内存与交换空间合计上限 768 MiB | 111.6 MiB |
+| `db` | 与主机共享，`shared_buffers=256MB`，最多 50 个连接 | 116.2 MiB |
+| `caddy` | 与主机共享，未单设 CPU 或内存上限 | 43.3 MiB |
 | `pgadmin` | 启动后最多 1 核、512 MiB | 已停止 |
-| VPS 地图导入（独立 Compose 项目） | 最多 1 核、512 MiB | 62.7 MiB |
+| VPS 地图导入（独立 Compose 项目） | 最多 1 核、512 MiB | 49.1 MiB |
 
-以上限额来自 [Compose 配置](../../deploy/docker-compose.yml)。容器按实际负载消耗资源，PostgreSQL 的共享缓冲区只占其总内存的一部分。缩略图进程空闲时约 70 MiB。
+以上限额来自 [Compose 配置](../../deploy/docker-compose.yml)。容器按实际负载消耗资源，PostgreSQL 的共享缓冲区只占其总内存的一部分。封面改由函数渲染后，缩略图进程不再启动 Chromium。640 MiB 上限为回退到容器内渲染保留。
 
 ### 服务清单
 
@@ -101,10 +101,10 @@ Next.js 直接调用微信开放接口和阿里云号码认证服务。函数只
 | 阿里云号码认证服务 | 发送、校验手机号验证码 | Next.js 内的 `lib/auth/sms.ts` 调用 Dypnsapi。使用服务端 RAM 凭据，不额外部署短信进程 | 生产容器到 Dypnsapi 的 TLS 握手成功。账号的短信认证统计查询成功，12 月 14–20 日未返回明细。未发短信或验证收码 |
 | VPS 地图导入 | 校验上传的地图并生成定位索引，也是定位的备用服务 | 独立 Compose 项目 `/opt/spatial-memory-vps`，加入 Web 的内部网络，限 1 核、512 MiB，不开放端口。源码在 `ai-location/deploy/vps` | 12 月 23 日导入办公室地图（263 MB、900 张图）成功，用时 29 秒 |
 | VPS 手机定位 | 计算手机在地图中的位置 | FC 3.0 上海函数 `spatial-memory-vps`，2 vCPU、2 GiB、2 个计算线程，每个实例一次算一帧，最多 30 个实例。由 `ai-location/deploy/vps/fc/deploy.sh` 发布 | 公网入口已关闭，请求返回 403。12 月 23 日换成 2 核后，从网站容器调用 160 / 160 帧成功，每帧中位数 0.31 秒。错误密钥返回 401 |
-| 模型封面渲染 | 把模型画成 512 × 512 PNG | FC 3.0 上海函数 `spatial-memory-model-thumbnail`，2 vCPU、2 GiB，每个实例一次画一张，最多 3 个实例。由 [deploy/model-thumbnail/deploy.sh](../../deploy/model-thumbnail/deploy.sh) 发布 | 12 月 23 日 20:39 网站切换到函数。在生产上传测试模型，约 11 秒后出现封面，此前由服务器渲染时为 29–35 秒。12 个线上模型的渲染结果与原封面几乎逐像素一致。公网入口已关闭，错误密钥返回 401 |
+| 模型封面渲染 | 把模型画成 512 × 512 PNG | FC 3.0 上海函数 `spatial-memory-model-thumbnail`，2 vCPU、2 GiB，每个实例一次画一张，最多 3 个实例。由 [deploy/model-thumbnail/deploy.sh](../../deploy/model-thumbnail/deploy.sh) 发布 | 12 月 23 日 20:39 网站切换到函数。在生产上传测试模型，9–13 秒后出现封面，此前由服务器渲染时为 29–35 秒。12 个线上模型的渲染结果与原封面几乎逐像素一致。公网入口已关闭，错误密钥返回 401 |
 | Google 认证中转 | Google 令牌交换、刷新与签名公钥获取 | FC 3.0 中国香港 `cn-hongkong` 函数 `spatial-memory-google-oauth-relay`，Node.js 20、128 MiB、0.05 vCPU，按需运行，最多 2 个实例。由 [独立脚本](../../scripts/deploy-google-auth-relay.mjs) 发布，配置见 [中转说明](google-auth-relay.md) | 12 月 23 日复查函数、HTTP 触发器和实例上限。上海应用容器请求 `/jwks`，无密钥返回 401，带密钥返回 200 和两把 RSA 公钥。未执行真实账号授权 |
 | 微信小程序 | 扫码入口、地图内容与 Scene 播放、手机端 AR | 兄弟项目 `spatial-memory-mini-program` 通过微信开发者工具独立编译、上传和发布。通过 `/api/miniapp/*` 访问 Web 后端 | 1.4.0 已于 12 月 23 日上传，需在微信后台设为体验版、提交审核并发布。真机 AR 未验收 |
-| Web 发布 | 检查、构建、传输和切换 Web 版本 | GitHub 运行检查，开发者电脑运行 [`npm run deploy`](../../scripts/deploy.sh) 构建，经私有 OSS 中转镜像差异，由云助手切换。[GitHub 发布](../../.github/workflows/deploy.yml)保留为手动备用 | 12 月 23 日自动发布成功，传输和切换耗时 1 分 54 秒，见[耗时分析](web-deployment.md#如何解读发布耗时) |
+| Web 发布 | 检查、构建、传输和切换 Web 版本 | GitHub 运行检查，开发者电脑运行 [`npm run deploy`](../../scripts/deploy.sh) 构建，经私有 OSS 中转镜像差异，由云助手切换。[GitHub 发布](../../.github/workflows/deploy.yml)保留为手动备用 | 12 月 23 日 20:52 首次本机发布成功，从推送到上线约 5 分半，见[耗时分析](web-deployment.md#如何解读发布耗时) |
 
 SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`。Better Auth 运行在 Next.js 内，没有单独的认证容器。当前主链路不通过 Vercel 或 Supabase。历史迁移记录不代表仍在使用那些服务。
 
@@ -249,7 +249,7 @@ CODE_BUCKET=spatial-memory-backups bash deploy/model-thumbnail/deploy.sh
 
 | 实测（2026-12-23，生产） | 函数渲染 | 服务器渲染 |
 | --- | ---: | ---: |
-| 上传到出现封面，极小模型 / 1.9 MB 模型 | 11.2 / 11.0 秒 | 29.2 / 34.6 秒 |
+| 上传到出现封面，极小模型 / 1.9 MB 模型 | 11.2 / 11.0 秒，复测 12.9 / 9.3 秒 | 29.2 / 34.6 秒 |
 | `model-thumbnail` 容器内存峰值 | 111 MiB | 581 MiB |
 
 渲染失败的原因由函数随响应返回，记录在 `model-thumbnail` 容器日志中，附带函数计算的请求 ID。Chromium 必须带 `--disable-gpu-sandbox` 启动。12 月 23 日实测，不带此参数时 100 个新实例中有 74 个无法创建 WebGL，加上后 75 个新实例全部成功。
