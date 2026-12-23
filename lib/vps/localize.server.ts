@@ -37,6 +37,17 @@ export async function readGrayFrame(request: Request, length: number) {
   return frame;
 }
 
+/** The mini program stops waiting after 20 seconds. */
+const WORKER_TIMEOUT_MS = 18_000;
+
+async function workerError(response: Response) {
+  if (response.status === 429) return new MiniappError("此刻定位的人较多，正在排队…", 429);
+  if (response.status === 422) return new MiniappError("这个场景的定位地图需要创作者重新上传", 422);
+  const body: unknown = await response.json().catch(() => null);
+  const loading = response.status === 503 && isRecord(body) && body.detail === "Map is loading";
+  return new MiniappError(loading ? "正在载入场景地图…" : "定位服务暂不可用，正在重试…", 503);
+}
+
 export async function locateScene(request: Request) {
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/octet-stream")
     throw new MiniappError("请上传 gray8 相机帧", 415);
@@ -55,6 +66,8 @@ export async function locateScene(request: Request) {
     const value = finiteNumber(raw, key === "fx" || key === "fy" ? 1e-6 : -1e6, 1e6, key);
     query.set(key, String(value));
   }
+  // A phone that already shows the scene only corrects drift. The worker serves newcomers first.
+  if (params.get("refresh") === "1") query.set("refresh", "true");
   // Derive the object keys from this active scene; the caller cannot nominate a map to inspect.
   const row = await db
     .selectFrom("scene as s")
@@ -70,20 +83,18 @@ export async function locateScene(request: Request) {
   if (!row) throw new MiniappError("场景不存在或没有定位地图", 404);
   if (row.id !== version) throw new MiniappError("场景地图已更换，请重新进入", 409);
   const frame = await readGrayFrame(request, width * height);
-  const [source, index] = await Promise.all([
-    versionObjectUrl(row.storage_prefix, "source.zip"),
-    versionObjectUrl(row.storage_prefix, "index.bin"),
-  ]);
+  const index = await versionObjectUrl(row.storage_prefix, "index.bin");
   const response = await callVpsWorker(
     "/maps/" + row.id + "/localize?" + query.toString(),
     {
       method: "POST",
       body: frame,
-      headers: { "Content-Type": "application/octet-stream", "X-VPS-Source-Url": source, "X-VPS-Index-Url": index },
+      headers: { "Content-Type": "application/octet-stream", "X-VPS-Index-Url": index },
+      signal: request.signal,
     },
-    60_000,
+    WORKER_TIMEOUT_MS,
   );
-  if (!response.ok) throw new MiniappError("定位服务繁忙，请重试", response.status === 429 ? 429 : 503);
+  if (!response.ok) throw await workerError(response);
   const result: unknown = await response.json();
   if (!isRecord(result) || typeof result.ok !== "boolean" || result.frame_id !== frameId || result.map_id !== row.id)
     throw new MiniappError("无效的定位结果", 502);

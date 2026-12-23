@@ -17,12 +17,16 @@ ZIP 内放同一次重建的自包含 `database.db` 和 `sparse/0/`。数据库�
 - **OSS** 按 `vps/{组织 ID}/{地图 ID}/{版本 ID}/` 存储 `source.zip`、`index.bin`、`points.json`。稠密版本的 `points.json` 记录格式和预览点数，`points.ply` 存储二进制 XYZ 和 RGB。使用开启阻止公共访问的私有桶。为 Web RAM 授予对该桶的 `oss:GetBucketAcl` 和对桶内 `vps/*` 的 `oss:GetObject`、`oss:PutObject`。创建桶和配置 CORS 的管理员还需要相应的建桶与 CORS 权限。[阿里云建桶权限](https://help.aliyun.com/zh/oss/developer-reference/putbucket) · [CORS 权限及规则](https://help.aliyun.com/zh/oss/developer-reference/putbucketcors)
 - **浏览器** 拿到团队写权限后申请 30 分钟有效的签名 PUT，按签名给定的 `Content-Type` 和 `x-oss-forbid-overwrite` 直接上传 ZIP。新桶的 CORS 允许实际编辑器 Origin 的 GET、PUT、HEAD，允许这两个请求头。源对象的长度也参与签名，由浏览器从上传文件设置。导入请求在索引和点云均写入后将版本标为就绪；处理响应中断可对同一版本重试。具有编辑权限的用户通过 5 分钟签名 GET 加载点云。
 - **PostgreSQL** 的 `vps_map_version` 保存团队、地图、修订号、对象前缀、尺度与坐标轴、点数和就绪时间。Scene 通过复合外键绑定同一团队的版本，选择地图与演出内容共用场景乐观锁。同团队复制沿用地图版本；跨团队复制生成未绑定的演出副本，可选择目标团队的地图。
-- **定位服务** 在本地磁盘缓存指定版本的源模型和检索索引。收到灰度帧后返回相机在该地图中的姿态。缓存淘汰后，下次查询从私有 OSS 恢复。扫码端仅获得演出资源、版本 ID、标定和本次位姿。
+- **定位服务** 在本地磁盘缓存指定版本的紧凑索引，可同时打开多张地图。收到灰度帧后返回相机在该地图中的姿态。缓存淘汰后，下次查询只从私有 OSS 取回索引，不再下载源包。扫码端仅获得演出资源、版本 ID、标定和本次位姿。
 
 ## 扫码与验证
 
 二维码继续使用组织 ID 和 Scene ID。新版小程序在 `POST /api/miniapp/scenes/preview` 发送 `supports_vps:true`。绑定地图的场景返回 `vps:{versionId,calibration}`。旧客户端请求此类场景收到 HTTP 426；普通场景仍可按观看位置放置。
 
-`POST /api/miniapp/scenes/localize` 接收 `application/octet-stream` 的紧凑 gray8 帧。查询字段为 `organization_id,scene_id,version_id,frame_id,width,height,fx,fy,cx,cy`。Web 服务按已保存的活动场景查找地图，重验版本，核对工作进程的地图和帧回显。相机使用拍摄时的 VisionKit 位姿对齐，短暂 VPS 失配时由本地 SLAM 维持。滑动、转身和退出后重新进场的米制偏差需要在实物标记处验收。
+`POST /api/miniapp/scenes/localize` 接收 `application/octet-stream` 的紧凑 gray8 帧。查询字段为 `organization_id,scene_id,version_id,frame_id,width,height,fx,fy,cx,cy`。已定位成功的手机附带 `refresh=1`，服务繁忙时先让给还没看到内容的人。Web 服务按已保存的活动场景查找地图，重验版本，核对工作进程的地图和帧回显。
+
+HTTP 429 表示正在排队，503 表示地图正在载入或服务暂不可用，手机显示原因后自动重试。422 表示索引由旧版服务生成，需要创作者重新上传地图。工作进程的资源限额、排队规则和实测结果见 `ai-location/deploy/vps/README.md`。
+
+相机使用拍摄时的 VisionKit 位姿对齐，短暂 VPS 失配时由本地 SLAM 维持。滑动、转身和退出后重新进场的米制偏差需要在实物标记处验收。
 
 Web 回归包括 `npm run test:integration` 的 VPS 路由与数据库用例。编辑器浏览器用例为 `scripts/test-scene-vps-editor.mjs`。Python 工作进程可用一张已有的办公室地图验证冷缓存定位，具体命令见其 README。云端验收还需核实源包匿名读取被拒、编辑器签名点云可读，以及清空测试缓存后从真实 OSS 恢复并定位。

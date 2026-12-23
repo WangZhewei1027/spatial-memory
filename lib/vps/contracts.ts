@@ -62,9 +62,3 @@ export function mapPointWriter(calibration: VpsCalibration) {
     target[offset + 2] = s * (z[0] * dx + z[1] * dy + z[2] * dz);
   };
 }
-
-export function mapPointToScene(calibration: VpsCalibration, point: VpsVec3): VpsVec3 {
-  const result: VpsVec3 = [0, 0, 0];
-  mapPointWriter(calibration)(...point, result, 0);
-  return result;
-}

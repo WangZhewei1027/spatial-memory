@@ -112,7 +112,7 @@ export async function callVpsWorker(path: string, options: RequestInit, timeout:
       headers,
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(timeout),
+      signal: AbortSignal.any([AbortSignal.timeout(timeout), ...(options.signal ? [options.signal] : [])]),
     });
   } catch {
     throw new ContentError("INTERNAL", "VPS 服务暂不可用，请重试", undefined, 503);
@@ -148,7 +148,8 @@ export async function completeMapUpload(actor: Actor, org: string, id: string) {
   if (!response.ok) {
     if (response.status === 400 || response.status === 422)
       throw invalid("无法导入地图，请检查 database.db 与 sparse/0 是否配套，以及附带的 dense.ply 是否为有效的彩色点云");
-    throw new ContentError("INTERNAL", "地图处理尚未完成，请重试", undefined, response.status === 429 ? 429 : 503);
+    if (response.status === 429) throw new ContentError("INTERNAL", "正在处理另一张地图，请稍后重试", undefined, 429);
+    throw new ContentError("INTERNAL", "地图处理尚未完成，请重试", undefined, 503);
   }
   const result: unknown = await response.json();
   if (!isRecord(result)) throw new Error("Invalid VPS preparation response");

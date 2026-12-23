@@ -72,7 +72,8 @@ async function main() {
     return url;
   };
   const prepares: string[] = [], localizations: string[] = [];
-  let prepareStatus = 200, wrongFrame = false, wrongMap = false;
+  const refreshes: (string | null)[] = [];
+  let prepareStatus = 200, wrongFrame = false, wrongMap = false, locateFailure: [number, string] | null = null;
   globalThis.fetch = async (input, init) => {
     const request = new Request(input,init), url = new URL(request.url);
     assert.equal(url.origin,process.env.VPS_WORKER_URL); assert.equal(request.headers.get("Authorization"),"Bearer fixture-token");
@@ -87,12 +88,14 @@ async function main() {
     }
     assert.ok(url.pathname.endsWith("/localize"));
     localizations.push(url.pathname);
-    const source = signed(request.headers.get("X-VPS-Source-Url") ?? "", "source.zip");
-    assert.equal(signed(request.headers.get("X-VPS-Index-Url") ?? "", "index.bin").pathname,source.pathname.replace("source.zip","index.bin"));
-    assert.ok(source.pathname.startsWith(`/vps/${team}/`));
+    const index = signed(request.headers.get("X-VPS-Index-Url") ?? "", "index.bin");
+    assert.ok(index.pathname.startsWith(`/vps/${team}/`));
+    assert.equal(request.headers.has("X-VPS-Source-Url"),false);
+    refreshes.push(url.searchParams.get("refresh"));
+    if (locateFailure) return Response.json({detail:locateFailure[1]},{status:locateFailure[0]});
     assert.equal(url.searchParams.get("fx"),"32");
     assert.deepEqual(new Uint8Array(await request.arrayBuffer()),new Uint8Array(4096).fill(11));
-    return Response.json({ok:true,map_id:wrongMap ? f.run : url.pathname.split("/")[2],frame_id:wrongFrame ? "stale-frame" : "phone-1",map_from_camera:pose,private_source:source.href});
+    return Response.json({ok:true,map_id:wrongMap ? f.run : url.pathname.split("/")[2],frame_id:wrongFrame ? "stale-frame" : "phone-1",map_from_camera:pose,private_index:index.href});
   };
 
   const client = new Client({connectionString:process.env.DATABASE_URL, application_name:"vps-route-test"});
@@ -112,11 +115,12 @@ async function main() {
     await result(previewUrl(team,pending),404);
     await result(save(initial.lock_version,{vpsMapVersionId:pending}),404);
     prepareStatus = 422; await result(prepare(team,pending),400);
+    prepareStatus = 429; await result(prepare(team,pending),429);
     prepareStatus = 200;
     const ready = (await result<Data<VpsMapSummary>>(prepare(team,pending),200)).data;
     assert.equal(ready.revision,1); assert.equal(ready.pointCount,3); assert.deepEqual(ready.calibration,calibration);
     assert.deepEqual((await result<Data<VpsMapSummary>>(prepare(team,pending),200)).data,ready);
-    assert.equal(prepares.length,2,"repeating a completed import reuses the committed revision");
+    assert.equal(prepares.length,3,"repeating a completed import reuses the committed revision");
     const links = (await result<Data<{url:string;denseUrl:string}>>(previewUrl(team,ready.id),200)).data;
     const previewJson = signed(links.url, "points.json"), previewPly = signed(links.denseUrl, "points.ply");
     assert.equal(previewPly.pathname, previewJson.pathname.replace("points.json", "points.ply"));
@@ -171,6 +175,18 @@ async function main() {
     const response = await result(frame(ready.id),200);
     assert.deepEqual(response,{ok:true,frame_id:"phone-1",version_id:ready.id,map_from_camera:pose});
     assert.deepEqual(localizations,[`/maps/${ready.id}/localize`]);
+    await result(frame(ready.id,4096,{refresh:"1"}),200);
+    assert.deepEqual(refreshes,[null,"true"]);
+    // Waiting states keep the phone retrying with an explanation. An outdated map does not.
+    for (const [failure, status, message] of [
+      [[429,"Localization worker busy"],429,/排队/], [[503,"Map is loading"],503,/载入场景地图/],
+      [[503,"Localization worker unavailable"],503,/暂不可用/], [[502,"Private map storage unavailable"],503,/暂不可用/],
+      [[422,"Unsupported map index"],422,/重新上传/],
+    ] as const) {
+      locateFailure = [...failure];
+      assert.match((await result<{error:string}>(frame(ready.id),status)).error,message);
+    }
+    locateFailure = null;
     wrongFrame = true; await result(frame(ready.id),502);
     wrongFrame = false; wrongMap = true; await result(frame(ready.id),502);
     as(owner);
