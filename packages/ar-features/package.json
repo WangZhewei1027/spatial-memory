@@ -1,0 +1,9 @@
+{
+  "name": "@spatial-memory/ar-features",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The AR view shared by every player: recognition, ordinary content, effects and each activity's layer",
+  "main": "view/core.js",
+  "files": ["view", "activities", "image-matcher", "*.js"],
+  "peerDependencies": { "three": "0.183.2" }
+}

@@ -33,7 +33,10 @@ date: 2026-12-23
 ## 实现与后续维护的约束
 
 - **不含 Three 的代码单独成包（2026-12-24 补充）。** 入口页、"我的"页等 AR 以外的页面也要发请求和读活动状态，但不应加载 Three。`ar-data` 因此不依赖 Three，在小程序里单独打成 `lib/shared/vendor/ar-data.js`；`ar-features` 需要它时引用这一个文件，状态只有一份。
-- **`ar-data` 和 `ar-features` 可以用 TypeScript。** 这部分代码来自小程序的 `.ts` 文件，原样保留类型比另写一份声明文件可靠；各端都用 esbuild 或 Next 打包，不需要预先编译。早先的四个包保持 JavaScript 加 `index.d.ts`。
+- **`ar-data` 用 TypeScript。** 这部分代码来自小程序的 `.ts` 文件，原样保留类型比另写一份声明文件可靠；各端都用 esbuild 或 Next 打包，不需要预先编译。早先的四个包保持 JavaScript 加 `index.d.ts`。
+- **`ar-features` 按文件分发，保持 CommonJS（2026-12-24 补充）。** AR 视图的四十个文件（识别、素材、特效、活动图层）来自小程序，小程序的测试直接读取这些文件并替换它们的依赖。所以它们不打进 bundle：`npm run sync:shared` 把每个文件写回小程序原来的位置，只改写 `require` 的路径，上传检查核对生成结果。等这些测试改为运行打包产物后，可以再转成 ES 模块。
+- **`ar-features` 的平台能力在打包时指定。** 文件里写 `require("#host/<名字>")`，各端把 `#host/` 指到自己的实现：小程序指到 `lib/three-runtime/`、`utils/` 等原有文件，网页和 iOS 指到 `packages/platform-web`。宿主模块的清单在 `packages/ar-features/README.md`，由测试核对。这是第 4 条"由宿主传入"的另一种形式：视图是一组以宿主对象为 `this` 的方法，改成逐个传参需要重写全部文件和小程序的测试。
+- **AR 视图的宿主对象。** `view/core.js` 导出初始状态、生命周期和方法。宿主保存公开状态 `data`，提供 `setData(patch)` 和 `triggerEvent(name, detail)`；小程序的宿主是组件实例，网页和 iOS 的是普通对象。读取画布和触摸坐标留在各端。
 - **有状态的模块是工厂函数。** `createBackend(host)`、`createErrorReporter(host)`、`createActivityDiscovery(host)` 等由宿主传入请求、存储、定位和相邻模块，返回一组函数。小程序在原路径上保留一个薄文件完成这一步，页面的引用和测试里的替身不变。
 - **包之间用相对路径互相引用。** 小程序的快照保持与 `packages/` 相同的目录结构，不需要额外的解析配置。
 - **同步到小程序。** 小程序仓库运行 `npm run sync:shared`，把相邻 Web 仓库的共享包复制到 `vendor/shared/` 并重新打包，同时记录 Web 的提交号和各包的校验值。上传前的检查会重新打包并与已提交的产物比较。

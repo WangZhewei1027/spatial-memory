@@ -10,6 +10,15 @@ const compat = new FlatCompat({
   baseDirectory: __dirname,
 });
 
+// 共享运行时不能直接使用的对象；宿主在启动时或打包时提供对应能力。
+const SHARED_RUNTIME_PLATFORM_GLOBALS = [
+  ...["wx", "getApp", "getCurrentPages", "Page", "Component", "App", "Behavior", "requirePlugin"].map(name => ({ name, message: "共享运行时不直接使用微信对象；由宿主传入平台能力。" })),
+  ...["window", "document", "navigator", "location", "self", "globalThis", "global", "localStorage", "sessionStorage", "fetch", "XMLHttpRequest", "WebSocket", "Worker", "Image", "Audio", "HTMLElement", "requestAnimationFrame", "cancelAnimationFrame"].map(name => ({ name, message: "共享运行时不直接使用浏览器对象；由宿主传入平台能力。" })),
+];
+const SHARED_RUNTIME_NODE_GLOBALS = [
+  ...["process", "Buffer", "require", "module", "__dirname"].map(name => ({ name, message: "共享运行时是 ES 模块，不使用 Node 对象。" })),
+];
+
 const eslintConfig = [
   {
     ignores: [
@@ -105,20 +114,28 @@ const eslintConfig = [
     },
   },
   {
-    files: ["packages/scene-player/**/*.js", "packages/ar-runtime/**/*.js", "packages/ar-features/**/*.{js,ts}", "packages/ar-data/**/*.ts"],
+    files: ["packages/scene-player/**/*.js", "packages/ar-runtime/**/*.js", "packages/ar-data/**/*.ts"],
     rules: {
       // 共享运行时在微信小程序、手机网页和 iOS 的 WKWebView 中运行；平台能力由宿主传入（见 docs/adr/0004）。
-      "no-restricted-globals": ["error",
-        ...["wx", "getApp", "getCurrentPages", "Page", "Component", "App", "Behavior", "requirePlugin"].map(name => ({ name, message: "共享运行时不直接使用微信对象；由宿主传入平台能力。" })),
-        ...["window", "document", "navigator", "location", "self", "globalThis", "global", "localStorage", "sessionStorage", "fetch", "XMLHttpRequest", "WebSocket", "Worker", "Image", "Audio", "HTMLElement", "requestAnimationFrame", "cancelAnimationFrame"].map(name => ({ name, message: "共享运行时不直接使用浏览器对象；由宿主传入平台能力。" })),
-        ...["process", "Buffer", "require", "module", "__dirname"].map(name => ({ name, message: "共享运行时是 ES 模块，不使用 Node 对象。" })),
-      ],
+      "no-restricted-globals": ["error", ...SHARED_RUNTIME_PLATFORM_GLOBALS, ...SHARED_RUNTIME_NODE_GLOBALS],
       "no-eval": "error",
       "no-new-func": "error",
     },
   },
   {
-    files: ["packages/ar-data/**/*.ts", "packages/ar-features/**/*.ts"],
+    // ar-features 沿用小程序的 CommonJS 写法，文件原样分发回小程序；平台能力写成 require("#host/…")。
+    files: ["packages/ar-features/**/*.js"],
+    rules: {
+      "no-restricted-globals": ["error", ...SHARED_RUNTIME_PLATFORM_GLOBALS],
+      "@typescript-eslint/no-require-imports": "off",
+      // 这里的 `module` 是活动图层模块的局部变量，不是 Next 的模块对象。
+      "@next/next/no-assign-module-variable": "off",
+      "no-eval": "error",
+      "no-new-func": "error",
+    },
+  },
+  {
+    files: ["packages/ar-data/**/*.ts"],
     rules: {
       // 服务器的回答在运行时逐项检查后才使用；这些代码来自小程序，`any` 标在检查之前的值上。
       "@typescript-eslint/no-explicit-any": "off",
