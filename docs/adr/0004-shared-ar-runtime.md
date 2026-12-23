@@ -21,7 +21,8 @@ date: 2026-12-23
    | `scene-lighting` | 灯光、文字贴图 | three |
    | `scene-player` | 模型、图片、文字、音视频的显示规则和整场播放 | 上面两个 |
    | `ar-runtime` | 相机画面、姿态、渲染层、帧循环 | `scene-player` |
-   | `ar-features` | 图像识别、普通素材、后端请求和各活动 | `ar-runtime` |
+   | `ar-data` | 后端请求、扫码参数、错误上报、活动列表和各活动的状态 | 无 |
+   | `ar-features` | 图像识别、普通素材、特效和各活动在 AR 里的图层 | `ar-runtime`、`ar-data` |
    | `mobile-ui` | 手机网页和 iOS 的 React 界面 | `ar-features` |
 
 4. **共享包不直接使用平台对象。** `wx`、`window`、`document`、`fetch`、`Page`、`Component` 由 ESLint 禁止。相机会话、文件、网络、音视频解码、定位、存储等能力由宿主在启动时传入。
@@ -31,6 +32,9 @@ date: 2026-12-23
 
 ## 实现与后续维护的约束
 
+- **不含 Three 的代码单独成包（2026-12-24 补充）。** 入口页、"我的"页等 AR 以外的页面也要发请求和读活动状态，但不应加载 Three。`ar-data` 因此不依赖 Three，在小程序里单独打成 `lib/shared/vendor/ar-data.js`；`ar-features` 需要它时引用这一个文件，状态只有一份。
+- **`ar-data` 和 `ar-features` 可以用 TypeScript。** 这部分代码来自小程序的 `.ts` 文件，原样保留类型比另写一份声明文件可靠；各端都用 esbuild 或 Next 打包，不需要预先编译。早先的四个包保持 JavaScript 加 `index.d.ts`。
+- **有状态的模块是工厂函数。** `createBackend(host)`、`createErrorReporter(host)`、`createActivityDiscovery(host)` 等由宿主传入请求、存储、定位和相邻模块，返回一组函数。小程序在原路径上保留一个薄文件完成这一步，页面的引用和测试里的替身不变。
 - **包之间用相对路径互相引用。** 小程序的快照保持与 `packages/` 相同的目录结构，不需要额外的解析配置。
 - **同步到小程序。** 小程序仓库运行 `npm run sync:shared`，把相邻 Web 仓库的共享包复制到 `vendor/shared/` 并重新打包，同时记录 Web 的提交号和各包的校验值。上传前的检查会重新打包并与已提交的产物比较。
 - **验证。** 小程序仓库的 `npm test` 运行在打包产物上，是共享运行时的验收测试。修改共享包后，还要运行本仓库的 `test:cross-runtime`。

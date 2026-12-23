@@ -1,0 +1,12 @@
+{
+  "name": "@spatial-memory/ar-data",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Backend requests and the state they fill, shared by every AR player. No Three, so pages outside AR can load it",
+  "type": "module",
+  "main": "index.ts",
+  "types": "index.ts",
+  "exports": { ".": "./index.ts", "./*": "./*.ts" },
+  "files": ["*.ts", "activities/*.ts", "danmaku/*.ts", "shop/*.ts", "forest/*.ts"],
+  "sideEffects": false
+}

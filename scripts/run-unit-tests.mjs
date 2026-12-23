@@ -11,6 +11,7 @@ const tests = [
   "test-activity-presentation.ts",
   "test-activity-input.ts",
   "test-activity-kinds.ts",
+  "test-ar-data.ts",
   "test-content-model-contracts.ts",
   "test-content-model-resource-presentation.ts",
   "test-content-model-url-resources.ts",

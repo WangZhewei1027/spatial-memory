@@ -105,7 +105,7 @@ const eslintConfig = [
     },
   },
   {
-    files: ["packages/scene-player/**/*.js", "packages/ar-runtime/**/*.js", "packages/ar-features/**/*.js"],
+    files: ["packages/scene-player/**/*.js", "packages/ar-runtime/**/*.js", "packages/ar-features/**/*.{js,ts}", "packages/ar-data/**/*.ts"],
     rules: {
       // 共享运行时在微信小程序、手机网页和 iOS 的 WKWebView 中运行；平台能力由宿主传入（见 docs/adr/0004）。
       "no-restricted-globals": ["error",
@@ -115,6 +115,13 @@ const eslintConfig = [
       ],
       "no-eval": "error",
       "no-new-func": "error",
+    },
+  },
+  {
+    files: ["packages/ar-data/**/*.ts", "packages/ar-features/**/*.ts"],
+    rules: {
+      // 服务器的回答在运行时逐项检查后才使用；这些代码来自小程序，`any` 标在检查之前的值上。
+      "@typescript-eslint/no-explicit-any": "off",
     },
   },
 ];
