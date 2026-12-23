@@ -57,13 +57,14 @@ owns native decoding and cleanup in `lib/scene-runtime/media*`; updating the clo
 alone is not a player upgrade. Deploy the matching mini-program before enabling these
 features for existing mobile clients. Legacy model scenes retain schema 4/5 and sampling.
 
-Update the mini-program snapshot from the Web repository:
+Update the mini-program snapshot after committing a change here. The command copies
+every shared package, rebuilds the mini program's bundles and records this
+repository's commit ([ADR 0004](../../docs/adr/0004-shared-ar-runtime.md)):
 
 ```sh
-npm pack ./packages/scene-core --pack-destination ../spatial-memory-mini-program/vendor
 cd ../spatial-memory-mini-program
-npm install --ignore-scripts ./vendor/spatial-memory-scene-core-2.7.0.tgz
-npm run build:scene-core
+npm run sync:shared
+npm test
 npm run test:scene-memory
 ```
 

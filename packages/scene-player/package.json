@@ -1,0 +1,13 @@
+{
+  "name": "@spatial-memory/scene-player",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Three.js display rules shared by the Scene Editor and every AR player",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
+  "files": ["*.js", "*.d.ts", "README.md"],
+  "sideEffects": false,
+  "peerDependencies": { "three": "0.183.2" }
+}

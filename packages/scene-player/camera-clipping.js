@@ -1,7 +1,7 @@
-import { Box3, Vector3, type Object3D, type PerspectiveCamera } from 'three';
+import { Box3, Vector3 } from 'three';
 
-/** Include the current world bounds, including animated groups and model geometry. */
-export function sceneFarPlane(camera: PerspectiveCamera, content: Object3D, minimum = 100, reference?: Object3D): number {
+/** A far plane that includes the current world bounds, animated groups included. */
+export function sceneFarPlane(camera, content, minimum = 100, reference) {
   const bounds = new Box3().setFromObject(content);
   if (reference) bounds.expandByObject(reference);
   if (bounds.isEmpty()) return minimum;
@@ -10,8 +10,8 @@ export function sceneFarPlane(camera: PerspectiveCamera, content: Object3D, mini
   return Number.isFinite(far) ? Math.max(minimum, far, camera.near * 2) : Math.max(minimum, camera.far);
 }
 
-export function updateCameraClipping(camera: PerspectiveCamera, content: Object3D, reference?: Object3D): void {
-  const far = sceneFarPlane(camera, content, 100, reference);
+export function updateCameraClipping(camera, content, reference, minimum = 100) {
+  const far = sceneFarPlane(camera, content, minimum, reference);
   if (far === camera.far) return;
   camera.far = far;
   camera.updateProjectionMatrix();

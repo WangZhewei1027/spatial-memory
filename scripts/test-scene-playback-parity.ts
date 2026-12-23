@@ -6,7 +6,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createSceneCore } from '@spatial-memory/scene-core';
 import type { CompositionContent, CompositionInstance, TransformChannel } from '../lib/scene/protocol';
 import { Editor } from '../vendor/three-editor';
-import { EditorModels, groundPivot } from '../app/manage/scenes/components/three-editor/models';
+import { EditorModels } from '../app/manage/scenes/components/three-editor/models';
+import { groundPivot } from '../packages/scene-player';
 import { ModelPool } from '../app/manage/scenes/components/three-editor/model-pool';
 import type { ThreeViewportProps } from '../app/manage/scenes/components/three-editor/types';
 

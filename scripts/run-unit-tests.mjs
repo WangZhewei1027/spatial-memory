@@ -20,6 +20,7 @@ const tests = [
   "test-content-model-legacy-animations.ts",
   "test-scene-core.ts",
   "test-scene-lighting.ts",
+  "test-scene-player.ts",
   "test-scene-placement.ts",
   "test-scene-authoring.ts",
   "test-scene-unbounded.ts",

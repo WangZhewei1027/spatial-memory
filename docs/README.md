@@ -49,6 +49,7 @@
 ## 架构决策 · `adr/`
 
 - [0001 活动独立于素材](adr/0001-independent-activities.md) 记录活动、地图投放与参与记录的关系。按后续修订，一个活动在同一时间最多关联一个地图合集。
+- [0004 AR 与渲染逻辑放在共享包](adr/0004-shared-ar-runtime.md) 规定逻辑和 Three.js 渲染写在 `packages/`，小程序、手机网页和 iOS 共用；界面分端维护。
 - [0002 识别目标自带唯一坐标](adr/0002-recognition-target-locations.md) 确定坐标归属。其中的地图关联规则已由 [0003 内容直接挂载团队识别目标](adr/0003-mount-team-recognition-targets.md) 取代。
 
 ## Agent 工作流 · `agents/`

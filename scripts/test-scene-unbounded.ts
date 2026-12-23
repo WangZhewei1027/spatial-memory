@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera } from 'three';
-import { sceneFarPlane, updateCameraClipping } from '../app/manage/scenes/components/three-editor/camera-clipping';
+import { sceneFarPlane, updateCameraClipping } from '../packages/scene-player';
 import { fitSpan, gridSteps } from '../app/manage/scenes/components/timeline-scale';
 import { roundTime } from '../lib/scene/transform-authoring';
 import { trackRows } from '../lib/scene/hierarchy-authoring';

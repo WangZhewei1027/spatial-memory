@@ -1,30 +1,18 @@
-import { AnimationMixer, Box3, Group, LoopOnce, Mesh, PerspectiveCamera, Vector3, type AnimationAction, type AnimationClip, type Material, type Object3D } from 'three';
+import { AnimationMixer, Group, PerspectiveCamera, Vector3, type AnimationAction, type AnimationClip, type Object3D } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { applyTransform, clipTime, mediaPreloadIds, samplePresentation, sampleSpatialAudio } from '@spatial-memory/scene-core';
 import type { Editor } from '@/vendor/three-editor';
 import type { CompositionGroup, CompositionInstance } from '@/lib/scene/protocol';
 import { hiddenNodeIds } from '@/lib/scene/visibility';
-import { ModelPool, disposeModel } from './model-pool';
+import { applyOpacity, disposeTree, groundPivot, isolateMaterials, materialRecord, selectClip, startClip, type MaterialRecord } from '@/packages/scene-player';
+import { ModelPool } from './model-pool';
 import { registerInstance } from './transform-bridge';
 import type { ThreeViewportProps } from './types';
 import { resourceSurface, textSurface, type SceneSurface } from './surfaces';
 import { configurePreviewCamera } from './spatial-reference';
 import { SpatialAudioMixer } from './spatial-audio';
 
-type OpacityMaterial = { material: Material; opacity: number; transparent: boolean; depthWrite: boolean };
-type Entry = { instance: CompositionInstance; url: string; signature: string; release(): void; stop?: () => void; root?: Group; model?: Object3D; surface?: SceneSurface; materials?: OpacityMaterial[]; clips?: AnimationClip[]; mixer?: AnimationMixer; action?: AnimationAction; clip?: AnimationClip; animationKey?: string };
-/**
- * Imported models often carry an offset pivot (e.g. Sketchfab/FBX exports). Wrap the model so its
- * bounding box's bottom-center sits on the instance origin, outside what the AnimationMixer drives.
- * Same rule as the mini-program's `lib/three-runtime/pivot.js`.
- */
-export function groundPivot(model: Object3D) {
-  const pivot = new Group(); pivot.name = 'pivot';
-  const bounds = new Box3().setFromObject(model);
-  if (!bounds.isEmpty()) pivot.position.set(-(bounds.min.x + bounds.max.x) / 2, -bounds.min.y, -(bounds.min.z + bounds.max.z) / 2);
-  pivot.add(model);
-  return pivot;
-}
+type Entry = { instance: CompositionInstance; url: string; signature: string; release(): void; stop?: () => void; root?: Group; model?: Object3D; surface?: SceneSurface; materials?: MaterialRecord[]; clips?: AnimationClip[]; mixer?: AnimationMixer; action?: AnimationAction; clip?: AnimationClip; animationKey?: string };
 type GroupEntry = { group: CompositionGroup; object: Group; stop(): void };
 export class EditorModels {
   readonly entries = new Map<string, Entry>();
@@ -65,10 +53,10 @@ export class EditorModels {
     if (instance.text) return JSON.stringify(instance.text);
     return `${this.props().resolveResource?.(instance)?.kind ?? 'model'}:${this.props().resolveUrl(instance) ?? ''}`;
   }
-  private mounted(entry: Entry, object: Object3D, materials: Material[], announce = true) {
+  private mounted(entry: Entry, object: Object3D, materials: MaterialRecord[], announce = true) {
     const root = entry.root = new Group();
     root.name = entry.instance.id; registerInstance(root, entry.instance.id); root.add(object);
-    entry.materials = materials.map(material => ({ material, opacity: material.opacity, transparent: material.transparent, depthWrite: material.depthWrite }));
+    entry.materials = materials;
     if (!this.props().session.sample(entry.instance.id)) { this.remove(entry.instance.id); return; }
     entry.stop = this.props().session.observe(entry.instance.id, value => {
       if (!this.dragging(entry.instance.id)) { applyTransform(root, value); if (this.editor.selected === root) this.editor.signals.objectChanged.dispatch(root); }
@@ -107,7 +95,7 @@ export class EditorModels {
       if (instance.text || kind !== 'model') {
         try {
           const created = entry.surface = instance.text ? textSurface(instance.text) : resourceSurface(kind as Exclude<typeof kind, 'model'>, url!, blocked => this.failed(entry, blocked), this.audio);
-          this.mounted(entry, created.object, created.materials, !replaced.has(instance.id));
+          this.mounted(entry, created.object, created.materials.map(materialRecord), !replaced.has(instance.id));
         } catch { this.failed(entry); }
         continue;
       }
@@ -115,11 +103,10 @@ export class EditorModels {
       void handle.ready.then(gltf => {
         if (this.entries.get(instance.id) !== entry) return;
         const model = entry.model = clone(gltf.scene); entry.clips = gltf.animations;
-        // Fades belong to an instance. Geometries/textures stay pooled, materials do not.
-        const materials = new Map<Material, Material>();
-        const independent = (source: Material) => { let result = materials.get(source); if (!result) { result = source.clone(); materials.set(source, result); } return result; };
-        model.traverse(node => { if (node instanceof Mesh) node.material = Array.isArray(node.material) ? node.material.map(independent) : independent(node.material); });
-        this.mounted(entry, groundPivot(model), [...materials.values()]);
+        // Geometry and textures stay with the pool; only this clone's skeletons are its own.
+        model.userData.sharedModel = true;
+        const materials = isolateMaterials(model);
+        this.mounted(entry, groundPivot(model), materials);
         this.props().onClips(instance.id, gltf.animations.map(clip => ({ name: clip.name, duration: clip.duration })), props.resolveResource?.(instance)?.assetId);
       }).catch(() => {
         if (this.entries.get(instance.id) !== entry) return;
@@ -136,11 +123,11 @@ export class EditorModels {
     entry.mixer?.stopAllAction(); entry.mixer?.uncacheRoot(entry.model);
     entry.animationKey = key; entry.mixer = undefined; entry.action = undefined; entry.clip = undefined;
     if (!animation) return;
-    const clip = animation.clipIndex !== undefined ? entry.clips?.[animation.clipIndex] : entry.clips?.find(item => item.name === animation.clipName);
+    // Phones refuse a missing or ambiguous clip, so the editor does not play one either; saving reports it.
+    const clip = selectClip(entry.clips ?? [], animation);
     if (!clip) return;
     const mixer = entry.mixer = new AnimationMixer(entry.model);
-    const action = entry.action = mixer.clipAction(clip); entry.clip = clip;
-    action.setLoop(LoopOnce, 1); action.clampWhenFinished = true; action.play();
+    entry.action = startClip(mixer, clip); entry.clip = clip;
   }
   private present(entry: Entry, preview: boolean) {
     const props = this.props(), { session } = props;
@@ -148,21 +135,15 @@ export class EditorModels {
     const hidden = this.hidden.has(entry.instance.id);
     const ghost = !hidden && !preview && !session.playing && props.selectedId === entry.instance.id && (!presentation.visible || presentation.opacity === 0);
     if (entry.root) entry.root.visible = !hidden && (presentation.visible || ghost) && !(preview && entry.surface?.audioMarker);
-    const opacity = hidden ? 0 : ghost ? 0.2 : presentation.opacity;
-    for (const original of entry.materials ?? []) {
-      const transparent = original.transparent || opacity < 1;
-      if (original.material.transparent !== transparent) { original.material.transparent = transparent; original.material.needsUpdate = true; }
-      original.material.opacity = original.opacity * opacity;
-      original.material.depthWrite = original.depthWrite && opacity === 1;
-    }
+    applyOpacity(entry.materials ?? [], hidden ? 0 : ghost ? 0.2 : presentation.opacity);
   }
   /** A second camera shares the same objects and media clock without replaying or fetching media. */
   withPreviewPresentation(render: () => void) {
     const roots: { root: Group; visible: boolean }[] = [];
-    const materials: OpacityMaterial[] = [];
+    const materials: MaterialRecord[] = [];
     for (const entry of this.entries.values()) {
       if (entry.root) roots.push({ root: entry.root, visible: entry.root.visible });
-      for (const { material } of entry.materials ?? []) materials.push({ material, opacity: material.opacity, transparent: material.transparent, depthWrite: material.depthWrite });
+      for (const { material } of entry.materials ?? []) materials.push(materialRecord(material));
     }
     try {
       for (const entry of this.entries.values()) this.present(entry, true);
@@ -207,7 +188,7 @@ export class EditorModels {
   remove(id: string, preserveSelection = false) {
     const entry = this.entries.get(id); if (!entry) return;
     this.entries.delete(id); entry.stop?.();
-    if (entry.model) { entry.mixer?.stopAllAction(); entry.mixer?.uncacheRoot(entry.model); disposeModel(entry.model); entry.materials?.forEach(({ material }) => material.dispose()); }
+    if (entry.model) { entry.mixer?.stopAllAction(); entry.mixer?.uncacheRoot(entry.model); disposeTree(entry.model); entry.materials?.forEach(({ material }) => material.dispose()); }
     if (entry.root) { if (!preserveSelection && this.editor.selected === entry.root) this.editor.select(null); this.editor.removeObject(entry.root); }
     entry.surface?.dispose();
     entry.release();

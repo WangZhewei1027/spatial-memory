@@ -11,7 +11,7 @@ import type { ThreeViewportProps } from './types';
 import { configurePreviewCamera, createSpatialReference, enterDenseMap } from './spatial-reference';
 import { renderPreviewInset } from './preview-inset';
 import { createVpsReference, type VpsCloud } from './vps-cloud';
-import { updateCameraClipping } from './camera-clipping';
+import { updateCameraClipping } from '@/packages/scene-player';
 
 const SHADING_ZH: Record<string, string> = { solid: '实体', normals: '法线', wireframe: '线框' };
 

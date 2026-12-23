@@ -104,6 +104,19 @@ const eslintConfig = [
       "no-new-func": "error",
     },
   },
+  {
+    files: ["packages/scene-player/**/*.js", "packages/ar-runtime/**/*.js", "packages/ar-features/**/*.js"],
+    rules: {
+      // 共享运行时在微信小程序、手机网页和 iOS 的 WKWebView 中运行；平台能力由宿主传入（见 docs/adr/0004）。
+      "no-restricted-globals": ["error",
+        ...["wx", "getApp", "getCurrentPages", "Page", "Component", "App", "Behavior", "requirePlugin"].map(name => ({ name, message: "共享运行时不直接使用微信对象；由宿主传入平台能力。" })),
+        ...["window", "document", "navigator", "location", "self", "globalThis", "global", "localStorage", "sessionStorage", "fetch", "XMLHttpRequest", "WebSocket", "Worker", "Image", "Audio", "HTMLElement", "requestAnimationFrame", "cancelAnimationFrame"].map(name => ({ name, message: "共享运行时不直接使用浏览器对象；由宿主传入平台能力。" })),
+        ...["process", "Buffer", "require", "module", "__dirname"].map(name => ({ name, message: "共享运行时是 ES 模块，不使用 Node 对象。" })),
+      ],
+      "no-eval": "error",
+      "no-new-func": "error",
+    },
+  },
 ];
 
 export default eslintConfig;

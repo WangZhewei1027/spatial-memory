@@ -3,6 +3,7 @@ import { Box3, Color, Frustum, Matrix4, Mesh, PerspectiveCamera, Vector3, WebGLR
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { createSceneCore, mediaTime, samplePresentation, DEFAULT_SCENE_VIEWER_POSITION } from '@spatial-memory/scene-core';
+import { selectClip } from '../../scene-player/index.js';
 import { Editor } from '../../../vendor/three-editor/Editor.js';
 import { EditorModels } from '../../../app/manage/scenes/components/three-editor/models';
 import { ModelPool } from '../../../app/manage/scenes/components/three-editor/model-pool';
@@ -79,8 +80,8 @@ async function load(input) {
   for (const [id, entry] of models.entries) {
     const selected = entry.instance.animation;
     if (!selected) continue;
-    const matches = selected.clipIndex !== undefined ? [entry.clips?.[selected.clipIndex]].filter(Boolean) : (entry.clips ?? []).filter(clip => clip.name === selected.clipName);
-    if (matches.length !== 1 || !(matches[0].duration > 0)) throw new Error(`Animation clip is missing, ambiguous or empty for ${id}`);
+    const clip = selectClip(entry.clips ?? [], selected);
+    if (!clip || !(clip.duration > 0)) throw new Error(`Animation clip is missing, ambiguous or empty for ${id}`);
   }
   return { loaded: models.entries.size };
 }

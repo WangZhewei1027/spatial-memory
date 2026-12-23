@@ -39,7 +39,8 @@ async function main() {
   await pause();
   const gltf = await fixture(); let geometryDisposals = 0;
   gltf.scene.traverse(node => { const geometry = (node as Mesh).geometry; if (geometry) geometry.addEventListener('dispose', () => geometryDisposals++); });
-  first.release(); second.release(); pendingPool.dispose(); finish(gltf); await second.ready;
+  first.release(); second.release(); pendingPool.dispose(); finish(gltf);
+  await assert.rejects(second.ready, /Viewport has closed/, 'a model that arrives after the viewport closed is never handed out');
   assert.equal(geometryDisposals, 1, 'late GLB must release exactly once'); second.release(); assert.equal(geometryDisposals, 1);
   assert.throws(() => pendingPool.acquire('closed'));
 
