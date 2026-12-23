@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ConsoleNavigation } from "@/components/console-navigation";
 import { isSuperAdmin } from "@/lib/permissions";
+import { ContentErrorState } from "@/app/manage/content";
 
 interface SidebarItem {
   label: string;
@@ -78,10 +79,17 @@ export default function SuperAdminLayout({
   const router = useRouter();
   const [authorized, setAuthorized] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
+  // A dropped connection is not a refusal, so it offers a retry instead of /403.
+  const authorize = useCallback(() => {
+    setLoading(true);
+    setFailed(false);
     fetch("/api/auth/role")
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
+        return res.ok ? res.json() : null;
+      })
       .then((data) => {
         if (!isSuperAdmin(data?.role)) {
           router.replace("/403");
@@ -89,18 +97,20 @@ export default function SuperAdminLayout({
         }
         setAuthorized(true);
       })
-      .catch(() => router.replace("/403"))
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, [router]);
 
+  useEffect(authorize, [authorize]);
+
   const items: SidebarItem[] = [
     {
-      label: t("superAdmin.sidebar.users", "User Management"),
+      label: t("superAdmin.sidebar.users"),
       href: "/super-admin/users",
       icon: Users,
     },
     {
-      label: t("superAdmin.sidebar.organizations", "Organizations"),
+      label: t("superAdmin.sidebar.organizations"),
       href: "/super-admin/organizations",
       icon: Building2,
     },
@@ -110,21 +120,23 @@ export default function SuperAdminLayout({
       icon: Box,
     },
     {
-      label: t("superAdmin.sidebar.errorLogs", "Error Logs"),
+      label: t("superAdmin.sidebar.errorLogs"),
       href: "/super-admin/error-logs",
       icon: AlertTriangle,
     },
     {
-      label: t("superAdmin.sidebar.cleanup", "Cleanup"),
+      label: t("superAdmin.sidebar.cleanup"),
       href: "/super-admin/clean",
       icon: Trash2,
     },
     {
-      label: t("superAdmin.sidebar.settings", "System Settings"),
+      label: t("superAdmin.sidebar.settings"),
       href: "/super-admin/settings",
       icon: Settings,
     },
   ];
+
+  if (failed) return <ContentErrorState headingAs="h2" onRetry={authorize} />;
 
   if (loading || !authorized) {
     return (
@@ -136,14 +148,14 @@ export default function SuperAdminLayout({
 
   return (
     <div className="console-layout h-[calc(100dvh-var(--app-navbar-height))]">
-      <ConsoleNavigation title={t("superAdmin.title", "Super Admin")} icon={Shield}>
+      <ConsoleNavigation title={t("superAdmin.title")} icon={Shield}>
         {(onNavigate) => (
           <div className="space-y-6">
             <SidebarNav items={items} onItemClick={onNavigate} />
             <Button variant="ghost" size="sm" className="w-full justify-start" asChild>
               <Link href="/" onClick={onNavigate}>
                 <ArrowLeft className="size-4" aria-hidden />
-                {t("common.back", "Back")}
+                {t("common.back")}
               </Link>
             </Button>
           </div>

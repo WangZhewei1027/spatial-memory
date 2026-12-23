@@ -1,8 +1,8 @@
-import { getSessionUser } from "@/lib/auth/server";
+import { requireSuperAdmin } from "@/lib/content-model/access.server";
+import { invalid } from "@/lib/content-model/errors";
+import { handleActorRoute, readJsonBody } from "@/lib/content-model/http.server";
+import { isUuid, requireEnum } from "@/lib/content-model/input";
 import { db, sql } from "@/lib/db";
-import { logErrorSafe } from "@/lib/log-error";
-import { isSuperAdmin } from "@/lib/permissions";
-import { getUserContext } from "@/lib/permissions.server";
 import { ASSETS_PREFIX, headObject, listObjects } from "@/lib/storage/oss";
 import { collectProtectedKeys, releaseObjectsIfUnreferenced } from "@/lib/storage/retention.server";
 import { NextResponse } from "next/server";
@@ -25,6 +25,8 @@ const ORPHAN_FILE_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 interface CleanResult {
   orphanedRows: {
     id: string;
+    name: string | null;
+    role: string;
     file_url: string;
     reason: string;
   }[];
@@ -43,7 +45,7 @@ interface CleanResult {
  * placements pin (directly or through their scene revisions) and, as
  * history, versions of assets once granted to it.
  */
-async function workspaceObjects(workspaceId: string): Promise<{ id: string; url: string; key: string; reason: string }[]> {
+async function workspaceObjects(workspaceId: string): Promise<{ id: string; name: string | null; role: string; url: string; key: string; reason: string }[]> {
   const versionIds = sql<string>`(
     select p.asset_id from placement p where p.workspace_id = ${workspaceId}::uuid and p.asset_id is not null
     union
@@ -53,49 +55,28 @@ async function workspaceObjects(workspaceId: string): Promise<{ id: string; url:
   const versions = await db
     .selectFrom("asset as v")
     .innerJoin("asset_resource as r", "r.asset_id", "v.id")
-    .select(["v.id", "r.storage_key", "r.role"])
+    .select(["v.id", "v.name", "r.storage_key", "r.role"])
     .where(sql<boolean>`v.id in ${versionIds}`)
     .where("r.storage_key", "is not", null)
     .orderBy("v.id")
     .execute();
-  const out: { id: string; url: string; key: string; reason: string }[] = [];
+  const out: { id: string; name: string | null; role: string; url: string; key: string; reason: string }[] = [];
   for (const row of versions) {
-    if (row.storage_key) out.push({ id: row.id, url: row.storage_key, key: row.storage_key, reason: `素材的 ${row.role} 文件不存在（不可发布，请编辑素材文件）` });
+    if (row.storage_key) out.push({ id: row.id, name: row.name, role: row.role, url: row.storage_key, key: row.storage_key, reason: `素材的 ${row.role} 文件不存在（不可发布，请编辑素材文件）` });
   }
   return out;
 }
 
 export async function POST(request: Request) {
-  try {
-    // 验证用户权限
-    const user = await getSessionUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "未授权" }, { status: 401 });
-    }
-
-    const { globalRole } = await getUserContext(user.id);
-
-    if (!isSuperAdmin(globalRole)) {
-      await logErrorSafe({
-        method: "POST",
-        path: "/api/admin/clean",
-        status: 403,
-        message: "权限不足: 仅 super_admin 可清理",
-      });
-      return NextResponse.json({ error: "需要管理员权限" }, { status: 403 });
-    }
-
-    // 解析请求体
-    const body = await request.json();
-    const { workspaceId, action } = body;
-    // action: "clean-rows" | "clean-files" | "both"
-
+  return handleActorRoute(request, "/api/admin/clean", async (actor) => {
+    requireSuperAdmin(actor);
+    const { workspaceId, action: requested } = await readJsonBody(request);
+    const action = requireEnum(requested, "action", ["clean-rows", "clean-files", "both"]);
     const wantRows = action === "clean-rows" || action === "both";
     const wantFiles = action === "clean-files" || action === "both";
 
-    if (wantRows && !workspaceId) {
-      return NextResponse.json({ error: "请选择工作空间" }, { status: 400 });
+    if (wantRows && !isUuid(workspaceId)) {
+      throw invalid("请选择地图合集");
     }
 
     const result: CleanResult = {
@@ -109,11 +90,11 @@ export async function POST(request: Request) {
     // 1. 报告文件已不存在的记录（按 workspace；不删行）
     if (wantRows) {
       try {
-        for (const item of await workspaceObjects(workspaceId)) {
+        for (const item of await workspaceObjects(workspaceId as string)) {
           try {
             // headObject 仅在对象确实不存在时返回 null，其余故障抛错
             if ((await headObject(item.key)) === null) {
-              result.orphanedRows.push({ id: item.id, file_url: item.url, reason: item.reason });
+              result.orphanedRows.push({ id: item.id, name: item.name, role: item.role, file_url: item.url, reason: item.reason });
             }
           } catch (headError) {
             // 查询失败 ≠ 文件不存在
@@ -124,7 +105,7 @@ export async function POST(request: Request) {
         }
       } catch (err) {
         result.errors.push(
-          `检查数据库记录时出错: ${err instanceof Error ? err.message : "未知错误"}`,
+          `检查素材文件时出错: ${err instanceof Error ? err.message : "未知错误"}`,
         );
       }
     }
@@ -150,7 +131,7 @@ export async function POST(request: Request) {
         }
 
         const report = await releaseObjectsIfUnreferenced(candidates, {
-          userId: user.id,
+          userId: actor.userId,
           method: "POST",
           path: "/api/admin/clean",
         });
@@ -180,14 +161,5 @@ export async function POST(request: Request) {
         errorsCount: result.errors.length,
       },
     });
-  } catch (error) {
-    console.error("清理操作失败:", error);
-    await logErrorSafe({
-      method: "POST",
-      path: "/api/admin/clean",
-      status: 500,
-      error,
-    });
-    return NextResponse.json({ error: "服务器错误" }, { status: 500 });
-  }
+  });
 }

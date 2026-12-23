@@ -50,7 +50,7 @@ export function MapCenterSection({
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1.5">
           <Label htmlFor="org-lat" className="text-xs text-muted-foreground">
-            {t("superAdmin.orgs.mapCenter.lat", "Latitude")}
+            {t("superAdmin.orgs.mapCenter.lat")}
           </Label>
           <Input
             id="org-lat"
@@ -64,7 +64,7 @@ export function MapCenterSection({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="org-lng" className="text-xs text-muted-foreground">
-            {t("superAdmin.orgs.mapCenter.lng", "Longitude")}
+            {t("superAdmin.orgs.mapCenter.lng")}
           </Label>
           <Input
             id="org-lng"
@@ -81,10 +81,7 @@ export function MapCenterSection({
         <Text as="p" variant="bodySm" tone="subdued">
           {lat && lng
             ? `${lat}, ${lng}`
-            : t(
-                "superAdmin.orgs.mapCenter.incomplete",
-                "Both lat and lng are required",
-              )}
+            : t("superAdmin.orgs.mapCenter.incomplete")}
         </Text>
       )}
     </section>

@@ -43,7 +43,7 @@ function DailyTrend({ daily }: { daily: ErrorLogStats["daily"] }) {
   return (
     <div className="rounded-lg border bg-card px-4 py-3">
       <div className="text-xs text-muted-foreground mb-2">
-        {t("superAdmin.errorLogs.stats.dailyTrend", "Daily trend")}
+        {t("superAdmin.errorLogs.stats.dailyTrend")}
       </div>
       <div className="flex items-end gap-1 h-16">
         {daily.map((d) => (
@@ -67,7 +67,7 @@ function TopPaths({ paths }: { paths: ErrorLogStats["topPaths"] }) {
   return (
     <div className="rounded-lg border bg-card px-4 py-3">
       <div className="text-xs text-muted-foreground mb-2">
-        {t("superAdmin.errorLogs.stats.topPaths", "Top paths")}
+        {t("superAdmin.errorLogs.stats.topPaths")}
       </div>
       <div className="space-y-1.5">
         {paths.map((p) => (
@@ -102,33 +102,33 @@ export function ErrorLogStatsPanel({ total, stats }: Props) {
     <div className="space-y-3 mb-5">
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
         <StatTile
-          label={t("superAdmin.errorLogs.stats.total", "Total")}
+          label={t("superAdmin.errorLogs.stats.total")}
           value={total}
         />
         <StatTile
-          label={t("superAdmin.errorLogs.stats.client", "Client")}
+          label={t("superAdmin.errorLogs.stats.client")}
           value={stats.byScope.client ?? 0}
         />
         <StatTile
-          label={t("superAdmin.errorLogs.stats.api", "API")}
+          label={t("superAdmin.errorLogs.stats.api")}
           value={stats.byScope.api ?? 0}
         />
         <StatTile
-          label={t("superAdmin.errorLogs.stats.server", "Server")}
+          label={t("superAdmin.errorLogs.stats.server")}
           value={stats.byScope.server ?? 0}
         />
         <StatTile
-          label={t("superAdmin.errorLogs.stats.client4xx", "4xx")}
+          label={t("superAdmin.errorLogs.stats.client4xx")}
           value={sc["4xx"]}
           tone="warn"
         />
         <StatTile
-          label={t("superAdmin.errorLogs.stats.client5xx", "5xx")}
+          label={t("superAdmin.errorLogs.stats.client5xx")}
           value={sc["5xx"]}
           tone="danger"
         />
         <StatTile
-          label={t("superAdmin.errorLogs.stats.network", "Network / 0")}
+          label={t("superAdmin.errorLogs.stats.network")}
           value={sc.zero}
         />
       </div>

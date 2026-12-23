@@ -85,9 +85,22 @@
 
 - 默认 `zh`、fallback `en`；en 文本普遍比 zh 长 50–200%，因此：文本容器不定死宽高；截断必须显式（`truncate` + tooltip），禁止静默溢出；带文案的 UI 须 zh/en 各过一遍再算完成。
 - 全部字号 rem，跟随浏览器字号设置缩放。
+- 服务端每次渲染使用独立的 i18n 实例（`components/i18n-provider.tsx`），不得在服务端改动共享实例的语言，否则并发访客会看到对方的语言。
+- `scripts/test-locales.mjs` 检查中英文键一致，且代码引用的键（含 `${labels}.name` 这类拼接）都存在；删除未用键前先运行 `scripts/clean-i18n.py` 预览。
+- 服务端报错保持中文（小程序和 CLI 读取同一响应），浏览器在英文界面用 `lib/errors/server-messages.en.ts` 翻译。新增或修改中文报错时同步该表，`scripts/test-locales.mjs` 会检查遗漏和过期条目。
+- 浏览器标签页标题由 `components/page-title.tsx` 按路由和界面语言生成；打开单个内容的页面用 `usePageTitle(名称)`。页面不再写固定语言的 `metadata.title`。
 - 已知限制：`html lang` 首帧恒为 zh，客户端 hydration 后由 i18n-provider 修正（cacheComponents 下 cookie 读取位置的取舍）。
 
-## 五、协作实践
+## 五、异常与空状态
+
+- 空列表区分三种情况：没有内容（说明下一步，有权限时给出创建按钮）、筛选无结果（给出清除筛选）、没有归档内容。加载失败不能显示成空列表或默认值，须说明失败并提供重试（`ContentErrorState`）。
+- 登录过期时，页面请求收到 401，`SessionExpiredNotice` 统一提示并在新标签页打开登录，当前页的未保存内容保留。业务代码不另弹登录提示。
+- 页面渲染出错由 `components/route-error.tsx` 处理。发布新版本后，旧页面找不到脚本文件时自动刷新一次；一分钟内再次失败则显示错误页，不循环刷新。
+- 产品目前只提供浅色界面，暗色 token 由组件测试覆盖，尚无用户入口。
+
+- 需要确认的操作在原处或 Dialog 中确认，不使用浏览器原生 `confirm()`；默认焦点放在取消按钮上。
+
+## 六、协作实践
 
 - **人**：新人先阅读本文档和现有组件；设计决策变更由实现与规则在同一 PR 中修订。
 - **AI**：AGENTS.md 指向本文档与组件源码；AI 写 UI 前应遵守三区边界与 token 规则，新增例外须先修订规则，不允许静默绕过。

@@ -39,9 +39,9 @@ const groups = [
   {
     title: "home.nav.developers",
     links: [
-      { label: "home.nav.miniappApi", href: `${PROJECT_DOCS}/miniapp-api.md` },
+      { label: "home.nav.miniappApi", href: `${PROJECT_DOCS}/miniapp/miniapp-api.md` },
       { label: "home.nav.cli", href: "https://github.com/WangZhewei1027/spatial-memory-web-cli/blob/main/docs/usage.md" },
-      { label: "home.nav.agent", href: `${PROJECT_DOCS}/scene-agent.md` },
+      { label: "home.nav.agent", href: `${PROJECT_DOCS}/scenes/scene-agent.md` },
     ],
   },
 ];

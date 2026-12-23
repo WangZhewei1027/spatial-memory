@@ -3,6 +3,8 @@ import type { DuplicateContentResult } from "@/lib/content-model/duplicate-contr
 import type { DuplicateTemplateRequest, TemplateCard } from "@/lib/content-model/template-contracts";
 import type { ActivityDto } from "@/lib/activities/contracts";
 import { readUploadEvents, UPLOAD_STREAM_CONTENT_TYPE, type UploadStageListener } from "@/lib/upload/progress";
+import { localizeServerMessage } from "@/lib/errors/server-message";
+import { announceSessionExpired } from "@/lib/errors/session-expired";
 import { notifyContentChange } from "./content-events";
 /**
  * Typed browser client for the content model APIs.
@@ -107,9 +109,10 @@ async function parse<T>(response: Response): Promise<T> {
     // Missing routes return HTML; keep body null so the caller sees code=null.
   }
   if (!response.ok) {
-    if (isApiErrorBody(body)) throw new ContentApiError(body.error, response.status, body.code, body.details);
+    if (response.status === 401) announceSessionExpired();
+    if (isApiErrorBody(body)) throw new ContentApiError(await localizeServerMessage(body.error), response.status, body.code, body.details);
     const message = (body as { error?: unknown } | null)?.error;
-    throw new ContentApiError(typeof message === "string" ? message : `HTTP ${response.status}`, response.status, null);
+    throw new ContentApiError(typeof message === "string" ? await localizeServerMessage(message) : `HTTP ${response.status}`, response.status, null);
   }
   return body as T;
 }
@@ -284,7 +287,7 @@ export async function uploadReceipt(
       if (event.event === "stage") options.onStage?.(event.stage);
       else if (event.event === "error") {
         if (!isApiErrorBody(event.body)) throw new ContentApiError("Invalid upload error", 502, null);
-        throw new ContentApiError(event.body.error, event.status, event.body.code, event.body.details);
+        throw new ContentApiError(await localizeServerMessage(event.body.error), event.status, event.body.code, event.body.details);
       } else { body = event.response; break; }
     }
   } else body = await parse<UploadResponse>(response);

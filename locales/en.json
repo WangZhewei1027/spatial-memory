@@ -4,9 +4,7 @@
   },
   "nav": {
     "home": "Home",
-    "admin": "Admin",
-    "upload": "Upload",
-    "manage": "Manage"
+    "upload": "Upload"
   },
   "common": {
     "saving": "Saving…",
@@ -42,21 +40,22 @@
     "centerHint": "Click the map to set the center, then save your changes."
   },
   "workspace": {
-    "selectPlaceholder": "Select collection...",
-    "allWorkspaces": "All collections",
     "qrButton": "Show QR Code",
     "qrTitle": "Scan to enter mini-program",
-    "qrLoading": "Generating...",
-    "qrError": "Failed to load QR code",
-    "noAssigned": "No collection"
+    "qrError": "Failed to load QR code"
   },
   "invite": {
     "title": "Team Invitation",
     "loading": "Loading invitation…",
-    "invalid": "This invitation is invalid or has expired",
     "joinPrompt": "You are invited to join \"{{name}}\"",
     "joining": "Joining…",
-    "joinedRedirect": "Joined, redirecting…"
+    "joinedRedirect": "Joined, redirecting…",
+    "reasons": {
+      "invalid": "This invitation doesn’t exist or no longer works. Ask for a new link.",
+      "revoked": "This invitation was withdrawn. Ask for a new link.",
+      "expired": "This invitation has expired. Ask for a new link."
+    },
+    "failed": "Couldn’t join the team. Check your connection and try again."
   },
   "errors": {
     "network": "Network error, please try again later",
@@ -66,28 +65,11 @@
       "message": "Sorry, you don't have permission to access this page.",
       "contact": "If you believe this is a mistake, please contact an administrator.",
       "goBack": "Go Back"
-    }
-  },
-  "assetFields": {
-    "anchor": {
-      "name": "Matching Point Name",
-      "description": "Matching Point Description (Optional)",
-      "namePlaceholder": "Enter matching point name",
-      "descriptionPlaceholder": "Enter matching point description (optional)"
     },
-    "text": {
-      "content": "Text Content",
-      "contentPlaceholder": "Enter text content"
-    },
-    "model": {
-      "name": "Model Name",
-      "namePlaceholder": "Enter model name",
-      "isHuge": "Large Model"
-    },
-    "scene": {
-      "content": "Scene JSON",
-      "contentPlaceholder": "Paste composition JSON referencing the team's model asset IDs"
-    }
+    "sessionExpired": "Your session has expired",
+    "sessionExpiredHint": "Sign in in a new tab, then come back. Unsaved changes stay on this page.",
+    "signIn": "Sign in",
+    "teamLoad": "Your teams didn’t load. Check your connection and try again"
   },
   "onsite": {
     "title": "Onsite Upload",
@@ -106,16 +88,12 @@
     "textContent": "Text Content",
     "textPlaceholder": "Enter text information to record...",
     "uploadText": "Upload Text",
-    "uploadSuccess": "Upload successful!",
-    "uploadFailed": "Upload failed:",
-    "missingInfo": "Missing required information",
-    "cameraPrompt": "open camera",
+    "cameraPrompt": "Take a photo of the site, or choose one from your gallery",
     "startRecording": "Start Recording",
     "stopRecording": "Stop Recording",
     "recording": "Recording...",
     "play": "Play",
     "pause": "Pause",
-    "fileName": "File Name",
     "fileSize": "File Size",
     "audioTitle": "Audio Title",
     "audioTitlePlaceholder": "Enter audio title (optional)...",
@@ -126,7 +104,6 @@
     "imageDescription": "Image Description",
     "imageDescriptionPlaceholder": "Enter image description (optional)...",
     "microphoneError": "Unable to access microphone. Please check your permission settings.",
-    "pleaseLogin": "Please login first",
     "imageCompressionNote": "Images are automatically compressed on the server after upload",
     "browserNotSupported": "Browser does not support audio recording",
     "tags": {
@@ -140,33 +117,18 @@
       "preview": "Preview",
       "creating": "Creating...",
       "noTagsAvailable": "No tags available. Create a new tag to get started.",
-      "selectedCount": "{{count}} tag(s) selected"
+      "selectedCount": "{{count}} tag(s) selected",
+      "chooseCollection": "Choose a map collection to see its tags"
     },
-    "uploadingTo": "Uploading to",
-    "selectWorkspaceFirst": "Please select a specific collection before uploading",
     "selectFromGallery": "Select from Gallery",
-    "readOnly": "You are a read-only member in this team and cannot upload assets"
-  },
-  "manage": {
-    "clickedLocation": {
-      "title": "Clicked Location",
-      "longitude": "Lon",
-      "latitude": "Lat",
-      "height": "Alt",
-      "prompt": "Click on the map to view coordinates..."
+    "gpsErrors": {
+      "unsupported": "This device doesn’t support location",
+      "denied": "Location access is blocked. Allow it in your browser or system settings",
+      "unavailable": "Can’t get your location right now. Try somewhere more open",
+      "timeout": "Location is taking longer than usual. Still trying"
     },
-    "toasts": {
-      "movesSaved": "Saved positions of {{count}} assets"
-    },
-    "mapSelection": {
-      "selectedCount": "{{count}} selected",
-      "copy": "Copy",
-      "delete": "Delete",
-      "cancel": "Cancel",
-      "copied": "Copied {{count}} assets",
-      "deleted": "Deleted {{count}} assets",
-      "deleteFailed": "Failed to delete {{count}} assets"
-    }
+    "recordAgain": "Record again",
+    "photoPreview": "Photo to upload"
   },
   "home": {
     "nav": {
@@ -346,12 +308,6 @@
       "onsite": {
         "title": "Onsite Upload"
       },
-      "manage": {
-        "title": "Asset Management"
-      },
-      "admin": {
-        "title": "Admin Panel"
-      },
       "superAdmin": {
         "title": "Super Admin"
       }
@@ -371,7 +327,6 @@
   "superAdmin": {
     "title": "Super Admin",
     "sidebar": {
-      "section": "Super Admin",
       "users": "User Management",
       "organizations": "Teams",
       "errorLogs": "Error Logs",
@@ -407,7 +362,7 @@
       },
       "deleteDialog": {
         "title": "Delete Team",
-        "description": "Are you sure you want to delete \"{{name}}\"? All workspaces, assets and their files under this team will be deleted as well. This action cannot be undone."
+        "description": "Delete “{{name}}”? All of its map collections, assets, scenes, activities and files will be deleted too. They can’t be recovered."
       },
       "details": "Team Details",
       "saveChanges": "Save Changes",
@@ -416,9 +371,7 @@
       "section": {
         "basicInfo": "Basic Info",
         "mapCenter": "Map Center",
-        "fileTypes": "Allowed File Types",
-        "textAssetStyle": "Text Asset Style (Mini Program)",
-        "miniappConfig": "Mini Program Config"
+        "fileTypes": "Allowed File Types"
       },
       "mapCenter": {
         "lat": "Latitude",
@@ -427,17 +380,6 @@
       },
       "fileTypes": {
         "all": "All"
-      },
-      "textAsset": {
-        "styleDesc": "Controls how text-type assets are displayed in the WeChat Mini Program",
-        "plain_white": "Plain White Text",
-        "dialog_decorated": "Dialog Decorated"
-      },
-      "miniappConfig": {
-        "confetti": "Confetti Effect",
-        "confettiDesc": "Show confetti ribbons in the mini program",
-        "footer": "Watermark Logo",
-        "footerDesc": "Show the watermark logo in the mini program"
       }
     },
     "errorLogs": {
@@ -501,13 +443,13 @@
     },
     "mapScanModel": {
       "title": "Map 3D model",
-      "description": "Control the 3D scan overlay on map collections for each organization. It is off for all organizations by default. Enabling it increases loading time and GPU memory usage.",
-      "effect": "Changes save automatically and take effect when the collection map is reloaded. Mobile devices and archived organizations do not load the model.",
-      "search": "Search by organization name or ID",
-      "loadFailed": "Could not load organization settings. Please try again.",
+      "description": "Control the 3D scan overlay on map collections for each team. It is off for all teams by default. Enabling it increases loading time and GPU memory usage.",
+      "effect": "Changes save automatically and take effect when the collection map is reloaded. Mobile devices and archived teams do not load the model.",
+      "search": "Search by team name or ID",
+      "loadFailed": "Could not load team settings. Please try again.",
       "retry": "Retry",
-      "count": "Enabled for {{enabled}} of {{total}} organizations",
-      "empty": "No organizations found.",
+      "count": "Enabled for {{enabled}} of {{total}} teams",
+      "empty": "No teams found.",
       "archived": "Archived",
       "toggle": "Allow {{name}} to display the map 3D scan model",
       "enabled": "Enabled",
@@ -519,7 +461,6 @@
     "sidebar": {
       "settings": "Settings",
       "members": "Members",
-      "workspaces": "Collections",
       "orgSection": "Team"
     },
     "members": {
@@ -535,8 +476,8 @@
         "description": "Are you sure you want to remove {{name}} from this team?",
         "confirm": "Remove"
       },
-      "searchByEmail": "Search by email or name (≥3 chars)",
-      "searchHint": "Type at least 3 characters to search",
+      "searchByEmail": "Search by name, email or phone",
+      "searchHint": "Type at least 3 characters, or a full 11-digit phone number",
       "invite": {
         "button": "Invite Link",
         "title": "Generate Invite Link",
@@ -551,7 +492,9 @@
         "expiryNever": "Never",
         "generate": "Generate Link",
         "copied": "Link copied"
-      }
+      },
+      "add": "Add",
+      "roleOf": "Role of {{name}}"
     },
     "settings": {
       "title": "Team settings",
@@ -559,11 +502,10 @@
       "selectOrgFirst": "Please select a team first",
       "saved": "Settings saved successfully",
       "dangerZone": "Danger Zone",
-      "deleteWarning": "Deleting a team will remove all associated data. This action cannot be undone.",
+      "deleteWarning": "Only a team without any content can be deleted, and archived content counts. Members lose access, and this can’t be undone.",
       "confirmDelete": "Type \"{{name}}\" to confirm deletion",
       "deleteOrg": "Delete Team",
       "noPermission": "You don't have permission to manage this team's settings",
-      "loadFailed": "Failed to load team info, please refresh",
       "wechatQr": {
         "title": "WeChat QR codes",
         "label": "Mini program version to open",
@@ -598,33 +540,12 @@
         }
       }
     },
-    "workspaces": {
-      "selectOrgFirst": "Please select a team first",
-      "description": "Manage collections under {{name}}"
-    },
     "organization": {
-      "label": "Team",
       "roles": {
         "owner": "Owner",
         "admin": "Admin",
         "member": "Member",
         "viewer": "Viewer"
-      }
-    },
-    "workspace": {
-      "create": "New collection",
-      "noWorkspaces": "No collections",
-      "noWorkspacesHint": "Click the button above to create your first collection",
-      "createdAt": "Created on",
-      "formDialog": {
-        "createTitle": "New collection",
-        "editTitle": "Edit collection",
-        "createDescription": "Create a new map collection",
-        "editDescription": "Change the collection's name and description",
-        "name": "Name",
-        "namePlaceholder": "e.g., Sanlin night tour",
-        "description": "Description",
-        "descriptionPlaceholder": "Optional: describe the collection"
       }
     },
     "users": {
@@ -652,12 +573,10 @@
         "create": "Create",
         "createFailed": "Failed to create user"
       },
-      "workspaceCount": "{{count}} collections",
       "neverSignedIn": "Never signed in",
       "columns": {
         "user": "User",
         "role": "Role",
-        "workspaces": "Collections",
         "lastSignIn": "Last sign-in",
         "registered": "Registered"
       },
@@ -688,53 +607,51 @@
       }
     },
     "clean": {
-      "title": "Resource Cleanup",
-      "description": "Clean up orphaned resources in database and storage",
-      "selectWorkspaceFirst": "Please select a collection first",
-      "confirmMessage": "Are you sure you want to proceed with cleanup?",
-      "willDeleteRows": "- Will delete database records with missing files (current collection)",
-      "willDeleteFiles": "- Will scan the whole bucket and delete orphan files unreferenced by any record (older than 24h)",
-      "irreversible": "This action cannot be undone!"
+      "title": "Cleanup",
+      "description": "Check for missing asset files and remove stored files that nothing uses.",
+      "check": {
+        "title": "Check for missing files",
+        "description": "Checks that every asset file used by a map collection is still there. Nothing is changed.",
+        "team": "Team",
+        "teamPlaceholder": "Choose a team",
+        "map": "Map collection",
+        "mapPlaceholder": "Choose a map collection",
+        "noMaps": "This team has no map collections",
+        "run": "Start check"
+      },
+      "files": {
+        "title": "Remove unused files",
+        "description": "Scans all storage and deletes files that no content uses and that are more than 24 hours old. This covers every team.",
+        "run": "Scan and clean up",
+        "confirmTitle": "Remove unused files for all teams?",
+        "confirm": "Files that no content uses will be deleted. They can’t be recovered."
+      },
+      "loadFailed": "Teams or map collections didn’t load",
+      "idle": "Choose an action. Results appear here.",
+      "result": {
+        "healthy": "Every asset file is in place",
+        "noOrphans": "There are no unused files",
+        "missing_one": "{{count}} asset file is missing",
+        "missing_other": "{{count}} asset files are missing",
+        "missingHint": "Open the asset and upload the file again to fix it.",
+        "unnamed": "Untitled asset",
+        "fileRole": "Missing {{role}} file",
+        "deleted_one": "{{count}} file deleted",
+        "deleted_other": "{{count}} files deleted",
+        "pending_one": "{{count}} unused file found",
+        "pending_other": "{{count}} unused files found",
+        "pendingHint": "File deletion is turned off on this server, so nothing was deleted.",
+        "errors_one": "{{count}} item wasn’t finished",
+        "errors_other": "{{count}} items weren’t finished"
+      }
     }
   },
   "assetManager": {
-    "title": "Asset List",
-    "showing": "Showing {{filtered}} / Total {{total}} assets",
-    "total": "Total {{count}} assets",
-    "noAssets": "No assets",
-    "loading": "Loading...",
-    "noMatchingAssets": "No assets match the filter criteria",
-    "refresh": "Refresh",
-    "viewCompact": "Switch to compact view",
-    "viewDetailed": "Switch to detailed view",
-    "select": {
-      "enterSelectMode": "Select multiple",
-      "selectedCount": "{{count}} selected",
-      "selectAll": "Select all",
-      "deselectAll": "Deselect all",
-      "deleteSelected": "Delete ({{count}})",
-      "deleting": "Deleting...",
-      "cancel": "Cancel"
-    },
-    "fetchTagsFailed": "Failed to fetch tags:",
-    "fetchAssetsFailed": "Failed to fetch assets:",
-    "updateAssetFailed": "Failed to update asset",
-    "deleteAssetFailed": "Failed to delete asset",
-    "unnamed": "Unnamed file",
-    "duration": "Duration:",
-    "focusOnMap": "Focus on map",
     "tagFilter": {
       "title": "Tag Filter",
       "selectTags": "Select Tags",
       "clear": "Clear",
       "noTags": "No tags"
-    },
-    "userFilter": {
-      "title": "Creator",
-      "selectUsers": "Select Creator",
-      "clear": "Clear",
-      "noCreators": "No creators",
-      "unnamed": "Unnamed user"
     },
     "fileTypeFilter": {
       "title": "Type",
@@ -752,69 +669,18 @@
         "model": "3D Model",
         "scene": "Scene"
       }
-    },
-    "editActions": {
-      "edit": "Edit",
-      "cancel": "Cancel",
-      "save": "Save",
-      "saving": "Saving..."
     }
   },
   "upload": {
-    "title": "Upload Asset",
-    "selectWorkspace": "Please select a collection first",
-    "pleaseLogin": "Please login first",
-    "anchorRequiresLocation": "Matching Point must have a location",
-    "anchorRequiresName": "Matching Point must have a name",
-    "enterLink": "Please enter a link address",
-    "enterText": "Please enter text content",
-    "selectFile": "Please select a file",
-    "uploadFailed": "Upload failed:",
-    "fileProcessingFailed": "File processing failed:",
-    "uploading": "Uploading...",
-    "uploadButton": "Upload",
     "fileDropzone": {
       "dropActive": "Release to upload file",
       "dropInactive": "Drag file here or click to select",
       "supports": "Supports: {{accept}}",
       "removeFile": "Remove file",
       "fileSize": "{{size}} MB"
-    },
-    "fields": {
-      "linkAddress": "Link Address",
-      "linkPlaceholder": "https://example.com",
-      "textContent": "Text Content",
-      "textPlaceholder": "Enter text content...",
-      "anchorName": "Matching Point Name",
-      "anchorNameRequired": "*",
-      "anchorNamePlaceholder": "Enter matching point name (required)",
-      "anchorDescription": "Matching Point Description (Optional)",
-      "anchorDescPlaceholder": "Enter matching point description (optional)...",
-      "anchorNote": "A matching point needs a name, location and one reference image. Other assets can be attached here.",
-      "shopName": "Shop Name",
-      "shopNamePlaceholder": "Enter shop name (optional)",
-      "shopDescription": "Shop Description",
-      "shopDescPlaceholder": "Enter shop description (optional)...",
-      "shopCheckinPhoto": "Check-in Proof Photo (Optional)",
-      "videoTooLarge": "Video file must be under 3 MB",
-      "modelTooLarge": "Model file must be under 3 MB",
-      "modelName": "Model Name",
-      "modelNamePlaceholder": "Enter model name (optional)",
-      "select": "Select {{type}}"
-    },
-    "location": {
-      "source": "Coordinate Source",
-      "exifGPS": "Image GPS location",
-      "manualClick": "Picked on map",
-      "clickMapHint": "No location selected yet — click on the map to pick coordinates"
     }
   },
   "linkAsset": {
-    "fields": {
-      "source": "Link source",
-      "placeholder": "Paste a web URL, Figma share link, or complete iframe code",
-      "hint": "Supports http/https URLs, Figma share links, and iframe code. Only src is extracted; pasted code is never executed."
-    },
     "preview": {
       "loading": "Loading link preview…",
       "openOriginal": "Open original",
@@ -827,9 +693,7 @@
       "invalidUrl": "The link format is invalid. Check it and try again.",
       "unsupportedProtocol": "Only http or https links are supported. Protocols such as javascript are not allowed.",
       "embedBlocked": "This website refused to load or does not allow iframe previews.",
-      "loadTimeout": "The link preview timed out. The destination may be inaccessible.",
-      "invalidStoredUrl": "This link asset has an invalid saved address. Edit it to enter a new one.",
-      "unsupportedClient": "Link previews are not supported in this client. Open it on the web."
+      "loadTimeout": "The link preview timed out. The destination may be inaccessible."
     }
   },
   "fileTypes": {
@@ -844,46 +708,6 @@
     "scene": "Scene"
   },
   "assetEditor": {
-    "title": "Asset Editor",
-    "selectAsset": "Select an asset to edit",
-    "deleteConfirm": "Confirm Delete",
-    "deleteWarning": "Are you sure you want to delete this asset? This action cannot be undone.",
-    "deleteFailed": "Delete failed, please try again",
-    "saveFailed": "Save failed, please try again",
-    "deleting": "Deleting...",
-    "saving": "Saving...",
-    "unnamed": "Unnamed file",
-    "shop": {
-      "checkinPhoto": "Check-in Proof Photo",
-      "checkinNone": "No check-in photo yet",
-      "checkinDropHint": "Drag image here or click to select",
-      "checkinReplace": "Click or drag to replace photo"
-    },
-    "fields": {
-      "name": "Name",
-      "namePlaceholder": "Enter name",
-      "description": "Description",
-      "descriptionPlaceholder": "Enter description",
-      "noDescription": "No description",
-      "textContent": "Text Content",
-      "textContentPlaceholder": "Enter text content",
-      "noContent": "No content",
-      "location": "Location Info",
-      "longitude": "Longitude",
-      "latitude": "Latitude",
-      "height": "Height(m)",
-      "gpsSource": "Source:",
-      "metadata": "Full Metadata",
-      "assetId": "ID:",
-      "scaleMultiplier": "Scale Multiplier",
-      "scaleMultiplierPlaceholder": "e.g. 1.0 (default), 2.0 to double size",
-      "scaleMultiplierDefault": "1.0 (default)",
-      "textColor": "Text Color",
-      "textColorDefault": "#ffffff (default)",
-      "textSize": "Text Size",
-      "textSizePlaceholder": "e.g. 1.5 (default)",
-      "textSizeDefault": "1.5 (default)"
-    },
     "preview": {
       "image": "Image Preview",
       "openImage": "View full screen: {{name}}",
@@ -898,22 +722,13 @@
       "loading": "Loading 3D model...",
       "loadError": "Unable to preview this 3D model"
     },
-    "anchor": {
-      "title": "Associated Matching Point",
-      "none": "Not associated",
-      "unnamed": "Unnamed matching point",
-      "notAssociated": "No associated matching point",
-      "workspaceRequiredHint": "Select a specific collection to link a matching point",
-      "loading": "Loading...",
-      "fetchFailed": "Failed to fetch matching point list:"
-    },
     "tags": {
       "title": "Tags",
       "loading": "Loading...",
       "noTags": "No tags",
-      "loadFailed": "Failed to load tags:",
+      "loadFailed": "Couldn’t load the tags",
       "deleteTag": "Delete Tag",
-      "deleteConfirm": "Are you sure you want to delete this tag?",
+      "deleteConfirm": "Every placement that uses this tag will lose it.",
       "createFailed": "Failed to create tag",
       "updateFailed": "Failed to update tag",
       "deleteFailed": "Failed to delete tag",
@@ -921,7 +736,6 @@
       "selectOrCreate": "Select an option or create one",
       "createOption": "Create \"{{name}}\"",
       "addPlaceholder": "Add tags",
-      "workspaceRequiredHint": "Select a specific collection to edit tags",
       "colorSectionTitle": "Color",
       "customColor": "Custom",
       "noResults": "No tags found",
@@ -936,18 +750,9 @@
         "purple": "Purple",
         "pink": "Pink",
         "red": "Red"
-      }
-    },
-    "sections": {
-      "basics": "Basics",
-      "basicsHint": "Name, description and tags",
-      "preview": "Preview",
-      "placement": "Placement",
-      "placementHint": "Matching Point and geographic location",
-      "appearance": "Appearance",
-      "appearanceHint": "How this asset renders in AR",
-      "advanced": "Advanced",
-      "advancedHint": "Technical metadata"
+      },
+      "removeTag": "Remove tag {{name}}",
+      "editTag": "Edit tag {{name}}"
     }
   },
   "account": {
@@ -969,10 +774,18 @@
     "namePlaceholder": "Enter your name",
     "nameRequired": "Name cannot be empty",
     "saved": "Saved",
-    "loadError": "Failed to load profile",
     "saveError": "Failed to save",
     "phone": "Phone",
-    "phoneHint": "Phone number cannot be changed"
+    "phoneHint": "Phone number cannot be changed",
+    "password": {
+      "title": "Password",
+      "description": "Changing it signs you out on your other devices",
+      "current": "Current password",
+      "submit": "Change password",
+      "saved": "Password changed",
+      "wrong": "The current password is incorrect",
+      "same": "The new password must differ from the current one"
+    }
   },
   "auth": {
     "cli": {
@@ -993,7 +806,6 @@
     "or": "OR",
     "signIn": "Sign in",
     "signUp": "Sign up",
-    "email": "Email",
     "phone": "Phone number",
     "emailOrPhone": "Email / Phone",
     "password": "Password",
@@ -1003,10 +815,6 @@
     "dontHaveAccount": "Don't have an account?",
     "alreadyHaveAccount": "Already have an account?",
     "enterEmailOrPhone": "Enter your email or phone to sign in",
-    "enterEmailAndPassword": "Enter your email and password to sign up",
-    "enterPhoneAndPassword": "Enter your phone number and password to sign up",
-    "emailTab": "Email",
-    "phoneTab": "Phone",
     "sendVerificationCode": "Send verification code",
     "verificationCode": "Verification code",
     "verifyAndSignUp": "Verify and sign up",
@@ -1024,16 +832,10 @@
     "enterPhoneToReset": "Enter your registered phone number to reset your password with an SMS code",
     "passwordResetSuccess": "Password reset successfully! You can now sign in.",
     "loggingIn": "Logging in...",
-    "creatingAccount": "Creating an account...",
     "redirecting": "Signed in, redirecting…",
     "sendingCode": "Sending code…",
     "verifyingCode": "Verifying…",
-    "savingPassword": "Saving…",
-    "saveNewPassword": "Save new password",
     "backToLogin": "Back to sign in",
-    "signUpSuccessTitle": "Sign-up successful",
-    "signUpSuccessDescription": "Check your email to confirm",
-    "signUpSuccessDetail": "Your sign-up has been submitted. Please open the confirmation link in your email before signing in.",
     "errorPageTitle": "Sorry, something went wrong",
     "errorPageDetail": "Error details: {{detail}}",
     "errorPageUnknown": "An unknown error occurred. Please try again or contact an administrator.",
@@ -1044,7 +846,6 @@
       "emailNotConfirmed": "Email not confirmed. Please confirm via the email we sent first",
       "rateLimited": "Too many attempts. Please try again later",
       "weakPassword": "Password is too weak. Use at least 8 characters",
-      "samePassword": "New password must be different from the old one",
       "invalidEmail": "Invalid email address. Please check your input",
       "sessionExpired": "Your session has expired. Please try again",
       "unknown": "Something went wrong. Please try again later",
@@ -1095,105 +896,25 @@
   "sceneEditor": {
     "heading": "Scene editor",
     "title": "Scene title",
-    "titlePlaceholder": "e.g. Old street performance",
     "titleRequired": "Enter a scene title",
-    "createHint": "Create a blank scene with just a title, then click Edit to arrange it in a new tab.",
-    "importOptional": "Import scene JSON (optional)",
-    "openHint": "Click Edit to arrange models and keyframes and preview in a new tab.",
     "controls": "Scene controls",
-    "models": "Models",
     "saving": "Saving…",
-    "pause": "Pause",
-    "play": "Play",
-    "restart": "Rewind",
-    "loop": "Loop",
-    "arrange": "Arrange",
-    "preview": "Preview",
     "unsaved": "Unsaved",
     "saved": "Saved",
-    "modelAsset": "Model asset",
-    "noModels": "The team has no models yet",
-    "add": "Add instance",
-    "modelsHint": "Use the team's model assets. Up to 8 models and 24 instances; a model can be added more than once.",
-    "empty": "This scene is empty. Add a model to get started.",
-    "remove": "Remove instance",
-    "clip": "Model animation",
-    "noClip": "None (static model)",
-    "loadingModel": "Loading model…",
     "clipStart": "Start time",
     "loading": "Opening scene…",
     "retry": "Retry",
     "missingModel": "A referenced model was deleted or its file is missing. Remove its instances and add an available model.",
     "invalidClip": "A model animation has not loaded or is unavailable. Wait for loading or choose another animation.",
-    "assetLimit": "Use up to 8 models. Remove unused instances first.",
     "modelFailed": "Model loading failed. Select the affected object in Hierarchy and remove it in Inspector to retry.",
-    "timelineHint": "Select a model and edit its transforms on the right. Right-click a property, choose Sequence, then move the playhead and change its value to add keyframes. Rotation uses radians; change duration in the timeline menu.",
-    "emptyHint": "Open Models to add an instance. Animate position, rotation and scale, and select built-in GLB animations.",
-    "units": "1 grid cell = 1 metre · Drag to orbit · Scroll to zoom",
-    "properties": "Placement & tags",
     "fit": "Frame all models",
-    "seek": "Playhead position",
     "back": "Back to assets",
     "undo": "Undo",
     "redo": "Redo",
-    "hierarchy": "Hierarchy",
-    "scene": "Scene",
-    "objects": "Objects",
-    "library": "Model assets",
-    "searchModels": "Search models…",
-    "unnamedModel": "Untitled model",
-    "addNamed": "Add {{name}}",
-    "addModel": "Add to scene",
-    "noResults": "No matching models",
-    "noLibraryModels": "The team has no models yet. Upload a GLB from the workbench first.",
-    "instanceLimit": "24-instance limit reached",
-    "emptyHierarchy": "No scene objects yet",
-    "addFromLibrary": "Add a model from Model assets below.",
-    "inspector": "Inspector",
-    "selectObject": "Select an object",
-    "inspectorHint": "Select a model in the hierarchy, scene or timeline to edit its transforms and animation.",
-    "modelInstance": "3D model instance",
-    "transform": "Transform",
-    "position": "Position",
-    "rotation": "Rotation",
-    "scale": "Scale",
-    "recording": "Recording",
-    "recordHint": "Changes create keyframes at the current time.",
-    "transformHint": "Click a diamond to key a transform. Animated properties record changes at the current time.",
-    "removeGroupKey": "Remove {{group}} keys at current time",
-    "addGroupKey": "Add {{group}} keyframes",
     "animationClip": "Animation clip",
-    "noClips": "This model has no built-in animation. You can still animate its transforms.",
     "noAnimation": "None",
     "clipLoop": "Loop this clip",
-    "removeInstance": "Remove object",
-    "timeline": "Timeline",
-    "record": "Record keyframes",
-    "currentTime": "Current time",
-    "duration": "Duration",
-    "timelineZoom": "Timeline zoom",
-    "tracks": "Tracks",
-    "expandTrack": "Expand {{name}} tracks",
-    "clipAt": "{{name}} · {{time}} seconds",
-    "clipMoveHint": "Drag to move start; ← → move by frame, Shift for larger steps, Esc to cancel",
-    "emptyTimeline": "Add a model to see its position, rotation and scale tracks here.",
-    "panels": "Editor panels",
     "sceneView": "Scene view",
-    "translateTool": "Move",
-    "rotateTool": "Rotate",
-    "scaleTool": "Scale",
-    "grid": "Show grid",
-    "emptyScene": "Start with a model",
-    "emptySceneHint": "Add a model from Model assets on the left, then arrange its movement on the timeline.",
-    "addFirstModel": "Add first model",
-    "orbitHint": "Drag to orbit · Right-drag to pan · Scroll to zoom",
-    "noSelection": "No selection",
-    "unitsShort": "Units: metres",
-    "shortcuts": "W Move · E Rotate · R Scale · F Frame · Space Play",
-    "resizeHierarchy": "Resize hierarchy",
-    "resizeInspector": "Resize inspector",
-    "resizeTimeline": "Resize timeline",
-    "dragModel": "Drag into the scene, or click + to add",
     "dropModel": "Release to place model",
     "dropOnGround": "Drag onto the scene ground",
     "dropUnavailable": "Models cannot be added right now",
@@ -1208,8 +929,7 @@
       "retry": "Retry",
       "reload": "Reload",
       "clearFilters": "Clear filters",
-      "clearSearch": "Clear search",
-      "loadMore": "Load more"
+      "clearSearch": "Clear search"
     },
     "state": {
       "loading": "Loading",
@@ -1225,10 +945,7 @@
       "locationMissing": "No spot set"
     },
     "filter": {
-      "type": "Type",
       "allTypes": "All types",
-      "state": "Status",
-      "origin": "Source",
       "states": {
         "active": "Active",
         "archived": "Archived",
@@ -1245,11 +962,6 @@
       "title": "Usage",
       "summary_one": "{{count}} reference",
       "summary_other": "{{count}} references",
-      "filteredTo_one": "{{count}} reference to v{{number}}",
-      "filteredTo_other": "{{count}} references to v{{number}}",
-      "count_one": "{{count}} use",
-      "count_other": "{{count}} uses",
-      "none": "Unused",
       "kind": {
         "scene": "Scenes",
         "placement": "Map placements",
@@ -1281,8 +993,7 @@
       "noImpact": "Nothing references it right now.",
       "stops": "Stops",
       "stopsBody": "The asset is hidden from pickers and can't be newly referenced, placed or copied into a new draft.",
-      "archiveAction": "Archive",
-      "fileMissingBody": "Scenes using this asset cannot play. Edit its file or ask an administrator to repair storage."
+      "archiveAction": "Archive"
     },
     "detail": {
       "information": "Details",
@@ -1381,7 +1092,6 @@
         "document": "Documents"
       },
       "readOnlyViewer": "You're a viewer on this team: browse and preview, but no uploads or edits.",
-      "readOnlyFrozen": "The team is migrating; content is read-only for now.",
       "readOnlyOther": "You can only view this team's content.",
       "copied": "Copied as “{{name}}”",
       "empty": {
@@ -1435,7 +1145,6 @@
       "title": "Edit asset content",
       "body": "Changes to “{{name}}” update its references in maps and scenes.",
       "save": "Save changes",
-      "liveReferences": "Asset edits update their references in maps and scenes.",
       "openAsset": "Open asset details"
     },
     "library": {
@@ -1542,11 +1251,10 @@
       "all": "All"
     },
     "saving": "Saving…",
-    "save": "Save activity",
     "cancel": "Cancel",
     "search": "Search activities",
     "readOnly": "This team or activity is read-only.",
-    "empty": "No matching activities",
+    "empty": "No activities yet",
     "emptyHint": "Create a Forest Trail, check-in or message activity and link it to a map.",
     "loading": "Loading activities…",
     "settings": "Activity content",
@@ -1561,9 +1269,7 @@
     "sharedSettings": "Manage activity locations, area and rules here. Saved changes take effect on the linked map.",
     "points": "Check-in points",
     "addPoint": "Add check-in point",
-    "pointsHint": "Each shop has one fixed location. Select a check-in point to set its location and edit its content.",
     "noPoints": "Add check-in points, then save the activity.",
-    "pointNumber": "Check-in point {{number}}",
     "pointName": "Check-in point name",
     "pointImage": "Point image",
     "rewardImage": "Check-in reward image",
@@ -1593,7 +1299,6 @@
     "noPlacementsHint": "Choose a map and enable the link to display this activity.",
     "editPlacement": "Change placement status",
     "viewPlacement": "View placement",
-    "openMap": "Open map",
     "wholeMap": "No geographic restriction",
     "localArea": "Within a geographic area",
     "map": "Map collection",
@@ -1605,11 +1310,6 @@
     },
     "unlink": "Unlink",
     "unlinking": "Unlinking…",
-    "placementStates": {
-      "active": "Enabled",
-      "paused": "Paused",
-      "archived": "Unlinked"
-    },
     "longitude": "Longitude",
     "latitude": "Latitude",
     "radius": "Activity radius (m)",
@@ -1630,25 +1330,19 @@
     "unknownPoint": "Historical check-in point",
     "hideRecord": "Hide record",
     "showRecord": "Show record",
-    "back": "Back to activities",
-    "mapHint": "Manage activity links and status on this map. Locations and content are shared by the activity.",
     "manage": "Manage activities",
     "placeExisting": "Link an existing activity",
     "chooseActivity": "Choose an activity",
-    "chooseActivityHint": "Choose an existing activity or create one in the activity library.",
     "moveHint": "Edit locations in Activity content to update the linked map.",
-    "mapSidebarHint": "Activity locations and area are managed in Activity content. This page only manages map links.",
     "recordCount_one": "{{count}} record",
     "recordCount_other": "{{count}} records",
     "locationMapLoading": "Loading map…",
     "locationMapUnavailable": "The map is not ready. Retry, or expand “Enter coordinates” to continue.",
-    "areaCenter": "Activity area center",
     "participationArea": "Participation area",
     "wholeMapSimpleHint": "The activity is available on the linked map. No coordinates needed.",
     "locatedProgress": "{{located}} / {{total}} located",
     "pointLocated": "Location set",
     "pointNeedsLocation": "Location needed",
-    "unlocatedHint": "Points without a location stay in the directory but cannot accept check-ins.",
     "clickInlineMap": "Click the map to set this location.",
     "positionSummary": "Longitude {{longitude}} · Latitude {{latitude}}",
     "preciseLocation": "Enter coordinates",
@@ -1704,7 +1398,8 @@
       "kinds": {
         "all": "All records",
         "tree": "Memory tree",
-        "leaf": "Message"
+        "leaf": "Message",
+        "reported": "Reported"
       },
       "states": {
         "visible": "Visible",
@@ -1718,7 +1413,27 @@
       "setCenter": "Set center on map",
       "pickHint": "Click the map to set the activity center. Select a site to resume editing its location.",
       "starterRemoved": "Saving this zone removes its starter tree and hides the associated messages.",
-      "bufferLabel": "{{zone}} · {{radius}} m"
-    }
+      "bufferLabel": "{{zone}} · {{radius}} m",
+      "reports_one": "{{count}} report",
+      "reports_other": "{{count}} reports"
+    },
+    "emptyViewerHint": "Activities appear here once team members create them.",
+    "archivedEmpty": "No archived activities"
+  },
+  "errorPage": {
+    "title": "Something went wrong",
+    "body": "We’ve logged the problem. Try again, or refresh the page if it keeps happening.",
+    "retry": "Try again",
+    "home": "Go to homepage",
+    "workspace": "Open workspace",
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "The link may have expired, or the content may have moved."
+  },
+  "pageTitles": {
+    "login": "Sign in",
+    "signUp": "Sign up",
+    "forgotPassword": "Reset password",
+    "updatePassword": "Set a new password",
+    "guide": "User guide"
   }
 }

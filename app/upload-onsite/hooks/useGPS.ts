@@ -8,14 +8,17 @@ export interface GPSPosition {
   timestamp: number;
 }
 
+/** Key under `onsite.gpsErrors`. */
+export type GPSError = "unsupported" | "denied" | "unavailable" | "timeout";
+
 export function useGPS() {
   const [gpsPosition, setGpsPosition] = useState<GPSPosition | null>(null);
-  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [gpsError, setGpsError] = useState<GPSError | null>(null);
   const [gpsLoading, setGpsLoading] = useState(true);
 
   useEffect(() => {
     if (!navigator.geolocation) {
-      setGpsError("您的设备不支持GPS定位");
+      setGpsError("unsupported");
       setGpsLoading(false);
       return;
     }
@@ -33,19 +36,11 @@ export function useGPS() {
         setGpsLoading(false);
       },
       (error) => {
-        let errorMessage = "GPS定位失败";
-        switch (error.code) {
-          case error.PERMISSION_DENIED:
-            errorMessage = "GPS定位权限被拒绝，请在设置中允许位置访问";
-            break;
-          case error.POSITION_UNAVAILABLE:
-            errorMessage = "GPS位置信息不可用";
-            break;
-          case error.TIMEOUT:
-            errorMessage = "GPS定位超时";
-            break;
-        }
-        setGpsError(errorMessage);
+        setGpsError(
+          error.code === error.PERMISSION_DENIED ? "denied"
+            : error.code === error.TIMEOUT ? "timeout"
+              : "unavailable",
+        );
         setGpsLoading(false);
       },
       {

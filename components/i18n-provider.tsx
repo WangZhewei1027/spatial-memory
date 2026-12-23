@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { I18nextProvider } from "react-i18next";
 import i18n from "@/lib/i18n/config";
 import {
   LANGUAGE_COOKIE,
@@ -23,12 +24,12 @@ export function I18nProvider({
   lang: Language;
   children: React.ReactNode;
 }) {
-  // useState 初始化器在首帧渲染前同步执行(SSR 与客户端都会走到),
-  // 保证两端首帧用同一语言,避免水合失败
-  useState(() => {
-    if (i18n.language !== lang) {
-      i18n.changeLanguage(lang);
-    }
+  // 首帧渲染前确定语言,保证 SSR 与客户端一致,避免水合失败。
+  // 服务端同时渲染多个访客的页面,每次渲染用自己的实例,不能改动共享实例的语言
+  const [instance] = useState(() => {
+    if (typeof window === "undefined") return i18n.cloneInstance({ lng: lang });
+    if (i18n.language !== lang) i18n.changeLanguage(lang);
+    return i18n;
   });
 
   useEffect(() => {
@@ -45,5 +46,5 @@ export function I18nProvider({
     }
   }, [lang]);
 
-  return <>{children}</>;
+  return <I18nextProvider i18n={instance}>{children}</I18nextProvider>;
 }

@@ -83,6 +83,11 @@ async function main(): Promise<void> {
     organizations: await import("../app/api/organizations/route"),
     organization: await import("../app/api/organizations/[id]/route"),
     tags: await import("../app/api/tags/route"),
+    tag: await import("../app/api/tags/[id]/route"),
+    members: await import("../app/api/organizations/[id]/members/route"),
+    invitations: await import("../app/api/organizations/[id]/invitations/route"),
+    pin: await import("../app/api/organizations/pin/route"),
+    user: await import("../app/api/users/[id]/route"),
     recognitionCandidates: await import("../app/api/miniapp/anchors/candidates/route"),
     recognitionContent: await import("../app/api/miniapp/anchors/content/route"),
     retiredRecognition: await import("../app/api/miniapp/anchors/recognize/route"),
@@ -600,6 +605,99 @@ async function main(): Promise<void> {
         await client.query("update organization set archived_at=null where id=$1", [f.organizations.team]);
         await client.query("update app_config set value=value - $1::text[] where key='map_scan_model_organizations'", [Object.values(f.organizations)]);
       }
+    });
+
+    await check("R12 member roles: permissions, unknown ids and a last owner that survives concurrent demotion", async () => {
+      const team = f.organizations.team;
+      const url = `/api/organizations/${team}/members`;
+      const send = (user: string, method: "POST" | "PATCH", body: unknown) => call(routes.members[method], { user, method, url, params: { id: team }, body });
+      const remove = (user: string, member: string) => call(routes.members.DELETE, { user, method: "DELETE", url: `${url}?member_id=${member}`, params: { id: team } });
+      const list = async () => expect(await call(routes.members.GET, { user: u.owner, url, params: { id: team } }), 200).data as Body[];
+      const memberId = async (user: string) => (await list()).find((row) => row.user_id === user)!.id as string;
+
+      expect(await call(routes.members.GET, { user: u.foreign, url, params: { id: team } }), 403);
+      expect(await call(routes.members.GET, { user: u.owner, url, params: { id: "not-a-uuid" } }), 404, "NOT_FOUND");
+      expect(await send(u.editor, "POST", { user_id: u.foreign }), 403, "FORBIDDEN");
+      expect(await send(u.owner, "POST", { user_id: "nobody" }), 400, "VALIDATION_FAILED");
+      expect(await send(u.owner, "POST", { user_id: f.run }), 404, "NOT_FOUND");
+      expect(await send(u.owner, "POST", { user_id: u.viewer }), 400, "VALIDATION_FAILED");
+      expect(await send(u.manager, "POST", { user_id: u.foreign, role: "owner" }), 403, "FORBIDDEN");
+      expect(await remove(u.owner, f.run), 404, "NOT_FOUND");
+      expect(await remove(u.owner, "bad"), 400, "VALIDATION_FAILED");
+
+      const added = expect(await send(u.owner, "POST", { user_id: u.foreign, role: "owner" }), 201).data;
+      const first = await memberId(u.owner);
+      expect(await send(u.manager, "PATCH", { member_id: first, role: "member" }), 403, "FORBIDDEN");
+      const results = await Promise.all([
+        send(u.owner, "PATCH", { member_id: added.id, role: "member" }),
+        send(u.foreign, "PATCH", { member_id: first, role: "member" }),
+      ]);
+      assert.ok(results.some((result) => result.status === 200), "one demotion succeeds");
+      assert.equal((await list()).filter((row) => row.role === "owner").length, 1, "the team keeps an owner");
+      await client.query("update organization_member set role='owner' where id=$1", [first]);
+      await client.query("delete from organization_member where id=$1", [added.id]);
+      expect(await send(u.owner, "PATCH", { member_id: first, role: "admin" }), 400, "VALIDATION_FAILED");
+      expect(await remove(u.owner, first), 400, "VALIDATION_FAILED");
+    });
+
+    await check("R13 malformed team, invitation, pin and tag input is a 4xx and changes nothing", async () => {
+      const team = f.organizations.team;
+      const params = { id: team };
+      const update = (body: unknown) => call(routes.organization.PUT, { user: u.owner, method: "PUT", url: `/api/organizations/${team}`, params, body });
+      const before = expect(await call(routes.organization.GET, { user: u.owner, url: `/api/organizations/${team}`, params }), 200).data;
+      for (const body of [{ name: "   " }, { name: 7 }, { map_center: { lat: 91, lng: 0 } }, { map_center: "here" }, { allowed_file_types: "model" }, { config: [] }, null])
+        expect(await update(body), 400, "VALIDATION_FAILED");
+      assert.deepEqual(expect(await update({}), 200).data, before);
+      expect(await call(routes.organization.GET, { user: u.owner, url: "/api/organizations/x", params: { id: "x" } }), 404, "NOT_FOUND");
+
+      const invite = (body: unknown, user = u.owner) => call(routes.invitations.POST, { user, method: "POST", url: `/api/organizations/${team}/invitations`, params, body });
+      for (const body of [{ role: "owner" }, { expires_at: "soon" }, { expires_at: "2020-01-01T00:00:00Z" }, { workspace_id: "x" }, { workspace_id: f.workspaces.foreign }])
+        expect(await invite(body), 400, "VALIDATION_FAILED");
+      expect(await invite({}, u.editor), 403, "FORBIDDEN");
+      const link = expect(await invite({ role: "viewer", expires_at: new Date(Date.now() + 86_400_000).toISOString() }), 201).data;
+      assert.ok(link.url.endsWith(`/invite/${link.token}`));
+      const preview = () => call(routes.invitation.GET, { user: null, url: "/api/invitations/token", params: { token: link.token } });
+      assert.equal(expect(await preview(), 200).data.valid, true);
+      expect(await call(routes.invitations.DELETE, { user: u.owner, method: "DELETE", url: `/api/organizations/${team}/invitations?invitation_id=${link.id}`, params }), 200);
+      assert.equal(expect(await preview(), 200).data.reason_code, "revoked");
+      expect(await call(routes.invitation.POST, { user: u.foreign, method: "POST", url: "/api/invitations/token", params: { token: link.token } }), 400, "VALIDATION_FAILED");
+
+      const pin = (body: unknown, user = u.owner) => call(routes.pin.POST, { user, method: "POST", url: "/api/organizations/pin", body });
+      expect(await pin({ organizationId: "x", pinned: true }), 400, "VALIDATION_FAILED");
+      expect(await pin({ organizationId: team, pinned: true }, u.foreign), 403, "FORBIDDEN");
+      expect(await pin({ organizationId: team, pinned: true }), 200);
+      expect(await pin({ organizationId: team, pinned: false }), 200);
+
+      const tag = (body: unknown, user = u.owner) => call(routes.tags.POST, { user, method: "POST", url: "/api/tags", body });
+      for (const body of [{ name: "  ", workspace_id: f.workspaces.a }, { name: 1, workspace_id: f.workspaces.a }, { name: "x", workspace_id: f.workspaces.a, color: "url(x)" }, { name: "x" }])
+        expect(await tag(body), 400, "VALIDATION_FAILED");
+      expect(await tag({ name: "x", workspace_id: f.workspaces.a }, u.viewer), 403);
+      const created = expect(await tag({ name: ` tag ${f.run} `, workspace_id: f.workspaces.a }), 200).tag;
+      assert.equal(created.name, `tag ${f.run}`);
+      expect(await tag({ name: created.name, workspace_id: f.workspaces.a }), 409);
+      const patch = (body: unknown) => call(routes.tag.PATCH, { user: u.owner, method: "PATCH", url: `/api/tags/${created.id}`, params: { id: created.id }, body });
+      expect(await patch({ name: "" }), 400, "VALIDATION_FAILED");
+      assert.equal(expect(await patch({ color: "#0B6E99" }), 200).tag.color, "#0B6E99");
+      assert.ok(expect(await call(routes.tags.GET, { user: u.viewer, url: `/api/tags?organization_id=${team}` }), 200).tags.some((row: Body) => row.id === created.id));
+      expect(await call(routes.tags.GET, { user: u.foreign, url: `/api/tags?organization_id=${team}` }), 403);
+      expect(await call(routes.tag.DELETE, { user: u.owner, method: "DELETE", url: `/api/tags/${created.id}`, params: { id: created.id } }), 200);
+      expect(await call(routes.tag.DELETE, { user: u.owner, method: "DELETE", url: `/api/tags/${created.id}`, params: { id: created.id } }), 404);
+    });
+
+    await check("R14 names and emails are only visible to teammates; account administration needs a super admin", async () => {
+      const { getProfile, resolveUsers, searchUsers, listUsers } = await import("../lib/users.server");
+      const actor = (userId: string, superAdmin = false) => ({ userId, globalRole: superAdmin ? "super_admin" : "user", superAdmin });
+      const seen = async (viewer: string, superAdmin = false) => (await resolveUsers(actor(viewer, superAdmin), [u.owner, u.foreign, "bad"])).map((row) => row.user_id).sort();
+      assert.deepEqual(await seen(u.viewer), [u.owner]);
+      assert.deepEqual(await seen(u.foreign), [u.foreign]);
+      assert.deepEqual(await seen(u.viewer, true), [u.owner, u.foreign].sort());
+      const email = (await client.query("select email from users where user_id=$1", [u.foreign])).rows[0].email as string;
+      assert.deepEqual((await searchUsers(actor(u.owner), f.organizations.team, ` ${email.toUpperCase()} `)).map((row) => row.user_id), [u.foreign], "a typed capital still finds the account");
+      await assert.rejects(searchUsers(actor(u.editor), f.organizations.team, email), { code: "FORBIDDEN" });
+      await assert.rejects(listUsers(actor(u.owner)), { code: "FORBIDDEN" });
+      assert.equal((await getProfile(actor(u.owner))).has_password, false, "an account without a password is not offered a password form");
+      expect(await call(routes.user.PUT, { user: u.owner, method: "PUT", url: `/api/users/${u.editor}`, params: { id: u.editor }, body: { role: "super_admin" } }), 403, "FORBIDDEN");
+      expect(await call(routes.user.DELETE, { user: u.owner, method: "DELETE", url: `/api/users/${u.editor}`, params: { id: u.editor } }), 403, "FORBIDDEN");
     });
 
     await check("R11 super-admin creates teams with zero collections; deletion refuses retained team content", async () => {

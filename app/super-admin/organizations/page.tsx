@@ -10,10 +10,11 @@ import { CreateOrgDialog } from "./components/CreateOrgDialog";
 import { useOrganizations } from "./hooks/useOrganizations";
 import type { OrgData } from "./types";
 import { Text } from "@/components/ui/typography";
+import { ContentErrorState } from "@/app/manage/content";
 
 export default function OrganizationsPage() {
   const { t } = useTranslation();
-  const { organizations, loading, fetchOrgs } = useOrganizations();
+  const { organizations, loading, failed, fetchOrgs } = useOrganizations();
   const [selectedOrg, setSelectedOrg] = useState<OrgData | null>(null);
 
   const handleSelectOrg = (org: OrgData) => {
@@ -44,6 +45,8 @@ export default function OrganizationsPage() {
     );
   }
 
+  if (failed) return <ContentErrorState headingAs="h2" onRetry={() => void fetchOrgs()} />;
+
   return (
     <div className="p-6 lg:p-8">
       {/* Header */}
@@ -53,14 +56,11 @@ export default function OrganizationsPage() {
             <div className="flex items-center gap-3 mb-2">
               <Building2 className="h-7 w-7" />
               <Text as="h1" variant="headingLg" fontWeight="bold">
-                {t("superAdmin.orgs.title", "Organization Management")}
+                {t("superAdmin.orgs.title")}
               </Text>
             </div>
             <p className="text-muted-foreground">
-              {t(
-                "superAdmin.orgs.description",
-                "Manage all organizations and set owners",
-              )}
+              {t("superAdmin.orgs.description")}
             </p>
           </div>
           <div className="flex items-center gap-4">
@@ -68,7 +68,7 @@ export default function OrganizationsPage() {
             <div className="text-right">
               <p className="text-2xl font-bold">{organizations.length}</p>
               <p className="text-sm text-muted-foreground">
-                {t("superAdmin.orgs.totalOrgs", "Total")}
+                {t("superAdmin.orgs.totalOrgs")}
               </p>
             </div>
           </div>
@@ -85,10 +85,7 @@ export default function OrganizationsPage() {
           />
           {!selectedOrg && organizations.length > 0 && (
             <p className="text-sm text-muted-foreground text-center mt-8">
-              {t(
-                "superAdmin.orgs.selectOrgHint",
-                "Click a card to view and edit the organization",
-              )}
+              {t("superAdmin.orgs.selectOrgHint")}
             </p>
           )}
         </div>

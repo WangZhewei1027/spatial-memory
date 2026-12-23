@@ -110,10 +110,10 @@ export function InviteLinkDialog({
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      toast.success(t("admin.members.invite.copied", "链接已复制"));
+      toast.success(t("admin.members.invite.copied"));
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      toast.error(t("common.copyFailed", "复制失败"));
+      toast.error(t("common.copyFailed"));
     }
   };
 
@@ -123,19 +123,16 @@ export function InviteLinkDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Link2 className="h-5 w-5" />
-            {t("admin.members.invite.title", "生成邀请链接")}
+            {t("admin.members.invite.title")}
           </DialogTitle>
           <DialogDescription>
-            {t(
-              "admin.members.invite.description",
-              "分享链接，对方登录后自动加入本组织。",
-            )}
+            {t("admin.members.invite.description")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label>{t("admin.members.invite.role", "角色")}</Label>
+            <Label>{t("admin.members.invite.role")}</Label>
             <Select
               value={role}
               onValueChange={(v) => {
@@ -148,13 +145,13 @@ export function InviteLinkDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="viewer">
-                  {t("admin.organization.roles.viewer", "Viewer")}
+                  {t("admin.organization.roles.viewer")}
                 </SelectItem>
                 <SelectItem value="member">
-                  {t("admin.organization.roles.member", "Member")}
+                  {t("admin.organization.roles.member")}
                 </SelectItem>
                 <SelectItem value="admin">
-                  {t("admin.organization.roles.admin", "Admin")}
+                  {t("admin.organization.roles.admin")}
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -162,7 +159,7 @@ export function InviteLinkDialog({
 
           <div className="space-y-2">
             <Label>
-              {t("admin.members.invite.workspace", "工作区（可选）")}
+              {t("admin.members.invite.workspace")}
             </Label>
             <Select
               value={workspaceId}
@@ -176,7 +173,7 @@ export function InviteLinkDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NO_WORKSPACE}>
-                  {t("admin.members.invite.noWorkspace", "仅加入组织")}
+                  {t("admin.members.invite.noWorkspace")}
                 </SelectItem>
                 {workspaces.map((w) => (
                   <SelectItem key={w.id} value={w.id}>
@@ -188,7 +185,7 @@ export function InviteLinkDialog({
           </div>
 
           <div className="space-y-2">
-            <Label>{t("admin.members.invite.expiry", "有效期")}</Label>
+            <Label>{t("admin.members.invite.expiry")}</Label>
             <Select
               value={expiry}
               onValueChange={(v) => {
@@ -201,16 +198,16 @@ export function InviteLinkDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="1">
-                  {t("admin.members.invite.expiry1d", "1 天")}
+                  {t("admin.members.invite.expiry1d")}
                 </SelectItem>
                 <SelectItem value="7">
-                  {t("admin.members.invite.expiry7d", "7 天")}
+                  {t("admin.members.invite.expiry7d")}
                 </SelectItem>
                 <SelectItem value="30">
-                  {t("admin.members.invite.expiry30d", "30 天")}
+                  {t("admin.members.invite.expiry30d")}
                 </SelectItem>
                 <SelectItem value="never">
-                  {t("admin.members.invite.expiryNever", "永不过期")}
+                  {t("admin.members.invite.expiryNever")}
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -238,7 +235,7 @@ export function InviteLinkDialog({
               ) : (
                 <Link2 className="h-4 w-4 mr-2" />
               )}
-              {t("admin.members.invite.generate", "生成链接")}
+              {t("admin.members.invite.generate")}
             </Button>
           )}
         </div>

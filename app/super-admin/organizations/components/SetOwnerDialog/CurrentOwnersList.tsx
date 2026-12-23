@@ -22,10 +22,10 @@ export function CurrentOwnersList({
 
   return (
     <div className="space-y-2">
-      <Label>{t("superAdmin.orgs.currentOwners", "Current Owners")}</Label>
+      <Label>{t("superAdmin.orgs.currentOwners")}</Label>
       {owners.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {t("superAdmin.orgs.noOwner", "No owner")}
+          {t("superAdmin.orgs.noOwner")}
         </p>
       ) : (
         <div className="space-y-2">
@@ -52,7 +52,7 @@ export function CurrentOwnersList({
                 size="icon"
                 onClick={() => onRemove(owner.id)}
                 disabled={loading}
-                title={t("superAdmin.orgs.demoteToMember", "Demote to member")}
+                title={t("superAdmin.orgs.demoteToMember")}
               >
                 <X className="h-4 w-4" />
               </Button>

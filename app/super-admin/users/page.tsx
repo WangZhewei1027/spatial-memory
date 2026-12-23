@@ -19,10 +19,11 @@ import { DeleteUserDialog } from "./components/DeleteUserDialog";
 import { useUsers } from "./hooks/useUsers";
 import type { UserData } from "./types";
 import { Text } from "@/components/ui/typography";
+import { ContentErrorState } from "@/app/manage/content";
 
 export default function UsersPage() {
   const { t } = useTranslation();
-  const { users, currentUserId, loading, refetch } = useUsers();
+  const { users, currentUserId, loading, failed, refetch } = useUsers();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -60,6 +61,8 @@ export default function UsersPage() {
     );
   }
 
+  if (failed) return <ContentErrorState headingAs="h2" onRetry={() => void refetch()} />;
+
   return (
     <div className="p-6 lg:p-8 max-w-5xl">
       {/* Header */}
@@ -90,7 +93,7 @@ export default function UsersPage() {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("admin.users.searchPlaceholder", "搜索姓名或邮箱")}
+            placeholder={t("admin.users.searchPlaceholder")}
             className="pl-8 h-9"
           />
         </div>
@@ -100,19 +103,19 @@ export default function UsersPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">
-              {t("admin.users.filterAll", "全部角色")}
+              {t("admin.users.filterAll")}
             </SelectItem>
             <SelectItem value="super_admin">
-              {t("admin.users.roles.super_admin", "超级管理员")}
+              {t("admin.users.roles.super_admin")}
             </SelectItem>
             <SelectItem value="user">
-              {t("admin.users.roles.user", "普通用户")}
+              {t("admin.users.roles.user")}
             </SelectItem>
           </SelectContent>
         </Select>
         {filtered.length !== users.length && (
           <span className="text-xs text-muted-foreground tabular-nums">
-            {t("admin.users.matchCount", "{{count}} 条结果", {
+            {t("admin.users.matchCount", {
               count: filtered.length,
             })}
           </span>
@@ -123,7 +126,7 @@ export default function UsersPage() {
           onClick={() => setCreateDialogOpen(true)}
         >
           <UserPlus className="mr-1.5 h-4 w-4" />
-          {t("admin.users.addUser", "新增用户")}
+          {t("admin.users.addUser")}
         </Button>
       </div>
 

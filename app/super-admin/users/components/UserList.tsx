@@ -60,10 +60,10 @@ export function UserList({
       <div className="flex flex-col items-center justify-center text-center rounded-lg border border-dashed py-16">
         <User className="h-10 w-10 text-muted-foreground/40 mb-3" />
         <Text as="h3" variant="bodySm" fontWeight="medium">
-          {t("admin.users.noUsers", "暂无用户")}
+          {t("admin.users.noUsers")}
         </Text>
         <p className="text-xs text-muted-foreground mt-1">
-          {t("admin.users.noUsersHint", "等待用户注册")}
+          {t("admin.users.noUsersHint")}
         </p>
       </div>
     );
@@ -76,16 +76,16 @@ export function UserList({
           <thead>
             <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
               <th className="text-left font-medium px-4 py-2.5">
-                {t("admin.users.columns.user", "用户")}
+                {t("admin.users.columns.user")}
               </th>
               <th className="text-left font-medium px-3 py-2.5">
-                {t("admin.users.columns.role", "角色")}
+                {t("admin.users.columns.role")}
               </th>
               <th className="text-left font-medium px-3 py-2.5 hidden lg:table-cell">
-                {t("admin.users.columns.lastSignIn", "最近登录")}
+                {t("admin.users.columns.lastSignIn")}
               </th>
               <th className="text-left font-medium px-3 py-2.5 hidden xl:table-cell">
-                {t("admin.users.columns.registered", "注册时间")}
+                {t("admin.users.columns.registered")}
               </th>
               <th className="w-10 px-2 py-2.5" />
             </tr>
@@ -109,14 +109,14 @@ export function UserList({
                         <div className="flex items-center gap-1.5">
                           <span className="font-medium truncate">
                             {user.name ||
-                              t("admin.users.unnamed", "未命名用户")}
+                              t("admin.users.unnamed")}
                           </span>
                           {isCurrentUser && (
                             <Badge
                               variant="outline"
                               className="px-1 py-0"
                             >
-                              {t("admin.users.currentUser", "当前")}
+                              {t("admin.users.currentUser")}
                             </Badge>
                           )}
                         </div>
@@ -150,7 +150,7 @@ export function UserList({
                       </span>
                     ) : (
                       <span className="text-muted-foreground/60">
-                        {t("admin.users.neverSignedIn", "从未登录")}
+                        {t("admin.users.neverSignedIn")}
                       </span>
                     )}
                   </td>
@@ -178,7 +178,7 @@ export function UserList({
                           disabled={isCurrentUser}
                         >
                           <UserCog className="h-4 w-4 mr-2" />
-                          {t("admin.users.changeRole", "修改角色")}
+                          {t("admin.users.changeRole")}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => onDelete(user)}
@@ -188,7 +188,7 @@ export function UserList({
                           className="text-destructive focus:text-destructive"
                         >
                           <Trash2 className="h-4 w-4 mr-2" />
-                          {t("admin.users.deleteUser", "删除用户")}
+                          {t("admin.users.deleteUser")}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>

@@ -25,14 +25,14 @@ const withMDX = createMDX({
 });
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["127.0.0.1"],
   // Self-contained server bundle for the Docker image (see Dockerfile).
   output: "standalone",
   // Keep the local development indicator clear of the editor playback controls.
   devIndicators: { position: "bottom-right" },
   // Node-only server deps: keep them out of the bundle (ali-oss lazily requires
-  // optional proxy modules that Turbopack cannot resolve; pg has pg-native;
-  // undici ships wasm and is used for the model keep-alive agent).
-  serverExternalPackages: ["ali-oss", "pg", "nodemailer", "undici", "playwright-core"],
+  // optional proxy modules that Turbopack cannot resolve; pg has pg-native).
+  serverExternalPackages: ["ali-oss", "pg", "nodemailer", "playwright-core"],
   // The model renderer reads these trusted browser modules at runtime; they are
   // not imported into either the Next server bundle or the client application.
   outputFileTracingIncludes: {

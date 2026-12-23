@@ -188,6 +188,7 @@ try {
     await copy.click();
     await page.getByText("Retry copy", { exact: true }).waitFor();
     await teamTab.click();
+    await page.waitForFunction(id => document.getElementById(id)?.getAttribute("aria-selected") === "true", await teamTab.getAttribute("id"));
     assert.equal(await search.inputValue(), "Fixture");
     await page.goBack();
     await copy.waitFor();

@@ -1,39 +1,8 @@
-import { NextResponse, connection } from "next/server";
-import { db } from "@/lib/db";
-import { getSessionUser } from "@/lib/auth/server";
-import { logErrorSafe } from "@/lib/log-error";
+import { connection, NextResponse } from "next/server";
+import { handleActorRoute } from "@/lib/content-model/http.server";
 
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
-  try {
-    const user = await getSessionUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "未授权" }, { status: 401 });
-    }
-
-    const userData = await db
-      .selectFrom("users")
-      .select(["user_id", "role"])
-      .where("user_id", "=", user.id)
-      .executeTakeFirst();
-
-    if (!userData) {
-      return NextResponse.json({ error: "用户不存在" }, { status: 404 });
-    }
-
-    return NextResponse.json({
-      userId: userData.user_id,
-      role: userData.role,
-    });
-  } catch (error) {
-    console.error("获取用户角色失败:", error);
-    await logErrorSafe({
-      method: "GET",
-      path: "/api/auth/role",
-      status: 500,
-      error,
-    });
-    return NextResponse.json({ error: "获取用户角色失败" }, { status: 500 });
-  }
+  return handleActorRoute(request, "/api/auth/role", async (actor) =>
+    NextResponse.json({ userId: actor.userId, role: actor.globalRole }, { headers: { "Cache-Control": "no-store" } }));
 }

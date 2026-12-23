@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { useManageStore } from "@/app/manage/store";
 import { isSuperAdmin, hasOrgPermission } from "@/lib/permissions";
+import { ContentErrorState, ContentNotice } from "@/app/manage/content";
 import { fetchJson } from "@/lib/fetch-json";
 import { displayAccount } from "@/lib/phone-email";
 import { InviteLinkDialog } from "./components/InviteLinkDialog";
@@ -77,6 +78,7 @@ export default function MembersPage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [searchResults, setSearchResults] = useState<User[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [selectedRole, setSelectedRole] = useState<string>("member");
   const [searchQuery, setSearchQuery] = useState("");
@@ -84,6 +86,7 @@ export default function MembersPage() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [fetchLoading, setFetchLoading] = useState(true);
+  const [loadError, setLoadError] = useState<"forbidden" | "failed" | null>(null);
   const [removeMember, setRemoveMember] = useState<Member | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -95,9 +98,16 @@ export default function MembersPage() {
       const membersRes = await fetch(
         `/api/organizations/${selectedOrganization.id}/members`,
       );
+      if (membersRes.status === 403) {
+        setLoadError("forbidden");
+        return;
+      }
+      if (!membersRes.ok) throw new Error(`HTTP ${membersRes.status}`);
       const membersData = await membersRes.json();
       setMembers(membersData.data || []);
+      setLoadError(null);
     } catch (err) {
+      setLoadError("failed");
       console.error("Failed to fetch members:", err);
     } finally {
       setFetchLoading(false);
@@ -121,15 +131,19 @@ export default function MembersPage() {
     }
     let cancelled = false;
     setSearchLoading(true);
+    setSearchFailed(false);
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
           `/api/users/search?organization_id=${orgId}&q=${encodeURIComponent(q)}`,
         );
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
-        if (!cancelled) setSearchResults(res.ok ? json.data || [] : []);
+        if (!cancelled) setSearchResults(json.data || []);
       } catch {
-        if (!cancelled) setSearchResults([]);
+        if (cancelled) return;
+        setSearchResults([]);
+        setSearchFailed(true);
       } finally {
         if (!cancelled) setSearchLoading(false);
       }
@@ -235,10 +249,7 @@ export default function MembersPage() {
     return (
       <div className="p-6 lg:p-8">
         <div className="flex items-center justify-center h-64 text-muted-foreground">
-          {t(
-            "admin.members.selectOrgFirst",
-            "Please select an organization first",
-          )}
+          {t("admin.members.selectOrgFirst")}
         </div>
       </div>
     );
@@ -251,12 +262,12 @@ export default function MembersPage() {
         <div className="flex items-center gap-3 mb-2">
           <Users className="h-7 w-7" />
           <Text as="h1" variant="headingLg" fontWeight="bold">
-            {t("admin.members.title", "Members")}
+            {t("admin.members.title")}
           </Text>
           <Badge variant="secondary">{members.length}</Badge>
         </div>
         <p className="text-muted-foreground">
-          {t("admin.members.description", "Manage members of {{name}}", {
+          {t("admin.members.description", {
             name: selectedOrganization.name,
           })}
         </p>
@@ -264,13 +275,17 @@ export default function MembersPage() {
 
       {fetchLoading ? (
         <MembersSkeleton />
+      ) : loadError === "forbidden" ? (
+        <ContentNotice title={t("contentModel.state.forbidden")} />
+      ) : loadError ? (
+        <ContentErrorState headingAs="h2" onRetry={fetchData} />
       ) : (
         <div className="space-y-6">
           {/* Add member form */}
           {canAdd && (
             <div className="border rounded-lg p-4 bg-muted/30">
               <Label className="text-sm font-medium mb-3 block">
-                {t("admin.members.addMember", "Add Member")}
+                {t("admin.members.addMember")}
               </Label>
               <div className="flex gap-2 flex-wrap">
                 <div
@@ -280,6 +295,7 @@ export default function MembersPage() {
                   <button
                     type="button"
                     onClick={() => setDropdownOpen(!dropdownOpen)}
+                    aria-expanded={dropdownOpen}
                     className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background focus:outline-none focus:ring-1 focus:ring-ring"
                   >
                     <span
@@ -287,7 +303,7 @@ export default function MembersPage() {
                     >
                       {selectedUser
                         ? getUserLabel(selectedUser)
-                        : t("admin.members.selectUser", "Select user...")}
+                        : t("admin.members.selectUser")}
                     </span>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                   </button>
@@ -298,10 +314,7 @@ export default function MembersPage() {
                         <Input
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder={t(
-                            "admin.members.searchByEmail",
-                            "按邮箱或姓名搜索（≥3 字符）",
-                          )}
+                          placeholder={t("admin.members.searchByEmail")}
                           className="h-8"
                           autoFocus
                         />
@@ -314,14 +327,15 @@ export default function MembersPage() {
                         ) : searchQuery.trim().length < 3 &&
                           !searchQuery.includes("@") ? (
                           <p className="py-4 text-center text-sm text-muted-foreground">
-                            {t(
-                              "admin.members.searchHint",
-                              "输入至少 3 个字符搜索用户",
-                            )}
+                            {t("admin.members.searchHint")}
+                          </p>
+                        ) : searchFailed ? (
+                          <p role="alert" className="py-4 text-center text-sm text-destructive">
+                            {t("contentModel.state.loadFailed")}
                           </p>
                         ) : availableUsers.length === 0 ? (
                           <p className="py-4 text-center text-sm text-muted-foreground">
-                            {t("common.noResults", "No results")}
+                            {t("common.noResults")}
                           </p>
                         ) : (
                           availableUsers.map((user) => (
@@ -340,8 +354,13 @@ export default function MembersPage() {
                               ) : (
                                 <span className="mr-2 w-4" />
                               )}
-                              <span className="truncate">
-                                {getUserLabel(user)}
+                              <span className="min-w-0 text-left">
+                                <span className="block truncate">{getUserLabel(user)}</span>
+                                {user.name && user.email && (
+                                  <span className="block truncate text-xs text-muted-foreground">
+                                    {displayAccount(user.email)}
+                                  </span>
+                                )}
                               </span>
                             </button>
                           ))
@@ -351,22 +370,22 @@ export default function MembersPage() {
                   )}
                 </div>
                 <Select value={selectedRole} onValueChange={setSelectedRole}>
-                  <SelectTrigger className="w-[120px]">
+                  <SelectTrigger className="w-[120px]" aria-label={t("admin.members.invite.role")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="viewer">
-                      {t("admin.organization.roles.viewer", "Viewer")}
+                      {t("admin.organization.roles.viewer")}
                     </SelectItem>
                     <SelectItem value="member">
-                      {t("admin.organization.roles.member", "Member")}
+                      {t("admin.organization.roles.member")}
                     </SelectItem>
                     <SelectItem value="admin">
-                      {t("admin.organization.roles.admin", "Admin")}
+                      {t("admin.organization.roles.admin")}
                     </SelectItem>
                     {canManageOwners && (
                       <SelectItem value="owner">
-                        {t("admin.organization.roles.owner", "Owner")}
+                        {t("admin.organization.roles.owner")}
                       </SelectItem>
                     )}
                   </SelectContent>
@@ -377,11 +396,11 @@ export default function MembersPage() {
                   ) : (
                     <Plus className="h-4 w-4 mr-2" />
                   )}
-                  {t("common.create", "Add")}
+                  {t("admin.members.add")}
                 </Button>
                 <Button variant="outline" onClick={() => setInviteOpen(true)}>
                   <Link2 className="h-4 w-4 mr-2" />
-                  {t("admin.members.invite.button", "邀请链接")}
+                  {t("admin.members.invite.button")}
                 </Button>
               </div>
             </div>
@@ -390,7 +409,7 @@ export default function MembersPage() {
           {/* Member list */}
           {members.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
-              {t("admin.members.noMembers", "No members yet")}
+              {t("admin.members.noMembers")}
             </div>
           ) : (
             <div className="space-y-2">
@@ -411,7 +430,7 @@ export default function MembersPage() {
                       <p className="font-medium truncate">
                         {member.users?.name ||
                           displayAccount(member.users?.email ?? null) ||
-                          t("admin.members.unnamed", "Unnamed user")}
+                          t("admin.members.unnamed")}
                       </p>
                       {member.users?.email && member.users?.name && (
                         <p className="text-xs text-muted-foreground truncate">
@@ -428,23 +447,24 @@ export default function MembersPage() {
                         }
                       >
                         <SelectTrigger
+                          aria-label={t("admin.members.roleOf", { name: member.users ? getUserLabel(member.users) : t("admin.members.unnamed") })}
                           className={`w-[110px] h-8 text-xs border-0 ${roleColors[member.role] || ""}`}
                         >
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="viewer">
-                            {t("admin.organization.roles.viewer", "Viewer")}
+                            {t("admin.organization.roles.viewer")}
                           </SelectItem>
                           <SelectItem value="member">
-                            {t("admin.organization.roles.member", "Member")}
+                            {t("admin.organization.roles.member")}
                           </SelectItem>
                           <SelectItem value="admin">
-                            {t("admin.organization.roles.admin", "Admin")}
+                            {t("admin.organization.roles.admin")}
                           </SelectItem>
                           {canManageOwners && (
                             <SelectItem value="owner">
-                              {t("admin.organization.roles.owner", "Owner")}
+                              {t("admin.organization.roles.owner")}
                             </SelectItem>
                           )}
                         </SelectContent>
@@ -468,7 +488,7 @@ export default function MembersPage() {
                           size="icon"
                           onClick={() => setRemoveMember(member)}
                           className="text-muted-foreground hover:text-destructive"
-                          aria-label={t("admin.members.removeDialog.title", "Remove Member")}
+                          aria-label={t("admin.members.removeDialog.title")}
                         >
                           <X className="h-4 w-4" />
                         </Button>
@@ -489,24 +509,23 @@ export default function MembersPage() {
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
             <DialogTitle>
-              {t("admin.members.removeDialog.title", "Remove Member")}
+              {t("admin.members.removeDialog.title")}
             </DialogTitle>
             <DialogDescription>
               {t(
                 "admin.members.removeDialog.description",
-                "Are you sure you want to remove {{name}} from this organization?",
                 {
                   name:
                     removeMember?.users?.name ||
                     displayAccount(removeMember?.users?.email ?? null) ||
-                    t("admin.members.unnamed", "Unnamed user"),
+                    t("admin.members.unnamed"),
                 },
               )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setRemoveMember(null)}>
-              {t("common.cancel", "Cancel")}
+              {t("common.cancel")}
             </Button>
             <Button
               variant="destructive"
@@ -517,7 +536,7 @@ export default function MembersPage() {
                 }
               }}
             >
-              {t("admin.members.removeDialog.confirm", "Remove")}
+              {t("admin.members.removeDialog.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>

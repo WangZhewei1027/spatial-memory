@@ -19,21 +19,19 @@ export interface OnsiteReceipt {
   submittedLocation: GeoPointInput;
 }
 
-/** Result of one "upload and place": fixed version, placement ids and where to go next. */
+/** Result of one "upload and place" and where to go next. */
 export function UploadReceiptCard({ receipt, onDismiss }: { receipt: OnsiteReceipt; onDismiss: () => void }) {
   const tx = useIntegrationText(ONSITE_TEXTS);
   const { result, organizationId, workspaceId } = receipt;
   const { placement, asset } = result;
   const location = placement.location ?? receipt.submittedLocation;
-  const rows: { label: string; value: string; mono?: boolean }[] = [
+  const rows: { label: string; value: string }[] = [
     { label: tx("contentModel.integration.onsite.receipt.asset"), value: asset?.name || placement.name || tx("contentModel.integration.onsite.receipt.untitled") },
     { label: tx("contentModel.integration.onsite.receipt.collection"), value: placement.workspace_name || receipt.collectionName || workspaceId },
     {
       label: tx("contentModel.integration.onsite.receipt.location"),
       value: tx("contentModel.integration.onsite.location.coords", { lon: location.longitude.toFixed(6), lat: location.latitude.toFixed(6) }),
     },
-    { label: tx("contentModel.integration.onsite.receipt.placementId"), value: placement.id, mono: true },
-    { label: tx("contentModel.integration.onsite.receipt.publicId"), value: placement.public_id, mono: true },
   ];
 
   return (
@@ -56,7 +54,7 @@ export function UploadReceiptCard({ receipt, onDismiss }: { receipt: OnsiteRecei
         {rows.map((row) => (
           <div key={row.label} className="contents">
             <dt className="text-muted-foreground">{row.label}</dt>
-            <dd className={row.mono ? "break-all font-mono text-xs leading-5" : "break-words"}>{row.value}</dd>
+            <dd className="break-words">{row.value}</dd>
           </div>
         ))}
       </dl>

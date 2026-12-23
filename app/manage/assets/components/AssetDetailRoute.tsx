@@ -9,6 +9,7 @@ import { errorMessage } from "@/app/manage/lib/content-errors";
 import { toDetailData, toUsageSummary, usageByKind } from "@/app/manage/lib/content-mappers";
 import { acceptFor } from "@/app/manage/lib/content-upload";
 import { useIntegrationText, type IntegrationT } from "@/app/manage/lib/integration-text";
+import { usePageTitle } from "@/components/page-title";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Copy, PencilLine } from "lucide-react";
 import Link from "next/link";
@@ -65,6 +66,7 @@ export function AssetDetailView({ id, inspector = false, library = "asset" }: As
     const path = asset.file_type === "anchor" ? "/manage/anchors" : "/manage/assets";
     router.replace(teamHref(inspector ? path : `${path}/${asset.id}`, asset.organization_id, inspector ? { [ASSET_INSPECTOR_PARAM]: asset.id } : undefined), { scroll: false });
   }, [asset, wrongLibrary, inspector, router]);
+  usePageTitle(inspector ? null : asset?.name);
   const [renameOpen, setRenameOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
 

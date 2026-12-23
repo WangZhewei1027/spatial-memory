@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { AlertCircle, Loader2, MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { GPSError } from "../hooks/useGPS";
 
 interface GPSPosition {
   latitude: number;
@@ -15,7 +16,7 @@ interface GPSPosition {
 
 interface GPSStatusCardProps {
   gpsPosition: GPSPosition | null;
-  gpsError: string | null;
+  gpsError: GPSError | null;
   gpsLoading: boolean;
   /** Optional footer, e.g. the explicit location confirmation of the path. */
   children?: ReactNode;
@@ -81,7 +82,7 @@ export function GPSStatusCard({
             />
             <span className="text-sm font-medium">
               {gpsError
-                ? gpsError
+                ? t(`onsite.gpsErrors.${gpsError}`)
                 : ready
                   ? `${gpsPosition.latitude.toFixed(5)}, ${gpsPosition.longitude.toFixed(5)}`
                   : t("onsite.gettingLocation")}

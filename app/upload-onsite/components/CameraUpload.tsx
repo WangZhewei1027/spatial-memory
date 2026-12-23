@@ -141,7 +141,7 @@ export function CameraUpload({ onUpload, disabled, progressLabel }: CameraUpload
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={capturedImage}
-            alt="Captured"
+            alt={t("onsite.photoPreview")}
             className="w-full max-h-[70vh] object-contain bg-muted"
           />
           <div className="p-4 space-y-2">
@@ -176,7 +176,7 @@ export function CameraUpload({ onUpload, disabled, progressLabel }: CameraUpload
               size="lg"
               className="w-full"
               onClick={handleUpload}
-        aria-live="polite"
+              aria-live="polite"
               disabled={uploading || disabled}
             >
               {uploading ? (

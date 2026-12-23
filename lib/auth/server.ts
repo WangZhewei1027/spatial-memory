@@ -116,7 +116,8 @@ function createAuth() {
       // Keep password login for existing accounts and SMS-created users.
       // New users must register through Google or verified phone server actions.
       disableSignUp: true,
-      minPasswordLength: 6,
+      // Applies to new passwords only; matches the sign-up, reset and settings forms.
+      minPasswordLength: 8,
       // Only enforce confirmation when we can actually send the mail.
       requireEmailVerification:
         process.env.AUTH_REQUIRE_EMAIL_VERIFICATION === "true" &&

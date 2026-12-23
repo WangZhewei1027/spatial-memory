@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
+import { ContentErrorState } from "@/app/manage/content/ContentFeedback";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,6 +34,7 @@ export function SetOwnerDialog({
   const { t } = useTranslation();
   const [allUsers, setAllUsers] = useState<SimpleUser[]>([]);
   const [fetchLoading, setFetchLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   const members = org.organization_member || [];
   const owners = members.filter((m) => m.role === "owner");
@@ -45,19 +47,24 @@ export function SetOwnerDialog({
       onClose: () => onOpenChange(false),
     });
 
-  useEffect(() => {
-    if (!open) return;
+  const loadUsers = useCallback(async () => {
     setError("");
+    setFailed(false);
     setFetchLoading(true);
+    try {
+      const response = await fetch("/api/users");
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      setAllUsers((await response.json()).data ?? []);
+    } catch {
+      setFailed(true);
+    } finally {
+      setFetchLoading(false);
+    }
+  }, [setError]);
 
-    fetch("/api/users")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.data) setAllUsers(data.data);
-      })
-      .catch(() => {})
-      .finally(() => setFetchLoading(false));
-  }, [open, setError]);
+  useEffect(() => {
+    if (open) void loadUsers();
+  }, [open, loadUsers]);
 
   const availableUsers = allUsers.filter(
     (u) => !owners.some((o) => o.user_id === u.user_id),
@@ -68,17 +75,10 @@ export function SetOwnerDialog({
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>
-            {t(
-              "superAdmin.orgs.setOwnerDialog.title",
-              "Set Organization Owner",
-            )}
+            {t("superAdmin.orgs.setOwnerDialog.title")}
           </DialogTitle>
           <DialogDescription>
-            {t(
-              "superAdmin.orgs.setOwnerDialog.description",
-              "Manage owners for {{name}}",
-              { name: org.name },
-            )}
+            {t("superAdmin.orgs.setOwnerDialog.description", { name: org.name })}
           </DialogDescription>
         </DialogHeader>
 
@@ -86,6 +86,8 @@ export function SetOwnerDialog({
           <div className="flex items-center justify-center py-8">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
+        ) : failed ? (
+          <ContentErrorState onRetry={() => void loadUsers()} />
         ) : (
           <div className="space-y-4">
             <CurrentOwnersList
@@ -112,7 +114,7 @@ export function SetOwnerDialog({
             onClick={() => onOpenChange(false)}
             disabled={loading}
           >
-            {t("common.close", "Close")}
+            {t("common.close")}
           </Button>
         </DialogFooter>
       </DialogContent>

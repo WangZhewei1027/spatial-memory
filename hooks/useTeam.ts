@@ -14,7 +14,7 @@ export function useTeam(
   const [userId, setUserId] = useState<string | null>(null);
   const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
   // Track current selections via refs so initializeUser can access them without
   // being added to useCallback deps (which would cause infinite re-runs).
@@ -25,7 +25,13 @@ export function useTeam(
   }, []);
 
   const initializeUser = useCallback(async () => {
-    const { data: session } = await authClient.getSession();
+    setFailed(false);
+    const { data: session, error } = await authClient.getSession().catch((cause: unknown) => ({ data: null, error: cause }));
+    if (error) {
+      setFailed(true);
+      setLoading(false);
+      return;
+    }
     const user = session?.user ?? null;
 
     if (!user) {
@@ -57,7 +63,7 @@ export function useTeam(
       const orgResult = await orgResponse.json();
 
       if (!orgResponse.ok) {
-        throw new Error(orgResult.error || "获取组织失败");
+        throw new Error(orgResult.error || `HTTP ${orgResponse.status}`);
       }
 
       const orgList = orgResult.data || [];
@@ -75,13 +81,10 @@ export function useTeam(
 
         setSelectedOrganizationId(targetOrgId);
         preferredOrgIdRef.current = targetOrgId;
-
-      } else {
-        setError("未找到可用的组织");
       }
     } catch (err) {
       console.error("初始化失败:", err);
-      setError(err instanceof Error ? err.message : "初始化失败");
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -126,7 +129,6 @@ export function useTeam(
     }
     // Real auth transition: reload team data.
     setLoading(true);
-    setError(null);
     initializeUser();
   }, [isPending, sessionUserId, initializeUser]);
 
@@ -142,6 +144,7 @@ export function useTeam(
     userId,
     currentUserRole,
     loading,
-    error,
+    failed,
+    retry: initializeUser,
   };
 }

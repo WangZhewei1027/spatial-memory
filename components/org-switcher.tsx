@@ -68,7 +68,7 @@ export function OrgSwitcher({ className }: { className?: string }) {
     }).catch(() => null);
     if (!res?.ok) {
       setOrganizations(prev);
-      toast.error(t("organization.pinError", "Failed to update pin"));
+      toast.error(t("organization.pinError"));
     }
   };
 
@@ -101,7 +101,7 @@ export function OrgSwitcher({ className }: { className?: string }) {
           <Building2 className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         )}
         <span className={cn("truncate", official && "font-bold", nameClassName)} title={org?.name}>
-          {org?.name || t("organization.selectPlaceholder", "Select organization")}
+          {org?.name || t("organization.selectPlaceholder")}
         </span>
       </>
     );
@@ -123,8 +123,8 @@ export function OrgSwitcher({ className }: { className?: string }) {
           type="button"
           aria-label={
             pinned
-              ? t("organization.unpin", "Unpin")
-              : t("organization.pin", "Pin")
+              ? t("organization.unpin")
+              : t("organization.pin")
           }
           // Stop pointer events so toggling the pin never selects the row
           onPointerDown={(e) => e.stopPropagation()}
@@ -153,7 +153,7 @@ export function OrgSwitcher({ className }: { className?: string }) {
           variant="ghost"
           role="combobox"
           aria-expanded={open}
-          title={selectedOrganization?.name || t("organization.selectPlaceholder", "Select organization")}
+          title={selectedOrganization?.name || t("organization.selectPlaceholder")}
           className={cn(
             "flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1.5 h-auto min-w-0 font-medium text-sm max-w-[110px] sm:max-w-[180px]",
             className,
@@ -173,15 +173,15 @@ export function OrgSwitcher({ className }: { className?: string }) {
           }}
         >
           <CommandInput
-            placeholder={t("organization.searchPlaceholder", "Search…")}
+            placeholder={t("organization.searchPlaceholder")}
           />
           {/* 512px cap, further clamped to the viewport space below the trigger */}
           <CommandList className="max-h-[min(512px,var(--radix-popover-content-available-height))]">
             <CommandEmpty>
-              {t("organization.noResults", "No organizations found")}
+              {t("organization.noResults")}
             </CommandEmpty>
             {pinnedOrgs.length > 0 && (
-              <CommandGroup heading={t("organization.pinned", "Pinned")}>
+              <CommandGroup heading={t("organization.pinned")}>
                 {pinnedOrgs.map(renderItem)}
               </CommandGroup>
             )}
@@ -190,7 +190,7 @@ export function OrgSwitcher({ className }: { className?: string }) {
             )}
             {otherOrgs.length > 0 && (
               <CommandGroup
-                heading={t("organization.switchTitle", "Organizations")}
+                heading={t("organization.switchTitle")}
               >
                 {otherOrgs.map(renderItem)}
               </CommandGroup>

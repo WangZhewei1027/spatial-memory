@@ -35,13 +35,10 @@ export default function ErrorLogsPage() {
         <AlertTriangle className="h-6 w-6" />
         <div>
           <Text as="h1" variant="headingMd" fontWeight="bold">
-            {t("superAdmin.errorLogs.title", "Error Logs")}
+            {t("superAdmin.errorLogs.title")}
           </Text>
           <p className="text-sm text-muted-foreground">
-            {t(
-              "superAdmin.errorLogs.description",
-              "Analyze and filter client, API and server errors",
-            )}
+            {t("superAdmin.errorLogs.description")}
           </p>
         </div>
       </div>
@@ -57,7 +54,7 @@ export default function ErrorLogsPage() {
         <div className="flex flex-col items-center justify-center text-center rounded-lg border border-dashed py-16">
           <AlertTriangle className="h-10 w-10 text-muted-foreground/40 mb-3" />
           <Text as="h3" variant="bodySm" fontWeight="medium">
-            {t("superAdmin.errorLogs.loadError", "Failed to load error logs")}
+            {t("superAdmin.errorLogs.loadError")}
           </Text>
           <Button
             variant="outline"
@@ -65,7 +62,7 @@ export default function ErrorLogsPage() {
             className="mt-3"
             onClick={refetch}
           >
-            {t("superAdmin.errorLogs.filters.refresh", "Refresh")}
+            {t("superAdmin.errorLogs.filters.refresh")}
           </Button>
         </div>
       ) : loading && !data ? (
@@ -84,7 +81,6 @@ export default function ErrorLogsPage() {
                 start: rangeStart,
                 end: rangeEnd,
                 total,
-                defaultValue: "{{start}}–{{end}} of {{total}}",
               })}
             </span>
             <div className="flex items-center gap-2">
@@ -96,7 +92,7 @@ export default function ErrorLogsPage() {
                 onClick={() => setPage(Math.max(0, page - 1))}
               >
                 <ChevronLeft className="h-4 w-4" />
-                {t("superAdmin.errorLogs.pagination.prev", "Prev")}
+                {t("superAdmin.errorLogs.pagination.prev")}
               </Button>
               <span className="text-xs text-muted-foreground tabular-nums">
                 {page + 1} / {totalPages}
@@ -108,7 +104,7 @@ export default function ErrorLogsPage() {
                 disabled={page + 1 >= totalPages || loading}
                 onClick={() => setPage(page + 1)}
               >
-                {t("superAdmin.errorLogs.pagination.next", "Next")}
+                {t("superAdmin.errorLogs.pagination.next")}
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>

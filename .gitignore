@@ -51,3 +51,7 @@ deploy/.env*
 *.dump
 *.dump.gz
 *.backup
+
+# scripts/batch-register-users.ts: account lists and results contain personal data
+users.json
+batch-register-results.json

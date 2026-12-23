@@ -55,7 +55,7 @@ export function CreateOrgDialog({ onSuccess }: CreateOrgDialogProps) {
       setError(
         err instanceof Error
           ? err.message
-          : t("common.createFailed", "Create failed"),
+          : t("common.createFailed"),
       );
     } finally {
       setLoading(false);
@@ -67,50 +67,41 @@ export function CreateOrgDialog({ onSuccess }: CreateOrgDialogProps) {
       <DialogTrigger asChild>
         <Button>
           <Plus className="h-4 w-4 mr-1" />
-          {t("superAdmin.orgs.createOrg", "New Organization")}
+          {t("superAdmin.orgs.createOrg")}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle>
-              {t("superAdmin.orgs.createDialog.title", "Create Organization")}
+              {t("superAdmin.orgs.createDialog.title")}
             </DialogTitle>
             <DialogDescription>
-              {t(
-                "superAdmin.orgs.createDialog.description",
-                "You will be set as the owner of this organization.",
-              )}
+              {t("superAdmin.orgs.createDialog.description")}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label htmlFor="org-name">
-                {t("superAdmin.orgs.createDialog.name", "Name")}
+                {t("superAdmin.orgs.createDialog.name")}
               </Label>
               <Input
                 id="org-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={t(
-                  "superAdmin.orgs.createDialog.namePlaceholder",
-                  "Organization name",
-                )}
+                placeholder={t("superAdmin.orgs.createDialog.namePlaceholder")}
                 required
               />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="org-desc">
-                {t("superAdmin.orgs.createDialog.desc", "Description")}
+                {t("superAdmin.orgs.createDialog.desc")}
               </Label>
               <Textarea
                 id="org-desc"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder={t(
-                  "superAdmin.orgs.createDialog.descPlaceholder",
-                  "Optional description",
-                )}
+                placeholder={t("superAdmin.orgs.createDialog.descPlaceholder")}
                 rows={3}
               />
             </div>
@@ -127,11 +118,11 @@ export function CreateOrgDialog({ onSuccess }: CreateOrgDialogProps) {
               onClick={() => setOpen(false)}
               disabled={loading}
             >
-              {t("common.cancel", "Cancel")}
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={loading || !name.trim()}>
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t("common.create", "Create")}
+              {t("common.create")}
             </Button>
           </DialogFooter>
         </form>

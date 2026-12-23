@@ -1,6 +1,8 @@
 import {
+  hasOrgPermission,
   isSuperAdmin,
   orgRoleCanWrite,
+  type OrgPermission,
   type OrgRole,
 } from "@/lib/permissions";
 import "server-only";
@@ -9,7 +11,7 @@ import type {
   CollectionCapabilities,
   LibraryListQuery,
 } from "./contracts";
-import { nameContainsPattern } from "./input";
+import { isUuid, nameContainsPattern } from "./input";
 import { archived, forbidden, notFound } from "./errors";
 import type { Executor, Trx } from "./tx.server";
 
@@ -34,6 +36,10 @@ export async function loadActor(exec: Executor, userId: string): Promise<Actor> 
   const row = await exec.selectFrom("users").select("role").where("user_id", "=", userId).executeTakeFirst();
   const globalRole = row?.role ?? null;
   return { userId, globalRole, superAdmin: isSuperAdmin(globalRole) };
+}
+
+export function requireSuperAdmin(actor: Actor): void {
+  if (!actor.superAdmin) throw forbidden("需要超级管理员权限");
 }
 
 // ───────────────────────── organizations ─────────────────────────
@@ -90,6 +96,14 @@ export async function requireOrgRead(exec: Executor, actor: Actor, orgId: string
   const access = await loadOrgAccess(exec, actor, orgId);
   if (!access) throw notFound("组织不存在");
   if (!access.canRead) throw forbidden();
+  return access;
+}
+
+/** Team administration (settings, members, invitations) by permission key. */
+export async function requireOrgPermission(exec: Executor, actor: Actor, orgId: string, permission: OrgPermission): Promise<OrgAccess> {
+  const access = isUuid(orgId) ? await loadOrgAccess(exec, actor, orgId) : null;
+  if (!access) throw notFound("团队不存在");
+  if (!actor.superAdmin && !hasOrgPermission(access.orgRole, permission)) throw forbidden();
   return access;
 }
 

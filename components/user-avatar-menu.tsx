@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LogOut, Settings } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -16,21 +15,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useModuleLinks } from "@/components/use-module-links";
+import { useDisplayName } from "@/hooks/useDisplayName";
 import { displayAccount } from "@/lib/phone-email";
-
-function getInitials(email: string): string {
-  return email.charAt(0).toUpperCase();
-}
-
-function getDisplayName(user: SessionUser, fallback: string): string {
-  return user.name || displayAccount(user.email).split("@")[0] || fallback;
-}
 
 function AvatarCircle({
   user,
+  name,
   size = "md",
 }: {
   user: SessionUser | null;
+  name?: string | null;
   size?: "sm" | "md" | "lg";
 }) {
   const dim =
@@ -64,7 +58,7 @@ function AvatarCircle({
     <span
       className={`${dim} rounded-full bg-primary text-primary-foreground flex items-center justify-center font-medium select-none`}
     >
-      {getInitials(user.email || "?")}
+      {(name || user.email || "?").charAt(0).toUpperCase()}
     </span>
   );
 }
@@ -74,29 +68,10 @@ export function UserAvatarMenu() {
   // Better Auth 的 session store：登录 / 登出后自动更新
   const { data: session } = authClient.useSession();
   const user = session?.user ?? null;
-  const userId = user?.id ?? null;
-  const [dbName, setDbName] = useState<string | null>(null);
+  const name = useDisplayName(user);
   const router = useRouter();
   const reset = useManageStore((state) => state.reset);
   const moduleLinks = useModuleLinks(!!user);
-
-  // 展示名以 public.users.name 为准（设置页可改），通过 /api/users/me 读取
-  useEffect(() => {
-    if (!userId) {
-      setDbName(null);
-      return;
-    }
-    let active = true;
-    fetch("/api/users/me")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (active) setDbName(json?.data?.name ?? null);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [userId]);
 
   const handleLogout = async () => {
     await authClient.signOut();
@@ -125,7 +100,7 @@ export function UserAvatarMenu() {
           className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           aria-label={t("account.userMenu")}
         >
-          <AvatarCircle user={user} />
+          <AvatarCircle user={user} name={name} />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -136,7 +111,7 @@ export function UserAvatarMenu() {
         {/* Identity header */}
         <div className="px-4 py-3.5">
           <p className="text-base font-semibold leading-tight truncate">
-            {dbName?.trim() || getDisplayName(user, t("account.defaultName"))}
+            {name || displayAccount(user.email).split("@")[0] || t("account.defaultName")}
           </p>
           <p className="text-sm text-muted-foreground leading-tight mt-1 truncate">
             {displayAccount(user.email)}

@@ -21,6 +21,7 @@ interface AudioRecorderProps {
 
 export function AudioRecorder({ onUpload, disabled, progressLabel }: AudioRecorderProps) {
   const { t } = useTranslation();
+  const [isStarting, setIsStarting] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
@@ -35,6 +36,8 @@ export function AudioRecorder({ onUpload, disabled, progressLabel }: AudioRecord
   const audioChunksRef = useRef<Blob[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const mountedRef = useRef(true);
 
   // 格式化时间显示
   const formatTime = (seconds: number) => {
@@ -47,10 +50,12 @@ export function AudioRecorder({ onUpload, disabled, progressLabel }: AudioRecord
 
   // 开始录音
   const startRecording = async () => {
+    setError(null);
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setError(t("onsite.browserNotSupported"));
+      return;
+    }
     try {
-      setError(null);
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-
       // 检查支持的 MIME 类型
       const mimeTypes = [
         "audio/webm;codecs=opus",
@@ -59,18 +64,18 @@ export function AudioRecorder({ onUpload, disabled, progressLabel }: AudioRecord
         "audio/mp4",
       ];
 
-      let selectedMimeType = "";
-      for (const mimeType of mimeTypes) {
-        if (MediaRecorder.isTypeSupported(mimeType)) {
-          selectedMimeType = mimeType;
-          console.log("使用 MIME 类型:", mimeType);
-          break;
-        }
-      }
-
+      const selectedMimeType = mimeTypes.find((type) => MediaRecorder.isTypeSupported(type));
       if (!selectedMimeType) {
-        throw new Error(t("onsite.browserNotSupported"));
+        setError(t("onsite.browserNotSupported"));
+        return;
       }
+      setIsStarting(true); // 等待用户授权麦克风
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      streamRef.current = stream;
 
       // 创建 MediaRecorder 并指定 MIME 类型
       const mediaRecorder = new MediaRecorder(stream, {
@@ -82,19 +87,18 @@ export function AudioRecorder({ onUpload, disabled, progressLabel }: AudioRecord
 
       mediaRecorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
-          console.log("录音数据块:", event.data.size, "bytes");
           audioChunksRef.current.push(event.data);
         }
       };
 
       mediaRecorder.onstop = () => {
-        console.log("录音停止，总块数:", audioChunksRef.current.length);
+        // 停止所有音轨
+        stream.getTracks().forEach((track) => track.stop());
+        if (!mountedRef.current) return;
 
         const audioBlob = new Blob(audioChunksRef.current, {
           type: selectedMimeType,
         });
-
-        console.log("录音文件大小:", audioBlob.size, "bytes");
 
         const fileExt = selectedMimeType.includes("webm")
           ? "webm"
@@ -113,24 +117,20 @@ export function AudioRecorder({ onUpload, disabled, progressLabel }: AudioRecord
 
         setAudioFile(file);
         setAudioUrl(url);
-
-        // 停止所有音轨
-        stream.getTracks().forEach((track) => track.stop());
       };
 
       mediaRecorder.start(1000); // 每秒保存一次数据
       setIsRecording(true);
       setRecordingTime(0);
 
-      console.log("开始录音，MIME 类型:", selectedMimeType);
-
       // 开始计时
       timerRef.current = setInterval(() => {
         setRecordingTime((prev) => prev + 1);
       }, 1000);
-    } catch (err) {
-      console.error("录音失败:", err);
+    } catch {
       setError(t("onsite.microphoneError"));
+    } finally {
+      setIsStarting(false);
     }
   };
 
@@ -182,24 +182,26 @@ export function AudioRecorder({ onUpload, disabled, progressLabel }: AudioRecord
     try {
       await onUpload(audioFile, title || undefined, description || undefined);
       resetRecording();
-    } catch (error) {
-      console.error("上传失败:", error);
+    } catch {
+      // The page shows the error; keep the recording so the user can retry.
     } finally {
       setIsUploading(false);
     }
   };
 
-  // 清理
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-      }
-      if (audioUrl) {
-        URL.revokeObjectURL(audioUrl);
-      }
-    };
+  useEffect(() => () => {
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
   }, [audioUrl]);
+
+  // 录音途中切换模式或离开页面时，关闭麦克风
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (timerRef.current) clearInterval(timerRef.current);
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
 
   return (
     <Card>
@@ -240,11 +242,11 @@ export function AudioRecorder({ onUpload, disabled, progressLabel }: AudioRecord
           {!isRecording && !audioFile && (
             <Button
               onClick={startRecording}
-              disabled={disabled}
+              disabled={disabled || isStarting}
               size="lg"
               className="w-full"
             >
-              <Mic className="h-5 w-5 mr-2" />
+              {isStarting ? <Loader2 className="h-5 w-5 mr-2 animate-spin" /> : <Mic className="h-5 w-5 mr-2" />}
               {t("onsite.startRecording")}
             </Button>
           )}
@@ -296,6 +298,7 @@ export function AudioRecorder({ onUpload, disabled, progressLabel }: AudioRecord
                   size="lg"
                   variant="outline"
                   disabled={isUploading}
+                  aria-label={t("onsite.recordAgain")}
                 >
                   <RotateCcw className="h-5 w-5" />
                 </Button>
@@ -331,7 +334,7 @@ export function AudioRecorder({ onUpload, disabled, progressLabel }: AudioRecord
               <Button
                 onClick={handleUpload}
                 aria-live="polite"
-                disabled={isUploading}
+                disabled={isUploading || disabled}
                 size="lg"
                 className="w-full"
               >
@@ -351,9 +354,6 @@ export function AudioRecorder({ onUpload, disabled, progressLabel }: AudioRecord
         {/* 文件信息 */}
         {audioFile && !isRecording && (
           <div className="text-sm text-muted-foreground text-center space-y-1">
-            <div>
-              {t("onsite.fileName")}: {audioFile.name}
-            </div>
             <div>
               {t("onsite.fileSize")}: {(audioFile.size / 1024).toFixed(2)} KB
             </div>

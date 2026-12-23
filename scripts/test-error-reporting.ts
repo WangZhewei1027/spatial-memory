@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { describeError, stripQuery } from "../lib/errors/describe";
 import { MAX_CLIENT_CONTEXT_BYTES, parseClientErrorReport } from "../lib/errors/ingest";
+import { isStaleBuildError, reloadForNewBuild } from "../lib/errors/stale-build";
 import { chunkFile, cleanSourcePath, MAX_SYMBOLICATED_FILES, symbolicateStack, type PositionResolver } from "../lib/errors/stack-frames";
 
 test("thrown values keep stack, code, cause and digest within bounds", () => {
@@ -84,4 +85,30 @@ test("one report loads a bounded number of distinct source maps", async () => {
   assert.equal(files.size, MAX_SYMBOLICATED_FILES);
   assert.match(result ?? "", /src\/chunks\/c0\.js:1:1/);
   assert.match(result ?? "", new RegExp(`chunks/c${MAX_SYMBOLICATED_FILES}\\.js:1:1\\)`));
+});
+
+test("a page from before a release reloads once, and other failures never reload", () => {
+  const stale = Object.assign(new Error("Loading chunk 8500 failed.\n(error: https://example.invalid/8500.js)"), { name: "ChunkLoadError" });
+  assert.equal(isStaleBuildError(stale), true);
+  assert.equal(isStaleBuildError(new TypeError("Failed to fetch dynamically imported module: https://example.invalid/a.js")), true);
+  assert.equal(isStaleBuildError(new TypeError("Failed to fetch")), false);
+
+  const stored = new Map<string, string>();
+  let reloads = 0;
+  const globals = globalThis as Record<string, unknown>;
+  globals.sessionStorage = { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) };
+  globals.window = { location: { reload: () => { reloads += 1; } } };
+  try {
+    const now = Date.now();
+    assert.equal(reloadForNewBuild(new Error("render crash"), now), false);
+    assert.equal(reloadForNewBuild(stale, now), true);
+    assert.equal(reloadForNewBuild(stale, now + 5_000), false, "a missing file must not cause a reload loop");
+    assert.equal(reloadForNewBuild(stale, now + 120_000), true, "a later release is a new situation");
+    globals.sessionStorage = { getItem: () => { throw new Error("blocked"); } };
+    assert.equal(reloadForNewBuild(stale, now + 500_000), false);
+    assert.equal(reloads, 2);
+  } finally {
+    delete globals.sessionStorage;
+    delete globals.window;
+  }
 });

@@ -10,7 +10,7 @@
 | 服务端会话 | `lib/auth/server.ts` 的 `getSessionUser()` |
 | 浏览器会话 | `lib/auth/client.ts` 的 `authClient` |
 | 账号创建/删除 | `lib/auth/users.server.ts` |
-| 团队管理权限 | `lib/permissions.ts`、`lib/permissions.server.ts` |
+| 团队与账号管理 | `lib/teams.server.ts`、`lib/users.server.ts`，权限键见 `lib/permissions.ts` |
 | 内容范围与能力 | `lib/content-model/access.server.ts` |
 | 内容 HTTP 响应 | `lib/content-model/http.server.ts` |
 | 错误记录 | `lib/log-error.ts` |
@@ -59,7 +59,7 @@ maps them to i18n keys.
 Public registration supports Google and mainland China mobile numbers only.
 `emailAndPassword.disableSignUp` blocks the email sign-up API, while password
 sign-in remains enabled for existing email accounts. Password recovery is
-SMS-only: the email reset request and token reset HTTP endpoints are disabled,
+SMS-only (signed-in users change a known password in `/settings`): the email reset request and token reset HTTP endpoints are disabled,
 including previously issued tokens. The legacy `/auth/update-password` route
 redirects to the phone recovery flow; there is no session-only reset action. Google
 uses Better Auth's built-in provider with server-only `GOOGLE_CLIENT_ID` and

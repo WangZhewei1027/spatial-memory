@@ -75,7 +75,7 @@ export function OrgSettingsForm({ org, save, onSuccess }: OrgSettingsFormProps) 
           ) : (
             <Save className="h-3.5 w-3.5 mr-2" />
           )}
-          {t("superAdmin.orgs.saveChanges", "Save Changes")}
+          {t("superAdmin.orgs.saveChanges")}
         </Button>
       </div>
     </div>

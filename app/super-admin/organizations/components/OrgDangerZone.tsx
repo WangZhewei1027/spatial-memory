@@ -29,7 +29,7 @@ export function OrgDangerZone({
         onClick={() => setOpen(true)}
       >
         <Trash2 className="h-3.5 w-3.5 mr-2" />
-        {t("superAdmin.orgs.deleteOrg", "Delete Organization")}
+        {t("superAdmin.orgs.deleteOrg")}
       </Button>
 
       <OrgDeleteDialog

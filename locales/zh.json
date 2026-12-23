@@ -4,9 +4,7 @@
   },
   "nav": {
     "home": "首页",
-    "admin": "管理后台",
-    "upload": "上传",
-    "manage": "管理"
+    "upload": "上传"
   },
   "common": {
     "saving": "保存中…",
@@ -42,21 +40,22 @@
     "centerHint": "点击地图设置中心点，保存更改后生效。"
   },
   "workspace": {
-    "selectPlaceholder": "选择合集...",
-    "allWorkspaces": "全部合集",
     "qrButton": "显示二维码",
     "qrTitle": "扫码进入小程序",
-    "qrLoading": "生成中…",
-    "qrError": "二维码加载失败",
-    "noAssigned": "暂无合集"
+    "qrError": "二维码加载失败"
   },
   "invite": {
     "title": "团队邀请",
     "loading": "正在加载邀请…",
-    "invalid": "该邀请无效或已失效",
     "joinPrompt": "你被邀请加入「{{name}}」",
     "joining": "正在加入…",
-    "joinedRedirect": "已加入，正在跳转…"
+    "joinedRedirect": "已加入，正在跳转…",
+    "reasons": {
+      "invalid": "该邀请不存在或已失效，请向邀请人索取新链接。",
+      "revoked": "该邀请已被撤销，请向邀请人索取新链接。",
+      "expired": "该邀请已过期，请向邀请人索取新链接。"
+    },
+    "failed": "暂时无法加入团队，请检查网络后重试。"
   },
   "errors": {
     "network": "网络错误，请稍后重试",
@@ -66,28 +65,11 @@
       "message": "抱歉，你没有权限访问此页面。",
       "contact": "如果你认为这是一个错误，请联系管理员。",
       "goBack": "返回上页"
-    }
-  },
-  "assetFields": {
-    "anchor": {
-      "name": "锁点名称",
-      "description": "锁点描述（可选）",
-      "namePlaceholder": "输入锁点名称",
-      "descriptionPlaceholder": "输入锁点描述（可选）"
     },
-    "text": {
-      "content": "文本内容",
-      "contentPlaceholder": "输入文本内容"
-    },
-    "model": {
-      "name": "模型名称",
-      "namePlaceholder": "输入模型名称",
-      "isHuge": "大型模型"
-    },
-    "scene": {
-      "content": "场景 JSON",
-      "contentPlaceholder": "粘贴 composition 场景 JSON，引用团队的模型素材 ID"
-    }
+    "sessionExpired": "登录已过期，请重新登录",
+    "sessionExpiredHint": "在新标签页登录后回到这里继续，未保存的修改仍在本页。",
+    "signIn": "去登录",
+    "teamLoad": "团队没有加载出来，请检查网络后重试"
   },
   "onsite": {
     "title": "现场上传",
@@ -106,16 +88,12 @@
     "textContent": "文本内容",
     "textPlaceholder": "输入要记录的文本信息...",
     "uploadText": "上传文本",
-    "uploadSuccess": "上传成功！",
-    "uploadFailed": "上传失败：",
-    "missingInfo": "缺少必要信息",
-    "cameraPrompt": "打开相机",
+    "cameraPrompt": "拍下现场，或从相册选择一张照片",
     "startRecording": "开始录音",
     "stopRecording": "停止录音",
     "recording": "录音中...",
     "play": "播放",
     "pause": "暂停",
-    "fileName": "文件名",
     "fileSize": "文件大小",
     "audioTitle": "音频标题",
     "audioTitlePlaceholder": "输入音频标题（可选）...",
@@ -126,7 +104,6 @@
     "imageDescription": "图片描述",
     "imageDescriptionPlaceholder": "输入图片描述（可选）...",
     "microphoneError": "无法访问麦克风，请检查权限设置",
-    "pleaseLogin": "请先登录",
     "imageCompressionNote": "图片上传后由服务端自动压缩",
     "browserNotSupported": "浏览器不支持录音",
     "tags": {
@@ -140,33 +117,18 @@
       "preview": "预览",
       "creating": "创建中...",
       "noTagsAvailable": "暂无可用标签，请创建新标签",
-      "selectedCount": "已选择 {{count}} 个标签"
+      "selectedCount": "已选择 {{count}} 个标签",
+      "chooseCollection": "选择地图合集后显示标签"
     },
-    "uploadingTo": "将上传到",
-    "selectWorkspaceFirst": "请先选择具体的合集再上传",
     "selectFromGallery": "从相册选择",
-    "readOnly": "你在此团队为只读角色，无法上传资产"
-  },
-  "manage": {
-    "clickedLocation": {
-      "title": "点击位置",
-      "longitude": "经",
-      "latitude": "纬",
-      "height": "高",
-      "prompt": "点击地图查看坐标..."
+    "gpsErrors": {
+      "unsupported": "当前设备不支持定位",
+      "denied": "定位权限被拒绝，请在浏览器或系统设置中允许访问位置",
+      "unavailable": "暂时获取不到位置，请到开阔处再试",
+      "timeout": "定位超时，正在继续尝试"
     },
-    "toasts": {
-      "movesSaved": "已保存 {{count}} 个素材的位置"
-    },
-    "mapSelection": {
-      "selectedCount": "已选 {{count}} 个",
-      "copy": "复制",
-      "delete": "删除",
-      "cancel": "取消",
-      "copied": "已复制 {{count}} 个素材",
-      "deleted": "已删除 {{count}} 个素材",
-      "deleteFailed": "{{count}} 个素材删除失败"
-    }
+    "recordAgain": "重新录音",
+    "photoPreview": "待上传的照片"
   },
   "home": {
     "nav": {
@@ -346,12 +308,6 @@
       "onsite": {
         "title": "现场上传"
       },
-      "manage": {
-        "title": "资源管理"
-      },
-      "admin": {
-        "title": "管理后台"
-      },
       "superAdmin": {
         "title": "超级管理员"
       }
@@ -371,7 +327,6 @@
   "superAdmin": {
     "title": "超级管理员",
     "sidebar": {
-      "section": "超级管理员",
       "users": "用户管理",
       "organizations": "团队管理",
       "errorLogs": "错误日志",
@@ -407,7 +362,7 @@
       },
       "deleteDialog": {
         "title": "删除团队",
-        "description": "确定要删除 \"{{name}}\" 吗？该团队下的所有工作空间、资产及其文件将一并删除，此操作不可撤销。"
+        "description": "确定要删除“{{name}}”吗？该团队的所有地图合集、素材、场景、活动和文件都会一并删除，无法恢复。"
       },
       "details": "团队详情",
       "saveChanges": "保存更改",
@@ -416,9 +371,7 @@
       "section": {
         "basicInfo": "基本信息",
         "mapCenter": "地图中心点",
-        "fileTypes": "允许的文件类型",
-        "textAssetStyle": "文本资源样式（小程序端）",
-        "miniappConfig": "小程序配置"
+        "fileTypes": "允许的文件类型"
       },
       "mapCenter": {
         "lat": "纬度",
@@ -427,17 +380,6 @@
       },
       "fileTypes": {
         "all": "全部"
-      },
-      "textAsset": {
-        "styleDesc": "控制文本类型资源在微信小程序中的展示形式",
-        "plain_white": "纯白文本",
-        "dialog_decorated": "对话框装饰"
-      },
-      "miniappConfig": {
-        "confetti": "彩带效果",
-        "confettiDesc": "在小程序中显示彩带动画",
-        "footer": "水印 Logo",
-        "footerDesc": "在小程序界面显示水印 Logo"
       }
     },
     "errorLogs": {
@@ -501,13 +443,13 @@
     },
     "mapScanModel": {
       "title": "地图 3D 模型",
-      "description": "按组织控制地图合集上的 3D 扫描模型。所有组织默认关闭，开启后会增加地图加载时间和显存占用。",
-      "effect": "勾选后自动保存，刷新合集地图后生效。移动端和已归档组织不加载该模型。",
-      "search": "搜索组织名称或 ID",
-      "loadFailed": "无法加载组织配置，请重试。",
+      "description": "按团队控制地图合集上的 3D 扫描模型。所有团队默认关闭，开启后会增加地图加载时间和显存占用。",
+      "effect": "勾选后自动保存，刷新合集地图后生效。移动端和已归档团队不加载该模型。",
+      "search": "搜索团队名称或 ID",
+      "loadFailed": "无法加载团队设置，请重试。",
       "retry": "重试",
-      "count": "已开启 {{enabled}} / {{total}} 个组织",
-      "empty": "没有找到组织。",
+      "count": "已开启 {{enabled}} / {{total}} 个团队",
+      "empty": "没有找到团队。",
       "archived": "已归档",
       "toggle": "允许 {{name}} 显示地图 3D 扫描模型",
       "enabled": "已开启",
@@ -519,7 +461,6 @@
     "sidebar": {
       "settings": "设置",
       "members": "成员",
-      "workspaces": "合集",
       "orgSection": "团队"
     },
     "members": {
@@ -535,8 +476,8 @@
         "description": "确定要将 {{name}} 从该团队中移除吗？",
         "confirm": "移除"
       },
-      "searchByEmail": "按邮箱或姓名搜索（≥3 字符）",
-      "searchHint": "输入至少 3 个字符搜索用户",
+      "searchByEmail": "按姓名、邮箱或手机号搜索",
+      "searchHint": "输入至少 3 个字符，手机号需输入完整 11 位",
       "invite": {
         "button": "邀请链接",
         "title": "生成邀请链接",
@@ -551,7 +492,9 @@
         "expiryNever": "永不过期",
         "generate": "生成链接",
         "copied": "链接已复制"
-      }
+      },
+      "add": "添加",
+      "roleOf": "{{name}} 的角色"
     },
     "settings": {
       "title": "团队设置",
@@ -559,11 +502,10 @@
       "selectOrgFirst": "请先选择一个团队",
       "saved": "设置已保存",
       "dangerZone": "危险操作",
-      "deleteWarning": "删除团队将移除所有关联数据，此操作无法撤销。",
+      "deleteWarning": "只有没有任何内容的团队才能删除，归档的内容也算。删除后成员将无法进入该团队，此操作无法撤销。",
       "confirmDelete": "输入 \"{{name}}\" 确认删除",
       "deleteOrg": "删除团队",
       "noPermission": "你没有权限管理此团队设置",
-      "loadFailed": "加载团队信息失败，请刷新重试",
       "wechatQr": {
         "title": "微信二维码",
         "label": "扫码打开的小程序版本",
@@ -598,33 +540,12 @@
         }
       }
     },
-    "workspaces": {
-      "selectOrgFirst": "请先选择一个团队",
-      "description": "管理 {{name}} 下的合集"
-    },
     "organization": {
-      "label": "所属团队",
       "roles": {
         "owner": "拥有者",
         "admin": "管理员",
         "member": "成员",
         "viewer": "访客"
-      }
-    },
-    "workspace": {
-      "create": "新建合集",
-      "noWorkspaces": "暂无合集",
-      "noWorkspacesHint": "点击上方按钮创建第一个合集",
-      "createdAt": "创建于",
-      "formDialog": {
-        "createTitle": "新建合集",
-        "editTitle": "编辑合集",
-        "createDescription": "创建一个新的地图合集",
-        "editDescription": "修改合集的名称和说明",
-        "name": "名称",
-        "namePlaceholder": "例如：三林老街夜游",
-        "description": "描述",
-        "descriptionPlaceholder": "可选：添加合集说明"
       }
     },
     "users": {
@@ -652,12 +573,10 @@
         "create": "创建",
         "createFailed": "创建失败"
       },
-      "workspaceCount": "{{count}} 个合集",
       "neverSignedIn": "从未登录",
       "columns": {
         "user": "用户",
         "role": "角色",
-        "workspaces": "合集",
         "lastSignIn": "最近登录",
         "registered": "注册时间"
       },
@@ -689,52 +608,46 @@
     },
     "clean": {
       "title": "资源清理",
-      "description": "清理数据库和存储桶中的孤立资源",
-      "selectWorkspaceFirst": "请先选择合集",
-      "confirmMessage": "确定要执行清理操作吗？",
-      "willDeleteRows": "- 将删除文件不存在的数据库记录（当前合集）",
-      "willDeleteFiles": "- 将全局扫描存储桶，删除没有任何记录引用、且已存在超过 24 小时的孤儿文件",
-      "irreversible": "此操作不可逆！"
+      "description": "检查缺失的素材文件，清理没有内容使用的存储文件。",
+      "check": {
+        "title": "检查缺失的文件",
+        "description": "检查一个地图合集用到的素材文件是否都在。只检查，不修改任何内容。",
+        "team": "团队",
+        "teamPlaceholder": "选择团队",
+        "map": "地图合集",
+        "mapPlaceholder": "选择地图合集",
+        "noMaps": "该团队没有地图合集",
+        "run": "开始检查"
+      },
+      "files": {
+        "title": "清理无用文件",
+        "description": "扫描全部存储，删除没有任何内容使用、且上传超过 24 小时的文件。涉及所有团队。",
+        "run": "扫描并清理",
+        "confirmTitle": "清理所有团队的无用文件？",
+        "confirm": "将删除没有任何内容使用的文件。删除后无法恢复。"
+      },
+      "loadFailed": "团队或地图没有加载出来",
+      "idle": "选择一项开始，结果会显示在这里。",
+      "result": {
+        "healthy": "素材文件都在",
+        "noOrphans": "没有需要清理的文件",
+        "missing": "{{count}} 个素材文件缺失",
+        "missingHint": "打开素材，重新上传对应文件即可修复。",
+        "unnamed": "未命名素材",
+        "fileRole": "缺少 {{role}} 文件",
+        "deleted": "已删除 {{count}} 个文件",
+        "pending": "找到 {{count}} 个可清理的文件",
+        "pendingHint": "服务器当前关闭了文件删除，这次没有删除任何文件。",
+        "errors": "{{count}} 项没有完成"
+      }
     }
   },
   "assetManager": {
-    "title": "资产列表",
-    "showing": "显示 {{filtered}} 个 / 共 {{total}} 个资产",
-    "total": "共 {{count}} 个资产",
-    "noAssets": "暂无资产",
-    "loading": "加载中...",
-    "noMatchingAssets": "没有符合筛选条件的资产",
-    "refresh": "刷新",
-    "viewCompact": "切换到紧凑视图",
-    "viewDetailed": "切换到详细视图",
-    "select": {
-      "enterSelectMode": "多选",
-      "selectedCount": "已选 {{count}} 项",
-      "selectAll": "全选",
-      "deselectAll": "取消全选",
-      "deleteSelected": "删除 ({{count}})",
-      "deleting": "删除中...",
-      "cancel": "取消"
-    },
-    "fetchTagsFailed": "获取标签失败:",
-    "fetchAssetsFailed": "获取资源失败:",
-    "updateAssetFailed": "更新资源失败",
-    "deleteAssetFailed": "删除资源失败",
-    "unnamed": "未命名文件",
-    "duration": "时长:",
-    "focusOnMap": "定位到地图",
     "tagFilter": {
       "title": "标签筛选",
       "selectTags": "选择标签",
       "clear": "清除",
       "noTags": "暂无标签"
-    },
-    "userFilter": {
-      "title": "创建者",
-      "selectUsers": "选择创建者",
-      "clear": "清除",
-      "noCreators": "暂无创建者",
-      "unnamed": "未命名用户"
     },
     "fileTypeFilter": {
       "title": "类型",
@@ -752,69 +665,18 @@
         "model": "3D 模型",
         "scene": "场景"
       }
-    },
-    "editActions": {
-      "edit": "编辑",
-      "cancel": "取消",
-      "save": "保存",
-      "saving": "保存中..."
     }
   },
   "upload": {
-    "title": "上传资源",
-    "selectWorkspace": "请先选择合集",
-    "pleaseLogin": "请先登录",
-    "anchorRequiresLocation": "匹配点必须指定位置",
-    "anchorRequiresName": "匹配点必须输入名称",
-    "enterLink": "请输入链接地址",
-    "enterText": "请输入文本内容",
-    "selectFile": "请选择文件",
-    "uploadFailed": "上传失败:",
-    "fileProcessingFailed": "文件处理失败:",
-    "uploading": "上传中...",
-    "uploadButton": "上传",
     "fileDropzone": {
       "dropActive": "松开以上传文件",
       "dropInactive": "拖拽文件到这里，或点击选择",
       "supports": "支持: {{accept}}",
       "removeFile": "移除文件",
       "fileSize": "{{size}} MB"
-    },
-    "fields": {
-      "linkAddress": "链接地址",
-      "linkPlaceholder": "https://example.com",
-      "textContent": "文本内容",
-      "textPlaceholder": "输入文本内容...",
-      "anchorName": "匹配点名称",
-      "anchorNameRequired": "*",
-      "anchorNamePlaceholder": "输入匹配点名称（必填）",
-      "anchorDescription": "匹配点描述（可选）",
-      "anchorDescPlaceholder": "输入匹配点描述（可选）...",
-      "anchorNote": "匹配点需要名称、位置和一张匹配图片，其他素材可挂载到此处。",
-      "shopName": "店铺名称",
-      "shopNamePlaceholder": "输入店铺名称（可选）",
-      "shopDescription": "店铺描述",
-      "shopDescPlaceholder": "输入店铺描述（可选）...",
-      "shopCheckinPhoto": "打卡凭证照片（可选）",
-      "videoTooLarge": "视频文件不能超过 3 MB",
-      "modelTooLarge": "模型文件不能超过 3 MB",
-      "modelName": "模型名称",
-      "modelNamePlaceholder": "输入模型名称（可选）",
-      "select": "选择{{type}}"
-    },
-    "location": {
-      "source": "坐标来源",
-      "exifGPS": "图片 GPS 坐标",
-      "manualClick": "地图点选位置",
-      "clickMapHint": "尚未选择位置，请在地图上点选坐标"
     }
   },
   "linkAsset": {
-    "fields": {
-      "source": "链接来源",
-      "placeholder": "粘贴网页 URL、Figma 分享链接或完整 iframe 代码",
-      "hint": "支持 http/https URL、Figma 分享链接和 iframe 代码；代码只会提取 src，不会执行。"
-    },
     "preview": {
       "loading": "正在加载链接预览…",
       "openOriginal": "打开原链接",
@@ -827,9 +689,7 @@
       "invalidUrl": "链接格式无效，请检查后重试。",
       "unsupportedProtocol": "仅支持 http 或 https 链接，不能使用 javascript 等协议。",
       "embedBlocked": "该网站拒绝加载或禁止在 iframe 中预览。",
-      "loadTimeout": "链接预览加载超时，目标网站可能无法访问。",
-      "invalidStoredUrl": "此链接资源保存的地址无效，请进入编辑模式重新填写。",
-      "unsupportedClient": "当前客户端不支持链接预览，请在 Web 端打开。"
+      "loadTimeout": "链接预览加载超时，目标网站可能无法访问。"
     }
   },
   "fileTypes": {
@@ -844,46 +704,6 @@
     "scene": "场景"
   },
   "assetEditor": {
-    "title": "资源编辑器",
-    "selectAsset": "选择一个资源进行编辑",
-    "deleteConfirm": "确认删除",
-    "deleteWarning": "确定要删除这个资源吗？此操作无法撤销。",
-    "deleteFailed": "删除失败，请重试",
-    "saveFailed": "保存失败，请重试",
-    "deleting": "删除中...",
-    "saving": "保存中...",
-    "unnamed": "未命名文件",
-    "shop": {
-      "checkinPhoto": "打卡凭证照片",
-      "checkinNone": "暂无打卡凭证照片",
-      "checkinDropHint": "拖拽图片到此，或点击选择",
-      "checkinReplace": "点击或拖拽替换照片"
-    },
-    "fields": {
-      "name": "名称",
-      "namePlaceholder": "输入名称",
-      "description": "描述",
-      "descriptionPlaceholder": "输入描述",
-      "noDescription": "无描述",
-      "textContent": "文本内容",
-      "textContentPlaceholder": "输入文本内容",
-      "noContent": "无内容",
-      "location": "位置信息",
-      "longitude": "经度",
-      "latitude": "纬度",
-      "height": "高度(m)",
-      "gpsSource": "来源:",
-      "metadata": "完整元数据",
-      "assetId": "ID:",
-      "scaleMultiplier": "缩放倍率",
-      "scaleMultiplierPlaceholder": "例如 1.0（默认），2.0 放大两倍",
-      "scaleMultiplierDefault": "1.0（默认）",
-      "textColor": "文字颜色",
-      "textColorDefault": "#ffffff（默认）",
-      "textSize": "文字大小",
-      "textSizePlaceholder": "例如 1.5（默认）",
-      "textSizeDefault": "1.5（默认）"
-    },
     "preview": {
       "image": "图片预览",
       "openImage": "全屏查看：{{name}}",
@@ -898,22 +718,13 @@
       "loading": "3D模型加载中...",
       "loadError": "无法预览此3D模型"
     },
-    "anchor": {
-      "title": "关联匹配点",
-      "none": "不关联",
-      "unnamed": "未命名匹配点",
-      "notAssociated": "未关联匹配点",
-      "workspaceRequiredHint": "选择具体合集后可关联匹配点",
-      "loading": "加载中...",
-      "fetchFailed": "获取匹配点列表失败:"
-    },
     "tags": {
       "title": "标签",
       "loading": "加载中...",
       "noTags": "无标签",
-      "loadFailed": "加载标签失败:",
+      "loadFailed": "标签加载失败",
       "deleteTag": "删除标签",
-      "deleteConfirm": "确定要删除这个标签吗？",
+      "deleteConfirm": "删除后，使用它的投放都会失去这个标签。",
       "createFailed": "创建标签失败",
       "updateFailed": "更新标签失败",
       "deleteFailed": "删除标签失败",
@@ -921,7 +732,6 @@
       "selectOrCreate": "选择或创建一个标签",
       "createOption": "创建 \"{{name}}\"",
       "addPlaceholder": "添加标签",
-      "workspaceRequiredHint": "选择具体合集后可编辑标签",
       "colorSectionTitle": "颜色",
       "customColor": "自定义",
       "noResults": "无匹配标签",
@@ -936,18 +746,9 @@
         "purple": "紫色",
         "pink": "粉色",
         "red": "红色"
-      }
-    },
-    "sections": {
-      "basics": "基本信息",
-      "basicsHint": "名称、描述与标签",
-      "preview": "预览",
-      "placement": "位置与匹配点",
-      "placementHint": "关联匹配点与地理位置",
-      "appearance": "外观样式",
-      "appearanceHint": "在 AR 中的呈现方式",
-      "advanced": "高级信息",
-      "advancedHint": "技术元数据"
+      },
+      "removeTag": "移除标签 {{name}}",
+      "editTag": "编辑标签 {{name}}"
     }
   },
   "account": {
@@ -969,10 +770,18 @@
     "namePlaceholder": "请输入你的名称",
     "nameRequired": "名称不能为空",
     "saved": "已保存",
-    "loadError": "加载个人信息失败",
     "saveError": "保存失败",
     "phone": "手机号",
-    "phoneHint": "手机号无法修改"
+    "phoneHint": "手机号无法修改",
+    "password": {
+      "title": "登录密码",
+      "description": "修改后，其他设备需要重新登录",
+      "current": "当前密码",
+      "submit": "修改密码",
+      "saved": "密码已修改",
+      "wrong": "当前密码不正确",
+      "same": "新密码不能与当前密码相同"
+    }
   },
   "auth": {
     "cli": {
@@ -993,7 +802,6 @@
     "or": "或",
     "signIn": "登录",
     "signUp": "注册",
-    "email": "邮箱",
     "phone": "手机号码",
     "emailOrPhone": "邮箱 / 手机号",
     "password": "密码",
@@ -1003,10 +811,6 @@
     "dontHaveAccount": "还没有账户？",
     "alreadyHaveAccount": "已有账户？",
     "enterEmailOrPhone": "输入你的邮箱或手机号登录",
-    "enterEmailAndPassword": "输入邮箱和密码来注册",
-    "enterPhoneAndPassword": "输入手机号码和密码来注册",
-    "emailTab": "邮箱",
-    "phoneTab": "手机",
     "sendVerificationCode": "发送验证码",
     "verificationCode": "验证码",
     "verifyAndSignUp": "验证并注册",
@@ -1024,16 +828,10 @@
     "enterPhoneToReset": "输入注册时使用的手机号，通过短信验证码重置密码",
     "passwordResetSuccess": "密码重置成功！你现在可以登录了。",
     "loggingIn": "登录中...",
-    "creatingAccount": "正在创建账户...",
     "redirecting": "登录成功，正在跳转…",
     "sendingCode": "正在发送验证码…",
     "verifyingCode": "正在验证…",
-    "savingPassword": "正在保存…",
-    "saveNewPassword": "保存新密码",
     "backToLogin": "返回登录",
-    "signUpSuccessTitle": "注册成功",
-    "signUpSuccessDescription": "请查收邮件完成验证",
-    "signUpSuccessDetail": "注册申请已提交，请前往邮箱点击确认链接完成验证，然后再登录。",
     "errorPageTitle": "抱歉，出错了",
     "errorPageDetail": "错误信息：{{detail}}",
     "errorPageUnknown": "发生了未知错误，请重试或联系管理员。",
@@ -1044,7 +842,6 @@
       "emailNotConfirmed": "邮箱尚未验证，请先前往邮箱完成验证",
       "rateLimited": "操作过于频繁，请稍后再试",
       "weakPassword": "密码强度不足，请使用至少 8 位字符",
-      "samePassword": "新密码不能与旧密码相同",
       "invalidEmail": "邮箱格式不正确，请检查输入",
       "sessionExpired": "登录状态已过期，请重新操作",
       "unknown": "操作失败，请稍后重试",
@@ -1095,105 +892,25 @@
   "sceneEditor": {
     "heading": "场景编排",
     "title": "场景标题",
-    "titlePlaceholder": "例如：老街舞台演出",
     "titleRequired": "请输入场景标题",
-    "createHint": "只填标题即可创建空白场景，之后点击编辑，在新标签页中编排。",
-    "importOptional": "导入场景 JSON（可选）",
-    "openHint": "点击编辑，在新标签页中编排模型、关键帧并预览。",
     "controls": "场景控制",
-    "models": "模型",
     "saving": "保存中…",
-    "pause": "暂停",
-    "play": "播放",
-    "restart": "回到开头",
-    "loop": "循环",
-    "arrange": "返回编排",
-    "preview": "预览",
     "unsaved": "未保存",
     "saved": "已保存",
-    "modelAsset": "模型素材",
-    "noModels": "团队还没有模型",
-    "add": "添加实例",
-    "modelsHint": "使用团队的模型素材。最多 8 种模型、24 个实例；同一模型可重复添加。",
-    "empty": "场景为空。添加第一个模型开始编排。",
-    "remove": "移除实例",
-    "clip": "模型动画",
-    "noClip": "无动画（静态模型）",
-    "loadingModel": "模型加载中…",
     "clipStart": "开始时间",
     "loading": "正在打开场景…",
     "retry": "重试",
     "missingModel": "场景引用的模型已删除或文件缺失。请移除对应实例，再添加可用模型。",
     "invalidClip": "模型动画尚未加载或已失效。请等待加载完成，或重新选择动画。",
-    "assetLimit": "最多使用 8 种模型，请先移除不需要的实例。",
     "modelFailed": "模型加载失败。可在层级中选中有问题的对象，在属性中移除后重试。",
-    "timelineHint": "选中模型，在右侧调整变换。右键属性并选择 Sequence，移动时间轴游标后修改数值来添加关键帧。旋转单位为弧度；在时间轴菜单中修改演出时长。",
-    "emptyHint": "点击“模型”添加实例。支持位置、旋转、缩放关键帧，以及 GLB 自带动画。",
-    "units": "1 格 = 1 米 · 拖动旋转视角 · 滚轮缩放",
-    "properties": "位置与标签",
     "fit": "聚焦全部模型",
-    "seek": "播放位置",
     "back": "返回资源管理",
     "undo": "撤销",
     "redo": "重做",
-    "hierarchy": "层级",
-    "scene": "场景",
-    "objects": "对象",
-    "library": "模型素材",
-    "searchModels": "搜索模型…",
-    "unnamedModel": "未命名模型",
-    "addNamed": "添加 {{name}}",
-    "addModel": "添加到场景",
-    "noResults": "没有匹配的模型",
-    "noLibraryModels": "团队还没有模型，请先在工作台上传 GLB。",
-    "instanceLimit": "已达到 24 个实例上限",
-    "emptyHierarchy": "还没有场景对象",
-    "addFromLibrary": "从下方模型素材添加模型。",
-    "inspector": "属性",
-    "selectObject": "选择一个对象",
-    "inspectorHint": "在层级、场景视图或时间轴中选择模型，然后调整变换和动画。",
-    "modelInstance": "3D 模型实例",
-    "transform": "变换",
-    "position": "位置",
-    "rotation": "旋转",
-    "scale": "缩放",
-    "recording": "录制中",
-    "recordHint": "修改数值会在当前时间写入关键帧。",
-    "transformHint": "点击菱形添加关键帧。已有轨道的属性会在当前时间记录修改。",
-    "removeGroupKey": "删除当前时间的{{group}}关键帧",
-    "addGroupKey": "添加{{group}}关键帧",
     "animationClip": "动画片段",
-    "noClips": "此模型没有内置动画。仍可用变换关键帧编排。",
     "noAnimation": "无动画",
     "clipLoop": "循环此片段",
-    "removeInstance": "移除对象",
-    "timeline": "时间轴",
-    "record": "录制关键帧",
-    "currentTime": "当前时间",
-    "duration": "总时长",
-    "timelineZoom": "时间轴缩放",
-    "tracks": "轨道",
-    "expandTrack": "展开 {{name}} 轨道",
-    "clipAt": "{{name}} · {{time}} 秒",
-    "clipMoveHint": "拖动调整开始时间；← → 逐帧移动，Shift 加速，Esc 取消",
-    "emptyTimeline": "添加模型后，位置、旋转和缩放轨道会显示在这里。",
-    "panels": "编辑器面板",
     "sceneView": "场景视图",
-    "translateTool": "移动",
-    "rotateTool": "旋转",
-    "scaleTool": "缩放",
-    "grid": "显示网格",
-    "emptyScene": "从一个模型开始",
-    "emptySceneHint": "在左侧模型素材中添加模型，然后用时间轴编排动作。",
-    "addFirstModel": "添加第一个模型",
-    "orbitHint": "拖动旋转视角 · 右键平移 · 滚轮缩放",
-    "noSelection": "未选择对象",
-    "unitsShort": "单位：米",
-    "shortcuts": "W 移动 · E 旋转 · R 缩放 · F 聚焦 · Space 播放",
-    "resizeHierarchy": "调整层级面板宽度",
-    "resizeInspector": "调整属性面板宽度",
-    "resizeTimeline": "调整时间轴高度",
-    "dragModel": "拖入场景，或点击 + 添加",
     "dropModel": "松手放置模型",
     "dropOnGround": "请拖到场景地面内",
     "dropUnavailable": "当前无法添加模型",
@@ -1208,8 +925,7 @@
       "retry": "重试",
       "reload": "重新载入",
       "clearFilters": "清除筛选",
-      "clearSearch": "清除搜索",
-      "loadMore": "加载更多"
+      "clearSearch": "清除搜索"
     },
     "state": {
       "loading": "正在加载",
@@ -1225,10 +941,7 @@
       "locationMissing": "未设置坐标"
     },
     "filter": {
-      "type": "类型",
       "allTypes": "全部类型",
-      "state": "状态",
-      "origin": "来源",
       "states": {
         "active": "未归档",
         "archived": "已归档",
@@ -1244,8 +957,6 @@
     "usage": {
       "title": "使用记录",
       "summary": "共 {{count}} 处引用",
-      "count": "{{count}} 处使用",
-      "none": "未使用",
       "kind": {
         "scene": "场景",
         "placement": "地图投放",
@@ -1274,8 +985,7 @@
       "noImpact": "目前没有任何引用。",
       "stops": "停止",
       "stopsBody": "素材从选择器中隐藏，不能新增引用、投放或复制为新草稿的引用。",
-      "archiveAction": "归档",
-      "fileMissingBody": "引用此素材的场景无法播放。请编辑素材文件，或联系管理员修复存储。"
+      "archiveAction": "归档"
     },
     "detail": {
       "information": "基本信息",
@@ -1370,7 +1080,6 @@
         "document": "文档"
       },
       "readOnlyViewer": "你是团队查看者：可以浏览和预览，不能上传或编辑。",
-      "readOnlyFrozen": "团队正在迁移，内容暂时只读。",
       "readOnlyOther": "你在这个团队中只能查看。",
       "copied": "已复制为“{{name}}”",
       "empty": {
@@ -1423,7 +1132,6 @@
       "title": "编辑素材内容",
       "body": "修改「{{name}}」后，地图和场景里的引用会同步更新。",
       "save": "保存修改",
-      "liveReferences": "素材修改会同步更新地图和场景中的引用。",
       "openAsset": "打开素材详情"
     },
     "library": {
@@ -1525,16 +1233,15 @@
     "description": "介绍",
     "state": "活动状态",
     "states": {
-      "active": "正常",
+      "active": "未归档",
       "archived": "已归档",
       "all": "全部"
     },
     "saving": "保存中…",
-    "save": "保存活动",
     "cancel": "取消",
     "search": "搜索活动",
     "readOnly": "当前团队或活动为只读，无法修改。",
-    "empty": "没有符合条件的活动",
+    "empty": "还没有活动",
     "emptyHint": "创建林路、店铺打卡或弹幕留言活动，再选择地图投放。",
     "loading": "正在加载活动…",
     "settings": "活动内容",
@@ -1549,9 +1256,7 @@
     "sharedSettings": "活动地点、范围和规则在这里统一维护，保存后在关联地图中生效。",
     "points": "打卡点",
     "addPoint": "添加打卡点",
-    "pointsHint": "每个店铺有一个固定位置。选择打卡点后，在地图上设置位置并编辑内容。",
     "noPoints": "还没有打卡点，请添加后保存活动。",
-    "pointNumber": "打卡点 {{number}}",
     "pointName": "打卡点名称",
     "pointImage": "打卡点图片",
     "rewardImage": "打卡奖励图",
@@ -1581,7 +1286,6 @@
     "noPlacementsHint": "选择地图并启用，即可展示这项活动。",
     "editPlacement": "修改投放状态",
     "viewPlacement": "查看投放",
-    "openMap": "打开地图",
     "wholeMap": "不限制地理范围",
     "localArea": "限定地理范围",
     "map": "地图合集",
@@ -1593,11 +1297,6 @@
     },
     "unlink": "取消关联",
     "unlinking": "取消关联中…",
-    "placementStates": {
-      "active": "开启",
-      "paused": "暂停",
-      "archived": "已取消关联"
-    },
     "longitude": "经度",
     "latitude": "纬度",
     "radius": "活动范围半径（米）",
@@ -1619,23 +1318,17 @@
     "hideRecord": "隐藏记录",
     "showRecord": "恢复展示",
     "recordCount": "共 {{count}} 条记录",
-    "back": "返回活动列表",
-    "mapHint": "这里管理活动与本地图的关联及启用状态。地点和内容在活动中统一维护。",
     "manage": "管理活动库",
     "placeExisting": "关联已有活动",
     "chooseActivity": "选择活动",
-    "chooseActivityHint": "选择已有活动，或前往活动库创建。",
     "moveHint": "请在活动内容中修改位置，关联地图会同步更新。",
-    "mapSidebarHint": "活动地点和范围在活动内容中统一维护。这里仅管理地图关联。",
     "locationMapLoading": "地图加载中…",
     "locationMapUnavailable": "地图暂未就绪。可以重试，或展开“手动输入坐标”继续设置。",
-    "areaCenter": "活动范围中心",
     "participationArea": "参与范围",
     "wholeMapSimpleHint": "活动在关联地图中可参与，无需设置坐标。",
     "locatedProgress": "已定位 {{located}} / {{total}}",
     "pointLocated": "已设置位置",
     "pointNeedsLocation": "待设置位置",
-    "unlocatedHint": "未定位的点保留在目录中，暂不能现场打卡。",
     "clickInlineMap": "点击地图即可设置当前位置。",
     "positionSummary": "经度 {{longitude}} · 纬度 {{latitude}}",
     "preciseLocation": "手动输入坐标",
@@ -1691,7 +1384,8 @@
       "kinds": {
         "all": "全部记录",
         "tree": "记忆树",
-        "leaf": "留言"
+        "leaf": "留言",
+        "reported": "被举报"
       },
       "states": {
         "visible": "展示中",
@@ -1705,7 +1399,26 @@
       "setCenter": "在地图上设置中心",
       "pickHint": "点击地图设置活动中心。选中点位可继续编辑其位置。",
       "starterRemoved": "保存后会移除此处的预置树，相关留言将停止展示。",
-      "bufferLabel": "{{zone}} · {{radius}} 米"
-    }
+      "bufferLabel": "{{zone}} · {{radius}} 米",
+      "reports": "{{count}} 人举报"
+    },
+    "emptyViewerHint": "团队成员创建活动后，会显示在这里。",
+    "archivedEmpty": "没有已归档的活动"
+  },
+  "errorPage": {
+    "title": "页面出错了",
+    "body": "我们已记录这个问题。请重试，如果仍然出现，请刷新页面。",
+    "retry": "重试",
+    "home": "返回首页",
+    "workspace": "进入工作台",
+    "notFoundTitle": "找不到这个页面",
+    "notFoundBody": "链接可能已失效，或内容已被移动。"
+  },
+  "pageTitles": {
+    "login": "登录",
+    "signUp": "注册",
+    "forgotPassword": "找回密码",
+    "updatePassword": "设置新密码",
+    "guide": "使用指南"
   }
 }

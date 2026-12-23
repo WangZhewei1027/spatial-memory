@@ -28,7 +28,7 @@ npm run hooks:install
 | `npm run test:scene-authoring` | 共享编排包的纯操作、采样与校验回归；先在包目录安装依赖 |
 | `npm run test:scene-renderer` | 真实浏览器渲染集成测试；先在包目录安装依赖，并准备 Chrome/Chromium 和 FFmpeg |
 | `npm run test:cli-auth` | CLI 浏览器授权与交换接口的 HTTP 回归；先构建兄弟 CLI，使用真实 Better Auth 与内存数据库 |
-| `npm run test:cross-runtime` | Three.js 编辑器完整性与 Web/小程序实际播放一致性；需要兄弟仓库 |
+| `npm run test:cross-runtime` | Three.js 编辑器完整性与 Web/小程序实际播放一致性，含同一 GPU 上十个完整场景（金属、玻璃、文字、图片等）的逐像素对比；需要兄弟仓库 |
 
 提交前 hook 先检查暂存内容的空白错误，再执行 `check:fast`。检查不格式化文件、不自动暂存，校验的是整个工作区；部分暂存时仍需核对 `git diff --cached`，工作区通过不保证暂存快照通过。PR 中的 CI 检查实际提交的快照。
 

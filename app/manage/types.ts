@@ -34,12 +34,6 @@ export interface Tag {
   created_by?: string | null;
 }
 
-export interface Creator {
-  user_id: string;
-  name: string;
-  email: string;
-}
-
 export interface Asset {
   id: string;
   workspace_id?: string[];
@@ -91,10 +85,3 @@ export type ViewerMessageType =
   | "ASSETS_SELECTED"
   | "SET_SELECTION"
   | "CLEAR_SELECTION";
-
-export interface ViewerMessage {
-  type: ViewerMessageType;
-  payload: unknown;
-  source?: string;
-  version?: number;
-}

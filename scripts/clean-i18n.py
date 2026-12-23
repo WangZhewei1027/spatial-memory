@@ -10,6 +10,8 @@ Usage:
   python3 scripts/clean-i18n.py --fix    # remove unused keys from locale files
 """
 
+from __future__ import annotations
+
 import json
 import re
 import sys
@@ -47,6 +49,11 @@ def flatten_keys(obj: dict, prefix: str = "", result: list | None = None) -> lis
     return result
 
 
+def base_key(key: str) -> str:
+    """t("n", { count }) reads n_one or n_other, so plural forms follow their base key."""
+    return re.sub(r"_(zero|one|two|few|many|other)$", "", key)
+
+
 def get_source_files(scan_dirs: list[Path], extensions: set[str]) -> list[Path]:
     files = []
     for d in scan_dirs:
@@ -56,7 +63,7 @@ def get_source_files(scan_dirs: list[Path], extensions: set[str]) -> list[Path]:
     return files
 
 
-def extract_used_keys(files: list[Path], all_keys: set[str]) -> tuple[set[str], list[str]]:
+def extract_used_keys(files: list[Path], all_keys: set[str]) -> tuple[set[str], list[str], set[str]]:
     """
     Extract key usages from source files.
 
@@ -67,13 +74,16 @@ def extract_used_keys(files: list[Path], all_keys: set[str]) -> tuple[set[str], 
          this catches patterns like ROUTE_LABELS = { admin: "nav.admin" }
          where the key is later passed to t(variable).
       4. Dynamic prefixes from t(`prefix.${...}`) and t("prefix." + ...).
+      5. Dynamic suffixes from t(`${labels}.suffix`).
 
     Returns:
         static_keys: set of fully-qualified key strings used as literals
         dynamic_prefixes: list of prefixes used in dynamic key expressions
+        dynamic_suffixes: ".suffix" strings that follow a dynamic prefix
     """
     static_keys: set[str] = set()
     dynamic_prefixes: list[str] = []
+    dynamic_suffixes: set[str] = set()
 
     # t("some.key") or t('some.key')
     static_re = re.compile(r'\bt\(\s*["\']([a-zA-Z0-9_.]+)["\']\s*[\),]')
@@ -95,7 +105,10 @@ def extract_used_keys(files: list[Path], all_keys: set[str]) -> tuple[set[str], 
     # Template literal stored in a variable with an i18n-like prefix, then used
     # e.g.: const key = `assetManager.fileTypeFilter.types.${type}`; t(key)
     any_template_re = re.compile(
-        r'`([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)\.\$\{')
+        r'`([a-zA-Z][a-zA-Z0-9_]*\.[a-zA-Z0-9_.]*)\$\{')
+
+    # `${labels}.pointName` or `${labels}.state.${state}`: only the text after the variable is known
+    leading_variable_re = re.compile(r'`\$\{[^{}`]+\}(\.[a-zA-Z0-9_.]+)(`|\$\{)')
 
     for path in files:
         try:
@@ -116,12 +129,12 @@ def extract_used_keys(files: list[Path], all_keys: set[str]) -> tuple[set[str], 
                 static_keys.add(candidate)
 
         for m in dynamic_template_re.finditer(content):
-            prefix = m.group(1).rstrip(".")
+            prefix = m.group(1)
             if prefix:
                 dynamic_prefixes.append(prefix)
 
         for m in dynamic_concat_re.finditer(content):
-            prefix = m.group(1).rstrip(".")
+            prefix = m.group(1)
             if prefix:
                 dynamic_prefixes.append(prefix)
 
@@ -130,17 +143,19 @@ def extract_used_keys(files: list[Path], all_keys: set[str]) -> tuple[set[str], 
             if prefix:
                 dynamic_prefixes.append(prefix)
 
-    return static_keys, dynamic_prefixes
+        for m in leading_variable_re.finditer(content):
+            dynamic_suffixes.add(m.group(1))
+
+    return static_keys, dynamic_prefixes, dynamic_suffixes
 
 
-def is_key_used(key: str, static_keys: set[str], dynamic_prefixes: list[str]) -> bool:
-    if key in static_keys:
+def is_key_used(key: str, static_keys: set[str], dynamic_prefixes: list[str], dynamic_suffixes: set[str]) -> bool:
+    if key in static_keys or base_key(key) in static_keys:
         return True
-    # A dynamic prefix covers this key if the key equals the prefix or is a child of it
-    for prefix in dynamic_prefixes:
-        if key == prefix or key.startswith(prefix + "."):
-            return True
-    return False
+    # `scene.kind.${kind}` covers scene.kind.*, and `scene.${kind}Label` covers scene.*
+    if any(key.startswith(prefix) for prefix in dynamic_prefixes):
+        return True
+    return any(base_key(key).endswith(suffix) or (suffix.endswith(".") and suffix in key) for suffix in dynamic_suffixes)
 
 
 def remove_unused(
@@ -193,18 +208,18 @@ def main() -> None:
         en_data = json.load(f)
 
     all_keys = flatten_keys(en_data)
-    all_keys_set = set(all_keys)
+    all_keys_set = set(all_keys) | {base_key(key) for key in all_keys}
 
     # Scan source files
     source_files = get_source_files(SCAN_DIRS, SCAN_EXTENSIONS)
-    static_keys, dynamic_prefixes = extract_used_keys(
+    static_keys, dynamic_prefixes, dynamic_suffixes = extract_used_keys(
         source_files, all_keys_set)
 
     unique_dynamic = sorted(set(dynamic_prefixes))
 
     # Classify keys
     unused = [k for k in all_keys if not is_key_used(
-        k, static_keys, dynamic_prefixes)]
+        k, static_keys, dynamic_prefixes, dynamic_suffixes)]
     used_count = len(all_keys) - len(unused)
 
     # ── Report ────────────────────────────────────────────────────────────────
@@ -235,7 +250,8 @@ def main() -> None:
         print("\nNothing to remove.")
         return
 
-    def checker(k): return is_key_used(k, static_keys, dynamic_prefixes)
+    def checker(k): return is_key_used(
+        k, static_keys, dynamic_prefixes, dynamic_suffixes)
 
     for locale_file in LOCALE_FILES:
         with open(locale_file, encoding="utf-8") as f:

@@ -3,6 +3,8 @@
 import { useTeam } from "@/hooks/useTeam";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { TEAM_ROUTES, isPathWithinRoutes } from "../constants";
 import { readExplicitContext } from "../lib/content-context";
 import { useManageStore } from "../store";
@@ -12,8 +14,8 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const shouldShowTeam = isPathWithinRoutes(pathname, TEAM_ROUTES);
 
-  // The explicit team in the URL wins over the persisted selection.
-  // wins over the persisted store (shared links, other tabs). Otherwise read
+  // The explicit team in the URL (shared links, other tabs) wins over the
+  // persisted selection. Otherwise read
   // the persisted choice; `persist` hydrates synchronously on the client.
   const [initialExplicit] = useState(() =>
     typeof window === "undefined"
@@ -33,7 +35,20 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
     setSelectedOrganizationId: handleOrganizationChange,
     currentUserRole,
     loading,
+    failed,
+    retry,
   } = useTeam(initialOrgId);
+  const { t } = useTranslation();
+
+  // Without teams every page below looks empty, so the reason stays on screen.
+  useEffect(() => {
+    if (!shouldShowTeam || !failed) return;
+    const id = toast.error(t("errors.teamLoad"), {
+      duration: Infinity,
+      action: { label: t("errorPage.retry"), onClick: () => void retry() },
+    });
+    return () => { toast.dismiss(id); };
+  }, [failed, retry, shouldShowTeam, t]);
 
   // Current user store setter
   const setStoreCurrentUserRole = useManageStore(

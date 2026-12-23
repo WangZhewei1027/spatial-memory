@@ -56,10 +56,7 @@ export function ErrorLogFiltersBar({
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder={t(
-            "superAdmin.errorLogs.filters.searchPlaceholder",
-            "Search message or path",
-          )}
+          placeholder={t("superAdmin.errorLogs.filters.searchPlaceholder")}
           className="pl-8 h-9"
         />
       </div>
@@ -75,16 +72,16 @@ export function ErrorLogFiltersBar({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="all">
-            {t("superAdmin.errorLogs.filters.allScopes", "All scopes")}
+            {t("superAdmin.errorLogs.filters.allScopes")}
           </SelectItem>
           <SelectItem value="client">
-            {t("superAdmin.errorLogs.scope.client", "Client")}
+            {t("superAdmin.errorLogs.scope.client")}
           </SelectItem>
           <SelectItem value="api">
-            {t("superAdmin.errorLogs.scope.api", "API")}
+            {t("superAdmin.errorLogs.scope.api")}
           </SelectItem>
           <SelectItem value="server">
-            {t("superAdmin.errorLogs.scope.server", "Server")}
+            {t("superAdmin.errorLogs.scope.server")}
           </SelectItem>
         </SelectContent>
       </Select>
@@ -103,10 +100,10 @@ export function ErrorLogFiltersBar({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="all">
-            {t("superAdmin.errorLogs.filters.allStatus", "All status")}
+            {t("superAdmin.errorLogs.filters.allStatus")}
           </SelectItem>
           <SelectItem value="zero">
-            {t("superAdmin.errorLogs.filters.network", "Network / 0")}
+            {t("superAdmin.errorLogs.filters.network")}
           </SelectItem>
           <SelectItem value="4xx">4xx</SelectItem>
           <SelectItem value="5xx">5xx</SelectItem>
@@ -119,7 +116,7 @@ export function ErrorLogFiltersBar({
         max={filters.to || undefined}
         onChange={(e) => onChange({ ...filters, from: e.target.value })}
         className="h-9 w-[150px]"
-        aria-label={t("superAdmin.errorLogs.filters.from", "From")}
+        aria-label={t("superAdmin.errorLogs.filters.from")}
       />
       <span className="text-muted-foreground text-sm">–</span>
       <Input
@@ -128,7 +125,7 @@ export function ErrorLogFiltersBar({
         min={filters.from || undefined}
         onChange={(e) => onChange({ ...filters, to: e.target.value })}
         className="h-9 w-[150px]"
-        aria-label={t("superAdmin.errorLogs.filters.to", "To")}
+        aria-label={t("superAdmin.errorLogs.filters.to")}
       />
 
       {isDirty && (
@@ -139,7 +136,7 @@ export function ErrorLogFiltersBar({
           onClick={() => onChange(EMPTY_FILTERS)}
         >
           <RotateCcw className="h-4 w-4 mr-1" />
-          {t("superAdmin.errorLogs.filters.reset", "Reset")}
+          {t("superAdmin.errorLogs.filters.reset")}
         </Button>
       )}
 
@@ -151,7 +148,7 @@ export function ErrorLogFiltersBar({
         disabled={loading}
       >
         <RefreshCw className={`h-4 w-4 mr-1 ${loading ? "animate-spin" : ""}`} />
-        {t("superAdmin.errorLogs.filters.refresh", "Refresh")}
+        {t("superAdmin.errorLogs.filters.refresh")}
       </Button>
     </div>
   );

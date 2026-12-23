@@ -56,10 +56,6 @@ export const CONTENT_ERROR_STATUS: Record<ContentErrorCode, number> = {
   INTERNAL: 500,
 };
 
-export interface ApiSuccess<T> {
-  data: T;
-}
-
 export interface PageInfo {
   limit: number;
   offset: number;
@@ -90,6 +86,8 @@ export interface ApiErrorBody {
 }
 
 export interface ApiErrorDetails {
+  /** What still blocks deleting a team, by kind. */
+  counts?: Record<string, number>;
   /** LOCK_VERSION_CONFLICT: the server's current lock version. */
   current_lock_version?: number;
   /** VALIDATION_FAILED: per-path issues (scene documents, payloads). */

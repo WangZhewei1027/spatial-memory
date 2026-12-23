@@ -26,35 +26,29 @@ export function OrgBasicInfoFields({
     <section className="space-y-3">
       <SectionHeader
         icon={Building2}
-        label={t("superAdmin.orgs.section.basicInfo", "Basic Info")}
+        label={t("superAdmin.orgs.section.basicInfo")}
       />
       <div className="space-y-2">
         <Label htmlFor="org-name" className="text-xs">
-          {t("superAdmin.orgs.createDialog.name", "Name")}
+          {t("superAdmin.orgs.createDialog.name")}
         </Label>
         <Input
           id="org-name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={t(
-            "superAdmin.orgs.createDialog.namePlaceholder",
-            "Organization name",
-          )}
+          placeholder={t("superAdmin.orgs.createDialog.namePlaceholder")}
           className="h-8 text-sm"
         />
       </div>
       <div className="space-y-2">
         <Label htmlFor="org-desc" className="text-xs">
-          {t("superAdmin.orgs.createDialog.desc", "Description")}
+          {t("superAdmin.orgs.createDialog.desc")}
         </Label>
         <Textarea
           id="org-desc"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder={t(
-            "superAdmin.orgs.createDialog.descPlaceholder",
-            "Optional description",
-          )}
+          placeholder={t("superAdmin.orgs.createDialog.descPlaceholder")}
           rows={2}
           className="resize-none text-sm"
         />

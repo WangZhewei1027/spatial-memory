@@ -18,8 +18,6 @@ export async function extractGPSFromImage(
       gps: true,
     });
 
-    console.log("EXIF 数据:", exif);
-
     // 用类型检查而非真值判断：纬度/经度/海拔为 0 是合法坐标（赤道、本初子午线、海平面）
     const isValidCoord = (value: unknown): value is number =>
       typeof value === "number" && Number.isFinite(value);
@@ -30,19 +28,11 @@ export async function extractGPSFromImage(
         : isValidCoord(exif.GPSAltitude)
           ? exif.GPSAltitude
           : undefined;
-      const result = {
-        latitude: exif.latitude,
-        longitude: exif.longitude,
-        altitude,
-      };
-      console.log("提取到 GPS 坐标:", result);
-      return result;
+      return { latitude: exif.latitude, longitude: exif.longitude, altitude };
     }
 
-    console.warn("图片不包含 GPS 信息");
     return null;
-  } catch (error) {
-    console.error("读取图片 GPS 信息失败:", error);
-    return null;
+  } catch {
+    return null; // 位置只是可选的来源信息，读不到不影响上传
   }
 }

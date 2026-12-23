@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { allowRequest } from "@/lib/miniapp/rate-limit";
+import { clientIp } from "@/lib/miniapp/request";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/server";
 import { APP_RELEASE } from "@/lib/errors/describe";
@@ -15,14 +17,21 @@ import { symbolicateClientStack } from "@/lib/errors/source-maps.server";
  * Minified stacks from this build are mapped back to source positions into
  * `context.stack_original`; stacks from an older release stay as reported.
  *
- * NOTE: intentionally does not gate on auth so public-page crashes are still
- * captured; this trades a small spam surface for coverage. Add rate-limiting
- * here if abuse becomes a concern.
+ * Public pages report too, so there is no sign-in check; the size cap and the
+ * per-address and total limits keep it from filling the table.
  */
+const MAX_BODY_BYTES = 64_000;
+const MINUTE = 60_000;
 export async function POST(request: Request) {
   try {
+    if (!allowRequest(`errors:${clientIp(request)}`, 30, MINUTE) || !allowRequest("errors:all", 300, MINUTE)) return NextResponse.json({ ok: false }, { status: 429 });
+    if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return NextResponse.json({ ok: false }, { status: 413 });
+    const text = await request.text();
+    if (text.length > MAX_BODY_BYTES) return NextResponse.json({ ok: false }, { status: 413 });
     const user = await getSessionUser();
-    const record = parseClientErrorReport(await request.json().catch(() => ({})), APP_RELEASE);
+    let body: unknown = {};
+    try { body = JSON.parse(text); } catch { /* An unreadable report still counts as one. */ }
+    const record = parseClientErrorReport(body, APP_RELEASE);
 
     const { stack } = record.context;
     if (typeof stack === "string" && record.context.release === APP_RELEASE) {

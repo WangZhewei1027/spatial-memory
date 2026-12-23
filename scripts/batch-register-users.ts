@@ -9,10 +9,11 @@
  *   1. 在 .env.local 中配置:
  *        DATABASE_URL=postgres://user:pass@host:5432/dbname
  *
- *   2. 编辑下方 USERS 数组，填入要注册的User信息
+ *   2. 把要注册的用户写进 users.json（已被 .gitignore 忽略）。仓库是公开的，
+ *      邮箱和密码不能写进源码，每人使用不同的初始密码
  *
  *   3. 运行（必须带 --conditions react-server）:
- *        npx tsx --conditions react-server scripts/batch-register-users.ts
+ *        npx tsx --conditions react-server scripts/batch-register-users.ts --file users.json
  *
  *      lib/db 与 lib/auth/users.server 以 `import "server-only"` 标记，该包在
  *      非 React Server 环境下一经 import 就抛错；"react-server" 这个 exports
@@ -20,7 +21,7 @@
  *
  *   可选参数:
  *     --dry-run                  仅打印即将创建的User，不实际执行
- *     --file <path>              从 JSON 文件读取User列表 (格式见下方 UserInput)
+ *     --file <path>              必填。从 JSON 文件读取User列表 (格式见下方 UserInput)
  *     --org <uuid>               将所有用户加入指定组织
  *     --org-role <role>          组织角色 (owner/admin/member/viewer，默认 member)
  *     --workspace <uuid>         已停用（仅为兼容旧命令保留，会被忽略）：团队成员按组织角色访问全部合集
@@ -70,39 +71,6 @@ interface Result {
   error?: string;
 }
 
-// ─── 配置：在这里填入要批量注册的User ──────────────────────
-
-const USERS: UserInput[] = [
-  // 示例（取消注释并修改）：
-  { email: "aa8618@nyu.edu", password: "12345678", name: "User4" },
-  { email: "lm4652@nyu.edu", password: "12345678", name: "User5" },
-  { email: "xz4041@nyu.edu", password: "12345678", name: "User6" },
-  { email: "sd4835@nyu.edu", password: "12345678", name: "User7" },
-  { email: "qc1097@nyu.edu", password: "12345678", name: "User8" },
-  { email: "zz10330@nyu.edu", password: "12345678", name: "User9" },
-  { email: "rch9284@nyu.edu", password: "12345678", name: "User10" },
-  { email: "yh5675@nyu.edu", password: "12345678", name: "User11" },
-  { email: "sc10486@nyu.edu", password: "12345678", name: "User12" },
-  { email: "sy4301@nyu.edu", password: "12345678", name: "User13" },
-  { email: "cy2520@nyu.edu", password: "12345678", name: "User14" },
-  { email: "tfr9406@nyu.edu", password: "12345678", name: "User15" },
-  { email: "xc3083@nyu.edu", password: "12345678", name: "User16" },
-  { email: "cy2767@nyu.edu", password: "12345678", name: "User17" },
-  { email: "jz7112@nyu.edu", password: "12345678", name: "User18" },
-  { email: "vt2162@nyu.edu", password: "12345678", name: "User19" },
-  { email: "mrc697@nyu.edu", password: "12345678", name: "User20" },
-  { email: "tl4435@nyu.edu", password: "12345678", name: "User21" },
-  { email: "gan9743@nyu.edu", password: "12345678", name: "User22" },
-  { email: "xw3378@nyu.edu", password: "12345678", name: "User23" },
-  { email: "nh2530@nyu.edu", password: "12345678", name: "User24" },
-  { email: "ll5387@nyu.edu", password: "12345678", name: "User25" },
-  { email: "yh5850@nyu.edu", password: "12345678", name: "User26" },
-  { email: "il2268@nyu.edu", password: "12345678", name: "User27" },
-  { email: "dwm9023@nyu.edu", password: "12345678", name: "User28" },
-  { email: "ll4866@nyu.edu", password: "12345678", name: "User29" },
-  { email: "eu2094@nyu.edu", password: "12345678", name: "User30" },
-];
-
 // ─── 主函数 ──────────────────────────────────────────────
 
 async function main() {
@@ -111,7 +79,6 @@ async function main() {
 
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
-  const fileIndex = args.indexOf("--file");
 
   // 解析 org / workspace 全局参数
   const globalOrgId = getArg(args, "--org");
@@ -133,28 +100,23 @@ async function main() {
     process.exit(1);
   }
 
-  // 确定User列表来源
-  let users: UserInput[];
-
-  if (fileIndex !== -1 && args[fileIndex + 1]) {
-    const filePath = path.resolve(process.cwd(), args[fileIndex + 1]);
-    if (!fs.existsSync(filePath)) {
-      console.error(`❌ 文件不存在: ${filePath}`);
-      process.exit(1);
-    }
-    const raw = fs.readFileSync(filePath, "utf-8");
-    users = JSON.parse(raw) as UserInput[];
-    console.log(`📄 从文件加载了 ${users.length} 个User`);
-  } else {
-    users = USERS;
-  }
-
-  if (users.length === 0) {
-    console.error(
-      "❌ User列表为空。请编辑脚本中的 USERS 数组或使用 --file 参数指定 JSON 文件。",
-    );
+  // 用户列表只从文件读取，不写进源码
+  const file = getArg(args, "--file");
+  if (!file) {
+    console.error("❌ 请用 --file 指定用户列表的 JSON 文件");
     process.exit(1);
   }
+  const filePath = path.resolve(process.cwd(), file);
+  if (!fs.existsSync(filePath)) {
+    console.error(`❌ 文件不存在: ${filePath}`);
+    process.exit(1);
+  }
+  const users = JSON.parse(fs.readFileSync(filePath, "utf-8")) as UserInput[];
+  if (!users.length) {
+    console.error("❌ 用户列表为空");
+    process.exit(1);
+  }
+  console.log(`📄 从文件加载了 ${users.length} 个User`);
 
   // 验证环境变量
   if (!process.env.DATABASE_URL) {
@@ -315,10 +277,7 @@ async function main() {
   }
 
   // 输出结果到 JSON 文件
-  const outputPath = path.resolve(
-    process.cwd(),
-    "scripts/batch-register-results.json",
-  );
+  const outputPath = path.resolve(process.cwd(), "batch-register-results.json");
   fs.writeFileSync(outputPath, JSON.stringify(results, null, 2), "utf-8");
   console.log(`\n📁 结果已保存到 ${outputPath}`);
 

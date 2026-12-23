@@ -32,19 +32,19 @@ function ScopeBadge({ scope }: { scope: string | null }) {
   if (scope === "client")
     return (
       <Badge variant="outline" className="font-normal">
-        {t("superAdmin.errorLogs.scope.client", "Client")}
+        {t("superAdmin.errorLogs.scope.client")}
       </Badge>
     );
   if (scope === "api")
     return (
       <Badge variant="secondary" className="font-normal">
-        {t("superAdmin.errorLogs.scope.api", "API")}
+        {t("superAdmin.errorLogs.scope.api")}
       </Badge>
     );
   if (scope === "server")
     return (
       <Badge variant="secondary" className="font-normal">
-        {t("superAdmin.errorLogs.scope.server", "Server")}
+        {t("superAdmin.errorLogs.scope.server")}
       </Badge>
     );
   return <span className="text-xs text-muted-foreground">{scope || "—"}</span>;
@@ -154,28 +154,28 @@ function Row({ row }: { row: ErrorLogRow }) {
             {row.user_id && (
               <div className="text-xs">
                 <span className="text-muted-foreground">
-                  {t("superAdmin.errorLogs.detail.userId", "User ID")}:{" "}
+                  {t("superAdmin.errorLogs.detail.userId")}:{" "}
                 </span>
                 <span className="font-mono">{row.user_id}</span>
               </div>
             )}
             {row.message && (
-              <DetailBlock label={t("superAdmin.errorLogs.detail.message", "Message")}>
+              <DetailBlock label={t("superAdmin.errorLogs.detail.message")}>
                 {row.message}
               </DetailBlock>
             )}
             {stackOriginal && (
-              <DetailBlock label={t("superAdmin.errorLogs.detail.stackOriginal", "Source stack")}>
+              <DetailBlock label={t("superAdmin.errorLogs.detail.stackOriginal")}>
                 {stackOriginal}
               </DetailBlock>
             )}
             {stack && (
-              <DetailBlock label={t("superAdmin.errorLogs.detail.stack", "Reported stack")}>
+              <DetailBlock label={t("superAdmin.errorLogs.detail.stack")}>
                 {stack}
               </DetailBlock>
             )}
             {rest && Object.keys(rest).length > 0 && (
-              <DetailBlock label={t("superAdmin.errorLogs.detail.context", "Context")}>
+              <DetailBlock label={t("superAdmin.errorLogs.detail.context")}>
                 {JSON.stringify(rest, null, 2)}
               </DetailBlock>
             )}
@@ -194,10 +194,10 @@ export function ErrorLogTable({ rows }: Props) {
       <div className="flex flex-col items-center justify-center text-center rounded-lg border border-dashed py-16">
         <AlertCircle className="h-10 w-10 text-muted-foreground/40 mb-3" />
         <Text as="h3" variant="bodySm" fontWeight="medium">
-          {t("superAdmin.errorLogs.empty", "No error logs")}
+          {t("superAdmin.errorLogs.empty")}
         </Text>
         <p className="text-xs text-muted-foreground mt-1">
-          {t("superAdmin.errorLogs.emptyHint", "No records match your filters")}
+          {t("superAdmin.errorLogs.emptyHint")}
         </p>
       </div>
     );
@@ -211,19 +211,19 @@ export function ErrorLogTable({ rows }: Props) {
             <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
               <th className="w-6 px-2 py-2.5" />
               <th className="text-left font-medium px-3 py-2.5">
-                {t("superAdmin.errorLogs.columns.time", "Time")}
+                {t("superAdmin.errorLogs.columns.time")}
               </th>
               <th className="text-left font-medium px-3 py-2.5">
-                {t("superAdmin.errorLogs.columns.scope", "Scope")}
+                {t("superAdmin.errorLogs.columns.scope")}
               </th>
               <th className="text-left font-medium px-3 py-2.5">
-                {t("superAdmin.errorLogs.columns.status", "Status")}
+                {t("superAdmin.errorLogs.columns.status")}
               </th>
               <th className="text-left font-medium px-3 py-2.5 hidden md:table-cell">
-                {t("superAdmin.errorLogs.columns.path", "Path")}
+                {t("superAdmin.errorLogs.columns.path")}
               </th>
               <th className="text-left font-medium px-3 py-2.5">
-                {t("superAdmin.errorLogs.columns.message", "Message")}
+                {t("superAdmin.errorLogs.columns.message")}
               </th>
             </tr>
           </thead>

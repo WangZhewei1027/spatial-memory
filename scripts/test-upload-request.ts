@@ -175,6 +175,20 @@ test("installed Next matcher excludes only the upload route from proxy body clon
     assert.equal(unstable_doesMiddlewareMatch({ config, nextConfig, url: `https://app.test${path}` }), true, path);
 });
 
+test("signed-out API calls get a 401 body, while page visits go to login and return afterwards", async () => {
+  Object.assign(globalThis, { AsyncLocalStorage });
+  const [{ NextRequest }, { proxy }] = await Promise.all([import("next/server"), import("../proxy")]);
+  const visit = (path: string, method = "GET") => proxy(new NextRequest(`https://app.test${path}`, { method }));
+  for (const method of ["GET", "PATCH"]) {
+    const response = visit("/api/scenes/1", method);
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).code, "UNAUTHENTICATED");
+  }
+  const page = visit("/manage/scenes?organizationId=1");
+  assert.equal(page.headers.get("location"), `https://app.test/auth/login?next=${encodeURIComponent("/manage/scenes?organizationId=1")}`);
+  assert.equal(visit("/api/miniapp/scenes").headers.get("x-middleware-next"), "1");
+});
+
 test("a real HTTP upload accepts exactly 512 MiB incrementally and preserves the final byte", async () => {
   const before = await stagedDirectories();
   const server = createServer(async (incoming, response) => {

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { fetchJson } from "@/lib/fetch-json";
 import type { OrgData, MemberData } from "../../types";
 
 interface UseSetOwnerActionsOptions {
@@ -28,7 +29,7 @@ export function useSetOwnerActions({
       const existingMember = members.find((m) => m.user_id === selectedUserId);
 
       if (existingMember) {
-        const res = await fetch(`/api/organizations/${org.id}/members`, {
+        await fetchJson(`/api/organizations/${org.id}/members`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -36,13 +37,8 @@ export function useSetOwnerActions({
             role: "owner",
           }),
         });
-        const result = await res.json();
-        if (!res.ok)
-          throw new Error(
-            result.error || t("common.updateFailed", "Update failed"),
-          );
       } else {
-        const res = await fetch(`/api/organizations/${org.id}/members`, {
+        await fetchJson(`/api/organizations/${org.id}/members`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -50,11 +46,6 @@ export function useSetOwnerActions({
             role: "owner",
           }),
         });
-        const result = await res.json();
-        if (!res.ok)
-          throw new Error(
-            result.error || t("common.updateFailed", "Update failed"),
-          );
       }
 
       onSuccess();
@@ -63,7 +54,7 @@ export function useSetOwnerActions({
       setError(
         err instanceof Error
           ? err.message
-          : t("common.updateFailed", "Update failed"),
+          : t("common.updateFailed"),
       );
     } finally {
       setLoading(false);
@@ -75,7 +66,7 @@ export function useSetOwnerActions({
     setLoading(true);
 
     try {
-      const res = await fetch(`/api/organizations/${org.id}/members`, {
+      await fetchJson(`/api/organizations/${org.id}/members`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -83,11 +74,6 @@ export function useSetOwnerActions({
           role: "member",
         }),
       });
-      const result = await res.json();
-      if (!res.ok)
-        throw new Error(
-          result.error || t("common.updateFailed", "Update failed"),
-        );
 
       onSuccess();
       onClose();
@@ -95,7 +81,7 @@ export function useSetOwnerActions({
       setError(
         err instanceof Error
           ? err.message
-          : t("common.updateFailed", "Update failed"),
+          : t("common.updateFailed"),
       );
     } finally {
       setLoading(false);

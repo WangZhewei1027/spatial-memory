@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Settings, Loader2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { useManageStore } from "@/app/manage/store";
+import { ContentErrorState } from "@/app/manage/content/ContentFeedback";
 import { isSuperAdmin, hasOrgPermission } from "@/lib/permissions";
 import { fetchJson } from "@/lib/fetch-json";
 import { OrgSettingsForm } from "@/components/org-settings/OrgSettingsForm";
@@ -45,6 +46,7 @@ export default function SettingsPage() {
   // store 里的 selectedOrganization 不含这些字段，进页面时拉一次
   const [org, setOrg] = useState<TeamSettings | null>(null);
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!orgId) return;
@@ -64,7 +66,7 @@ export default function SettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, [orgId]);
+  }, [orgId, attempt]);
 
   const save = useCallback(
     async (payload: OrgSettingsPayload): Promise<{ error?: string }> => {
@@ -91,10 +93,10 @@ export default function SettingsPage() {
         return {};
       } catch (e) {
         // fetchJson 已弹 toast；返回错误让表单也显示
-        return { error: e instanceof Error ? e.message : "保存失败" };
+        return { error: e instanceof Error ? e.message : t("common.updateFailed") };
       }
     },
-    [orgId, selectedOrganization, setSelectedOrganization],
+    [orgId, selectedOrganization, setSelectedOrganization, t],
   );
 
   if (!selectedOrganization) {
@@ -102,10 +104,7 @@ export default function SettingsPage() {
       <div className="p-6 lg:p-8">
         <div className="flex items-center justify-center h-64">
           <Text as="p" variant="bodyMd" tone="subdued">
-            {t(
-              "admin.settings.selectOrgFirst",
-              "Please select an organization first",
-            )}
+            {t("admin.settings.selectOrgFirst")}
           </Text>
         </div>
       </div>
@@ -119,7 +118,7 @@ export default function SettingsPage() {
         <div className="flex flex-col items-center justify-center h-64 gap-3">
           <ShieldAlert className="h-10 w-10 text-muted-foreground" />
           <Text as="p" variant="bodyMd" tone="subdued">
-            {t("admin.settings.noPermission", "你没有权限管理此组织设置")}
+            {t("admin.settings.noPermission")}
           </Text>
         </div>
       </div>
@@ -133,15 +132,11 @@ export default function SettingsPage() {
         <div className="flex items-center gap-3 mb-2">
           <Settings className="h-7 w-7" />
           <Text as="h1" variant="headingLg" fontWeight="bold">
-            {t("admin.settings.title", "Settings")}
+            {t("admin.settings.title")}
           </Text>
         </div>
         <Text as="p" variant="bodyMd" tone="subdued">
-          {t(
-            "admin.settings.description",
-            "Manage organization settings for {{name}}",
-            { name: selectedOrganization.name },
-          )}
+          {t("admin.settings.description", { name: selectedOrganization.name })}
         </Text>
       </div>
 
@@ -164,13 +159,14 @@ export default function SettingsPage() {
             org={org}
             save={save}
             onSuccess={() =>
-              toast.success(t("admin.settings.saved", "设置已保存"))
+              toast.success(t("admin.settings.saved"))
             }
           />
         ) : (
-          <Text as="p" variant="bodySm" tone="subdued">
-            {t("admin.settings.loadFailed", "加载组织信息失败，请刷新重试")}
-          </Text>
+          <ContentErrorState
+            headingAs="h2"
+            onRetry={() => setAttempt((current) => current + 1)}
+          />
         )}
       </div>
 
@@ -178,13 +174,10 @@ export default function SettingsPage() {
       {canDeleteOrg && (
         <div className="border border-destructive/30 rounded-lg p-6 mt-6 space-y-4">
           <Text as="h2" variant="headingMd" tone="critical">
-            {t("admin.settings.dangerZone", "Danger Zone")}
+            {t("admin.settings.dangerZone")}
           </Text>
           <Text as="p" variant="bodyMd" tone="subdued">
-            {t(
-              "admin.settings.deleteWarning",
-              "Deleting an organization will remove all associated data. This action cannot be undone.",
-            )}
+            {t("admin.settings.deleteWarning")}
           </Text>
           <DeleteOrgButton
             orgId={selectedOrganization.id}
@@ -224,11 +217,7 @@ function DeleteOrgButton({
     return (
       <div className="space-y-3">
         <Text as="p" variant="bodySm" fontWeight="medium" tone="critical">
-          {t(
-            "admin.settings.confirmDelete",
-            'Type "{{name}}" to confirm deletion',
-            { name: orgName },
-          )}
+          {t("admin.settings.confirmDelete", { name: orgName })}
         </Text>
         <Input
           value={confirmText}
@@ -244,7 +233,7 @@ function DeleteOrgButton({
             disabled={deleting || confirmText !== orgName}
           >
             {deleting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-            {t("common.delete", "Delete")}
+            {t("common.delete")}
           </Button>
           <Button
             variant="outline"
@@ -253,7 +242,7 @@ function DeleteOrgButton({
               setConfirmText("");
             }}
           >
-            {t("common.cancel", "Cancel")}
+            {t("common.cancel")}
           </Button>
         </div>
       </div>
@@ -262,7 +251,7 @@ function DeleteOrgButton({
 
   return (
     <Button variant="destructive" onClick={() => setConfirming(true)}>
-      {t("admin.settings.deleteOrg", "Delete Organization")}
+      {t("admin.settings.deleteOrg")}
     </Button>
   );
 }

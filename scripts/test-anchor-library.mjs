@@ -126,7 +126,8 @@ try {
     await preview.waitFor({ state: "hidden" });
     await panel.getByRole("heading", { name: "Target 1", exact: true }).waitFor();
     assert.equal(new URL(page.url()).search, beforePreview, "closing preview retains the inspector selection");
-    assert.ok(await previewTrigger.evaluate(el => el === document.activeElement), "focus returns to the clicked image");
+    // The dialog hands focus back one task after it unmounts.
+    await page.waitForFunction(el => el === document.activeElement, await previewTrigger.elementHandle(), { timeout: 2000 });
     await previewTrigger.click();
     await preview.getByRole("button", { name: t("关闭", "Close"), exact: true }).click();
     await preview.waitFor({ state: "hidden" });

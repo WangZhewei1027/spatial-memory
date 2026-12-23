@@ -2,6 +2,8 @@ import { TeamProvider } from "@/app/manage/components/TeamProvider";
 import { ErrorReporter } from "@/components/error-reporter";
 import { I18nProvider } from "@/components/i18n-provider";
 import { Navbar } from "@/components/navbar";
+import { PageTitle } from "@/components/page-title";
+import { SessionExpiredNotice } from "@/components/session-expired-notice";
 import { Toaster } from "@/components/ui/sonner";
 import { geistSans } from "@/lib/fonts";
 import {
@@ -45,15 +47,11 @@ export default function RootLayout({
   return (
     <html lang={DEFAULT_LANGUAGE} suppressHydrationWarning>
       <body className={`${geistSans.variable} font-sans antialiased`}>
-        {/* <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        > */}
         <Suspense fallback={null}>
           <I18nFromCookie>
             <TeamProvider>
+              <PageTitle />
+              <SessionExpiredNotice />
               <Navbar />
               {children}
             </TeamProvider>
@@ -61,7 +59,6 @@ export default function RootLayout({
         </Suspense>
         <Toaster />
         <ErrorReporter />
-        {/* </ThemeProvider> */}
       </body>
     </html>
   );

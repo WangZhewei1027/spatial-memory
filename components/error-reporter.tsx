@@ -27,6 +27,8 @@ export function ErrorReporter() {
     const onError = (e: ErrorEvent) => {
       const error = e.error === undefined ? undefined : describeError(e.error);
       const message = e.message || error?.message || "unknown error";
+      // Browsers raise this when a layout settles over two frames. Nothing failed.
+      if (message.startsWith("ResizeObserver loop")) return;
       if (!once(`${message}|${e.filename}|${e.lineno}`)) return;
       reportClientError({
         method: "window.error",

@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { localizeServerMessage } from "@/lib/errors/server-message";
 import { fetchJson, ApiError } from "@/lib/fetch-json";
 import type { UserData } from "../types";
 import { displayAccount } from "@/lib/phone-email";
@@ -65,7 +66,7 @@ export function DeleteUserDialog({
         if (cancelled) return;
         if (!res.ok) {
           setPreviewError(
-            body?.error || t("admin.users.deleteDialog.previewFailed"),
+            body?.error ? await localizeServerMessage(body.error) : t("admin.users.deleteDialog.previewFailed"),
           );
         } else {
           setOrgs(body.data?.orgs ?? []);
@@ -103,14 +104,10 @@ export function DeleteUserDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-destructive" />
-            {t("admin.users.deleteDialog.title", "删除用户")}
+            {t("admin.users.deleteDialog.title")}
           </DialogTitle>
           <DialogDescription>
-            {t(
-              "admin.users.deleteDialog.description",
-              "确定要删除用户 {{name}} 吗？此操作不可撤销。",
-              { name: displayName },
-            )}
+            {t("admin.users.deleteDialog.description", { name: displayName })}
           </DialogDescription>
         </DialogHeader>
 
@@ -121,14 +118,11 @@ export function DeleteUserDialog({
         ) : orgs === null ? (
           <div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            {t("admin.users.deleteDialog.loadingPreview", "正在分析影响…")}
+            {t("admin.users.deleteDialog.loadingPreview")}
           </div>
         ) : orgs.length === 0 ? (
           <p className="text-xs text-muted-foreground">
-            {t(
-              "admin.users.deleteDialog.noOwnedOrgs",
-              "该用户不是任何组织的拥有者，删除不影响现有组织。",
-            )}
+            {t("admin.users.deleteDialog.noOwnedOrgs")}
           </p>
         ) : (
           <ul className="space-y-1.5 max-h-56 overflow-y-auto text-xs">
@@ -150,7 +144,6 @@ export function DeleteUserDialog({
                     {org.action === "delete"
                       ? t(
                           "admin.users.deleteDialog.orgDelete",
-                          "将被删除（{{workspaces}} 个地图合集、{{assets}} 个素材、{{activities}} 个活动、{{activityRecords}} 条活动记录及相关文件）",
                           {
                             workspaces: org.workspaceCount ?? 0,
                             assets: org.assetCount ?? 0,
@@ -161,7 +154,6 @@ export function DeleteUserDialog({
                       : org.action === "promote"
                         ? t(
                             "admin.users.deleteDialog.orgPromote",
-                            "{{name}} 将被晋升为拥有者",
                             {
                               name:
                                 org.successor?.name ||
@@ -169,10 +161,7 @@ export function DeleteUserDialog({
                                 "—",
                             },
                           )
-                        : t(
-                            "admin.users.deleteDialog.orgUnchanged",
-                            "已有其他拥有者，不受影响",
-                          )}
+                        : t("admin.users.deleteDialog.orgUnchanged")}
                   </div>
                 </div>
               </li>
@@ -187,7 +176,7 @@ export function DeleteUserDialog({
             onClick={() => onOpenChange(false)}
             disabled={deleting}
           >
-            {t("common.cancel", "取消")}
+            {t("common.cancel")}
           </Button>
           <Button
             variant="destructive"
@@ -196,7 +185,7 @@ export function DeleteUserDialog({
             disabled={deleting || orgs === null || !!previewError}
           >
             {deleting && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
-            {t("common.delete", "删除")}
+            {t("common.delete")}
           </Button>
         </DialogFooter>
       </DialogContent>

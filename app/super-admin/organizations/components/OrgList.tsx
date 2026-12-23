@@ -27,7 +27,7 @@ export function OrgList({
         <div className="flex flex-col items-center justify-center text-center">
           <Building2 className="h-16 w-16 text-muted-foreground/50 mb-4" />
           <Text as="h3" variant="headingMd" className="mb-2">
-            {t("superAdmin.orgs.noOrgs", "No organizations")}
+            {t("superAdmin.orgs.noOrgs")}
           </Text>
         </div>
       </Card>
@@ -92,7 +92,7 @@ export function OrgList({
                 ))
               ) : (
                 <Badge variant="destructive" className="text-xs py-0">
-                  {t("superAdmin.orgs.noOwner", "No owner")}
+                  {t("superAdmin.orgs.noOwner")}
                 </Badge>
               )}
               {owners.length > 2 && (

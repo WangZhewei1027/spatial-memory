@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Plus, X, Loader2, Tag } from "lucide-react";
+import { getReadableTextColor } from "@/app/manage/components/AssetEditor/fields/tagColors";
 import { fetchJson } from "@/lib/fetch-json";
 import { Text } from "@/components/ui/typography";
 
@@ -41,6 +42,7 @@ export function TagSelector({
   const { t } = useTranslation();
   const [tags, setTags] = useState<TagData[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [newTagName, setNewTagName] = useState("");
   const [newTagColor, setNewTagColor] = useState("#808080");
@@ -48,19 +50,17 @@ export function TagSelector({
 
   // 加载工作空间的所有标签
   const loadTags = useCallback(async () => {
+    setTags([]);
+    setFailed(false);
+    if (!workspaceId) return;
     setIsLoading(true);
-
-    if (!workspaceId) {
-      return;
-    }
     try {
       const response = await fetch(`/api/tags?workspace_id=${workspaceId}`);
-      if (response.ok) {
-        const data = await response.json();
-        setTags(data.tags || []);
-      }
-    } catch (error) {
-      console.error("加载标签失败:", error);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      setTags(data.tags || []);
+    } catch {
+      setFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -72,7 +72,7 @@ export function TagSelector({
 
   // 创建新标签
   const handleCreateTag = async () => {
-    if (!newTagName.trim()) return;
+    if (!newTagName.trim() || isSaving) return;
 
     setIsSaving(true);
     try {
@@ -92,9 +92,8 @@ export function TagSelector({
       setNewTagColor("#808080");
       // 自动选中新创建的标签
       onTagIdsChange([...selectedTagIds, data.tag.id]);
-    } catch (error) {
+    } catch {
       // fetchJson 已弹 toast
-      console.error("创建标签失败:", error);
     } finally {
       setIsSaving(false);
     }
@@ -145,7 +144,7 @@ export function TagSelector({
                   onChange={(e) => setNewTagColor(e.target.value)}
                   className="h-10 w-20 rounded border border-input cursor-pointer"
                 />
-                <Badge style={{ backgroundColor: newTagColor }}>
+                <Badge style={{ backgroundColor: newTagColor, color: getReadableTextColor(newTagColor) }}>
                   {newTagName || t("onsite.tags.preview")}
                 </Badge>
               </div>
@@ -213,28 +212,37 @@ export function TagSelector({
               <Skeleton className="h-6 w-16 rounded-full" />
               <Skeleton className="h-6 w-20 rounded-full" />
             </div>
+          ) : failed ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              {t("assetEditor.tags.loadFailed")}
+              <Button size="sm" variant="outline" onClick={() => void loadTags()}>
+                {t("contentModel.action.retry")}
+              </Button>
+            </div>
           ) : tags.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {t("onsite.tags.noTagsAvailable")}
+              {t(workspaceId ? "onsite.tags.noTagsAvailable" : "onsite.tags.chooseCollection")}
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {tags.map((tag) => {
                 const isSelected = selectedTagIds.includes(tag.id);
                 return (
-                  <Badge
+                  <button
                     key={tag.id}
+                    type="button"
+                    aria-pressed={isSelected}
                     style={{
                       backgroundColor: isSelected ? tag.color : "transparent",
                       borderColor: tag.color,
-                      color: isSelected ? "white" : tag.color,
+                      color: isSelected ? getReadableTextColor(tag.color) : undefined,
                     }}
-                    className="cursor-pointer border-2 transition-all hover:opacity-80"
+                    className="inline-flex min-h-8 items-center rounded-full border-2 px-3 text-xs font-medium transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={() => toggleTag(tag.id)}
                   >
                     {tag.name}
-                    {isSelected && <X className="h-3 w-3 ml-1" />}
-                  </Badge>
+                    {isSelected && <X className="h-3 w-3 ml-1" aria-hidden />}
+                  </button>
                 );
               })}
             </div>

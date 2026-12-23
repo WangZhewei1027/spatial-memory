@@ -11,10 +11,14 @@ export function openAssetInspector(assetId: string) {
   else window.history.pushState(null, "", url);
 }
 
+export function focusLibraryAsset(assetId: string | null) {
+  document.getElementById(`library-asset-${assetId}`)?.focus({ preventScroll: true });
+}
+
 export function closeAssetInspector() {
   const url = new URL(window.location.href);
   const assetId = url.searchParams.get(ASSET_INSPECTOR_PARAM);
   url.searchParams.delete(ASSET_INSPECTOR_PARAM);
   window.history.replaceState(null, "", url);
-  requestAnimationFrame(() => document.getElementById(`library-asset-${assetId}`)?.focus({ preventScroll: true }));
+  requestAnimationFrame(() => focusLibraryAsset(assetId));
 }

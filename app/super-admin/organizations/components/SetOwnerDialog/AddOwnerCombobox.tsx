@@ -66,7 +66,7 @@ export function AddOwnerCombobox({
 
   return (
     <div className="space-y-2">
-      <Label>{t("superAdmin.orgs.addOwner", "Add Owner")}</Label>
+      <Label>{t("superAdmin.orgs.addOwner")}</Label>
       <div className="flex gap-2">
         <div className="relative flex-1" ref={dropdownRef}>
           <button
@@ -77,7 +77,7 @@ export function AddOwnerCombobox({
             <span className={selectedUser ? "" : "text-muted-foreground"}>
               {selectedUser
                 ? getUserLabel(selectedUser)
-                : t("superAdmin.orgs.selectUser", "Select user")}
+                : t("superAdmin.orgs.selectUser")}
             </span>
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </button>
@@ -88,7 +88,7 @@ export function AddOwnerCombobox({
                 <Input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t("common.search", "Search...")}
+                  placeholder={t("common.search")}
                   className="h-8"
                   autoFocus
                 />
@@ -96,7 +96,7 @@ export function AddOwnerCombobox({
               <div className="max-h-[200px] overflow-y-auto p-1">
                 {filteredUsers.length === 0 ? (
                   <p className="py-4 text-center text-sm text-muted-foreground">
-                    {t("common.noResults", "No results")}
+                    {t("common.noResults")}
                   </p>
                 ) : (
                   filteredUsers.map((user) => (
@@ -130,15 +130,12 @@ export function AddOwnerCombobox({
           {loading ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
-            t("common.add", "Add")
+            t("common.add")
           )}
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        {t(
-          "superAdmin.orgs.setOwnerHint",
-          "If the user is not a member, they will be added as owner. If already a member, their role will be changed to owner.",
-        )}
+        {t("superAdmin.orgs.setOwnerHint")}
       </p>
     </div>
   );

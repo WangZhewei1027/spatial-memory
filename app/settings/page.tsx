@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { Check, Loader2 } from "lucide-react";
-import { authClient } from "@/lib/auth/client";
+import { ContentErrorState } from "@/app/manage/content/ContentFeedback";
+import { announceDisplayName } from "@/hooks/useDisplayName";
 import { fetchJson } from "@/lib/fetch-json";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,12 +20,14 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { displayAccount, isPhoneEmail } from "@/lib/phone-email";
 import { Text } from "@/components/ui/typography";
+import { PasswordCard } from "./PasswordCard";
 
 export default function SettingsPage() {
   const { t } = useTranslation();
   const router = useRouter();
 
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const [hasPassword, setHasPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -32,33 +35,29 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      const { data: session } = await authClient.getSession();
-      const user = session?.user;
-      if (!user) {
-        router.push("/auth/login");
+  const load = useCallback(async () => {
+    setStatus("loading");
+    try {
+      const res = await fetch("/api/users/me");
+      if (res.status === 401) {
+        router.replace(`/auth/login?next=${encodeURIComponent("/settings")}`);
         return;
       }
-      try {
-        const res = await fetch("/api/users/me");
-        if (!res.ok) throw new Error();
-        const { data } = await res.json();
-        if (!active) return;
-        setEmail(data?.email ?? user.email);
-        setName(data?.name ?? "");
-        setInitialName(data?.name ?? "");
-      } catch {
-        if (active) setError(t("settings.loadError"));
-      } finally {
-        if (active) setLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [router, t]);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const { data } = await res.json();
+      setEmail(data.email ?? "");
+      setName(data.name ?? "");
+      setInitialName(data.name ?? "");
+      setHasPassword(data.has_password === true);
+      setStatus("ready");
+    } catch {
+      setStatus("failed");
+    }
+  }, [router]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,6 +80,7 @@ export default function SettingsPage() {
       );
       setName(json.data?.name ?? trimmed);
       setInitialName(json.data?.name ?? trimmed);
+      announceDisplayName(json.data?.name ?? trimmed);
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
       router.refresh();
@@ -115,7 +115,9 @@ export default function SettingsPage() {
             <CardDescription>{t("settings.profileDesc")}</CardDescription>
           </CardHeader>
           <CardContent>
-            {loading ? (
+            {status === "failed" ? (
+              <ContentErrorState headingAs="h2" onRetry={() => void load()} />
+            ) : status === "loading" ? (
               <div className="flex flex-col gap-5">
                 <div className="flex flex-col gap-2">
                   <Skeleton className="h-4 w-16" />
@@ -164,7 +166,7 @@ export default function SettingsPage() {
                   />
                 </div>
 
-                {error && <p className="text-sm text-destructive">{error}</p>}
+                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
                 <div className="flex items-center gap-3">
                   <Button type="submit" disabled={saving || !dirty}>
@@ -172,7 +174,7 @@ export default function SettingsPage() {
                     {t("common.save")}
                   </Button>
                   {saved && (
-                    <span className="flex items-center gap-1.5 text-sm text-success">
+                    <span role="status" className="flex items-center gap-1.5 text-sm text-success">
                       <Check className="h-4 w-4" />
                       {t("settings.saved")}
                     </span>
@@ -182,6 +184,8 @@ export default function SettingsPage() {
             )}
           </CardContent>
         </Card>
+
+        {status === "ready" && hasPassword && <PasswordCard />}
       </div>
     </main>
   );

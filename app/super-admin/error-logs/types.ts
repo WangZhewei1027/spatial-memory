@@ -1,4 +1,3 @@
-export type ErrorScope = "client" | "api" | "server" | "unknown";
 export type StatusClass = "zero" | "4xx" | "5xx";
 
 export interface ErrorLogRow {

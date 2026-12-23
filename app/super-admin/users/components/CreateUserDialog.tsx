@@ -75,7 +75,7 @@ export function CreateUserDialog({
       setError(
         err instanceof Error
           ? err.message
-          : t("admin.users.createDialog.createFailed", "创建失败"),
+          : t("admin.users.createDialog.createFailed"),
       );
     } finally {
       setLoading(false);
@@ -88,19 +88,16 @@ export function CreateUserDialog({
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle>
-              {t("admin.users.createDialog.title", "新增用户")}
+              {t("admin.users.createDialog.title")}
             </DialogTitle>
             <DialogDescription>
-              {t(
-                "admin.users.createDialog.description",
-                "手动注册一个新用户，邮箱将自动确认，无需验证。",
-              )}
+              {t("admin.users.createDialog.description")}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label htmlFor="create-user-email">
-                {t("admin.users.createDialog.email", "邮箱")}
+                {t("admin.users.createDialog.email")}
               </Label>
               <Input
                 id="create-user-email"
@@ -114,7 +111,7 @@ export function CreateUserDialog({
             </div>
             <div className="grid gap-2">
               <Label htmlFor="create-user-password">
-                {t("admin.users.createDialog.password", "密码")}
+                {t("admin.users.createDialog.password")}
               </Label>
               <Input
                 id="create-user-password"
@@ -123,31 +120,25 @@ export function CreateUserDialog({
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={t(
-                  "admin.users.createDialog.passwordHint",
-                  "至少 6 位",
-                )}
+                placeholder={t("admin.users.createDialog.passwordHint")}
                 autoComplete="off"
               />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="create-user-name">
-                {t("admin.users.createDialog.name", "姓名（可选）")}
+                {t("admin.users.createDialog.name")}
               </Label>
               <Input
                 id="create-user-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={t(
-                  "admin.users.createDialog.namePlaceholder",
-                  "用户显示名称",
-                )}
+                placeholder={t("admin.users.createDialog.namePlaceholder")}
                 autoComplete="off"
               />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="create-user-role">
-                {t("admin.users.createDialog.role", "角色")}
+                {t("admin.users.createDialog.role")}
               </Label>
               <Select value={role} onValueChange={setRole}>
                 <SelectTrigger id="create-user-role">
@@ -155,16 +146,10 @@ export function CreateUserDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="user">
-                    {t(
-                      "admin.users.changeRoleDialog.userRole",
-                      "普通用户 (User)",
-                    )}
+                    {t("admin.users.changeRoleDialog.userRole")}
                   </SelectItem>
                   <SelectItem value="super_admin">
-                    {t(
-                      "admin.users.changeRoleDialog.superAdminRole",
-                      "超级管理员 (Super Admin)",
-                    )}
+                    {t("admin.users.changeRoleDialog.superAdminRole")}
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -182,11 +167,11 @@ export function CreateUserDialog({
               onClick={() => handleOpenChange(false)}
               disabled={loading}
             >
-              {t("common.cancel", "取消")}
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={loading}>
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t("admin.users.createDialog.create", "创建")}
+              {t("admin.users.createDialog.create")}
             </Button>
           </DialogFooter>
         </form>

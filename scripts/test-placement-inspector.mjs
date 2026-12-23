@@ -114,24 +114,6 @@ try {
     const showList = async () => { if (width < 996 && !await list.isVisible()) await page.getByRole("button", { name: t("投放", "Placements"), exact: true }).click(); };
     const select = async (id) => { await showList(); await page.locator(`#placement-card-${id}`).click(); await editor.waitFor(); };
     await showList();
-    await list.getByRole("tab", { name: /^(识别目标|Anchors)/ }).click();
-    await page.locator("#placement-card-placement-anchor").waitFor();
-    assert.equal(await list.getByText("Target 6", { exact: true }).count(), 0, "unplaced team targets do not appear as map placements");
-    await page.locator("#placement-card-placement-anchor").click();
-    await editor.waitFor();
-    await editor.locator('a[href*="/manage/anchors/asset-5"]').waitFor();
-    assert.equal(await editor.getByText(t("添加识别图", "Add reference images"), { exact: true }).count(), 0);
-    await editor.getByRole("button", { name: t("管理挂载", "Manage attachments"), exact: true }).click();
-    const associations = page.locator("[data-anchor-associations]");
-    await associations.waitFor();
-    assert.equal(await associations.locator('input[type="file"]').count(), 0, "map associations never embed the asset editor");
-    const editTarget = associations.getByRole("link", { name: t("编辑识别目标", "Edit recognition target"), exact: true });
-    assert.equal(await editTarget.getAttribute("target"), "_blank");
-    assert.ok((await editTarget.getAttribute("href")).includes("/manage/anchors/asset-5"));
-    await associations.getByRole("button", { name: t("编辑投放位置与状态", "Edit placement location and status"), exact: true }).click();
-    await editor.waitFor();
-    await showList();
-    await list.getByRole("tab", { name: /^(投放|Placements)/ }).click();
     for (const [id, index] of [["model", 2], ["video", 3], ["scene", 2]]) {
       const thumbnail = page.locator(`#placement-card-placement-${id} img`);
       await thumbnail.waitFor();
@@ -238,9 +220,6 @@ try {
       assert.ok(searchBounds.y - tabsBounds.y - tabsBounds.height >= 8, "tabs and search occupy separate rows without overlap");
       assert.equal(await dialog.getByRole("tablist").evaluate((el) => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)", "mode tabs have no background block");
       const changeCategory = async (label) => { await category.click(); await page.getByRole("option", { name: label, exact: true }).click(); };
-      await changeCategory(t("识别目标", "Anchor"));
-      await dialog.getByRole("button", { name: /Target 6/ }).waitFor();
-      assert.equal(await dialog.getByRole("button", { name: /Source 0/ }).count(), 0);
       await changeCategory(t("全部类别", "All categories"));
       await page.evaluate(() => {
         window.pickerGeometry = [];

@@ -26,7 +26,7 @@ export function OrgMembersSection({ org, onSuccess }: OrgMembersSectionProps) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
           <Crown className="h-3.5 w-3.5" />
-          {t("superAdmin.orgs.currentOwners", "Owners")}
+          {t("superAdmin.orgs.currentOwners")}
         </div>
         <Button
           variant="ghost"
@@ -34,7 +34,7 @@ export function OrgMembersSection({ org, onSuccess }: OrgMembersSectionProps) {
           className="h-6 text-xs px-2"
           onClick={() => setOwnerDialogOpen(true)}
         >
-          {t("superAdmin.orgs.setOwner", "Set Owner")}
+          {t("superAdmin.orgs.setOwner")}
         </Button>
       </div>
 
@@ -54,7 +54,7 @@ export function OrgMembersSection({ org, onSuccess }: OrgMembersSectionProps) {
           ))
         ) : (
           <Badge variant="destructive" className="text-xs py-0">
-            {t("superAdmin.orgs.noOwner", "No owner")}
+            {t("superAdmin.orgs.noOwner")}
           </Badge>
         )}
       </div>
@@ -63,7 +63,7 @@ export function OrgMembersSection({ org, onSuccess }: OrgMembersSectionProps) {
         <div className="space-y-1 pt-1">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-2">
             <Users className="h-3 w-3" />
-            {t("superAdmin.orgs.members", "Members")} ({nonOwners.length})
+            {t("superAdmin.orgs.members")} ({nonOwners.length})
           </div>
           {nonOwners.map((m) => (
             <div

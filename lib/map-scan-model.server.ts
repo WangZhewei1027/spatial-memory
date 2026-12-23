@@ -1,17 +1,13 @@
 import "server-only";
 
 import { db, sql } from "@/lib/db";
-import { requireOrgRead, type Actor } from "@/lib/content-model/access.server";
-import { ContentError, forbidden, notFound } from "@/lib/content-model/errors";
+import { requireOrgRead, requireSuperAdmin, type Actor } from "@/lib/content-model/access.server";
+import { ContentError, notFound } from "@/lib/content-model/errors";
 import { requireUuid, type JsonRecord } from "@/lib/content-model/input";
 
 // A global, super-admin-owned allowlist. Never read this from organization.config:
 // that configuration is editable by organization owners.
 const CONFIG_KEY = "map_scan_model_organizations";
-
-function requireSuperAdmin(actor: Actor) {
-  if (!actor.superAdmin) throw forbidden();
-}
 
 export async function listMapScanModelOrganizations(actor: Actor) {
   requireSuperAdmin(actor);

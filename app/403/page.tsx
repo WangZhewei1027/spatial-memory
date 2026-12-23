@@ -26,22 +26,16 @@ export default function ForbiddenPage() {
           </div>
           <CardTitle className="text-3xl font-bold">403</CardTitle>
           <CardDescription className="text-lg mt-2">
-            {t("errors.forbidden.description", "Access Denied")}
+            {t("errors.forbidden.description")}
           </CardDescription>
         </CardHeader>
         <CardContent className="text-center space-y-6">
           <div className="space-y-2">
             <p className="text-muted-foreground">
-              {t(
-                "errors.forbidden.message",
-                "Sorry, you don't have permission to access this page.",
-              )}
+              {t("errors.forbidden.message")}
             </p>
             <p className="text-sm text-muted-foreground">
-              {t(
-                "errors.forbidden.contact",
-                "If you believe this is a mistake, please contact an administrator.",
-              )}
+              {t("errors.forbidden.contact")}
             </p>
           </div>
 
@@ -52,12 +46,12 @@ export default function ForbiddenPage() {
               onClick={() => window.history.back()}
             >
               <ArrowLeft className="h-4 w-4 mr-2" />
-              {t("errors.forbidden.goBack", "Go Back")}
+              {t("errors.forbidden.goBack")}
             </Button>
             <Link href="/" className="flex-1">
               <Button className="w-full">
                 <Home className="h-4 w-4 mr-2" />
-                {t("common.backHome", "Back to Home")}
+                {t("common.backHome")}
               </Button>
             </Link>
           </div>

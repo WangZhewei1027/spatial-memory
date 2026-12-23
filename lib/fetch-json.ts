@@ -1,6 +1,8 @@
 import { toast } from "sonner";
 import i18n from "@/lib/i18n/config";
 import { reportClientError } from "@/lib/errors/client-report";
+import { localizeServerMessage } from "@/lib/errors/server-message";
+import { announceSessionExpired } from "@/lib/errors/session-expired";
 
 /** Thrown by fetchJson on any non-2xx response or network failure. */
 export class ApiError extends Error {
@@ -30,7 +32,7 @@ export async function fetchJson<T = unknown>(
   try {
     res = await fetch(input, init);
   } catch (e) {
-    const message = i18n.t("errors.network", "Network error, please try again later");
+    const message = i18n.t("errors.network");
     toast.error(message);
     reportClientError({
       method,
@@ -48,12 +50,13 @@ export async function fetchJson<T = unknown>(
     // non-JSON body
   }
 
+  if (res.status === 401) {
+    announceSessionExpired();
+    throw new ApiError(i18n.t("errors.sessionExpired"), 401);
+  }
   if (!res.ok) {
-    const message =
-      (body as { error?: string } | null)?.error ||
-      i18n.t("errors.requestFailed", "Request failed ({{status}})", {
-        status: res.status,
-      });
+    const answer = (body as { error?: string } | null)?.error;
+    const message = answer ? await localizeServerMessage(answer) : i18n.t("errors.requestFailed", { status: res.status });
     toast.error(message);
     throw new ApiError(message, res.status);
   }

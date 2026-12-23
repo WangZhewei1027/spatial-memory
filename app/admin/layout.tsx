@@ -25,12 +25,12 @@ function useSidebarItems(): SidebarItem[] {
 
   const allItems: SidebarItem[] = [
     {
-      label: t("admin.sidebar.settings", "Settings"),
+      label: t("admin.sidebar.settings"),
       href: "/admin/settings",
       icon: Settings,
     },
     {
-      label: t("admin.sidebar.members", "Members"),
+      label: t("admin.sidebar.members"),
       href: "/admin/members",
       icon: Users,
     },
@@ -92,7 +92,7 @@ export default function AdminLayout({
 
   return (
     <div className="console-layout h-[calc(100dvh-var(--app-navbar-height))]">
-      <ConsoleNavigation title={t("admin.sidebar.orgSection", "Team")} icon={Building2}>
+      <ConsoleNavigation title={t("admin.sidebar.orgSection")} icon={Building2}>
         {(onNavigate) => <SidebarNav items={items} onItemClick={onNavigate} />}
       </ConsoleNavigation>
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-[var(--navigation-radius)] bg-background">{children}</main>

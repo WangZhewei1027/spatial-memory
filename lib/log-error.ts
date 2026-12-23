@@ -43,6 +43,3 @@ export async function logError(entry: LogErrorEntry): Promise<void> {
     // swallow — logging must not break the request
   }
 }
-
-/** Alias kept for call sites written against the Supabase-era API. */
-export const logErrorSafe = logError;

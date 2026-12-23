@@ -7,7 +7,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/typography";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { ASSET_INSPECTOR_PARAM, closeAssetInspector } from "../../lib/asset-inspector";
+import { ASSET_INSPECTOR_PARAM, closeAssetInspector, focusLibraryAsset } from "../../lib/asset-inspector";
 import { AssetDetailView } from "./AssetDetailRoute";
 
 const query = "(min-width: 1024px)";
@@ -29,7 +29,8 @@ export function AssetInspector({ library = "asset" }: { library?: "asset" | "anc
   if (!assetId || (library === "asset" && params.get("tab") === "public")) return null;
   const body = <div key={`${library}:${assetId}`} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"><AssetDetailView id={assetId} inspector library={library} /></div>;
   if (!desktop) return <Sheet open onOpenChange={(open) => { if (!open) closeAssetInspector(); }}>
-    <SheetContent aria-describedby={undefined} closeLabel={t("common.close")} className="inset-2 h-auto w-auto gap-0 rounded-[var(--navigation-radius)] border-0 sm:max-w-none">
+    {/* The sheet traps focus until it unmounts, so the card can only take it back then. */}
+    <SheetContent aria-describedby={undefined} closeLabel={t("common.close")} onCloseAutoFocus={(event) => { event.preventDefault(); focusLibraryAsset(assetId); }} className="inset-2 h-auto w-auto gap-0 rounded-[var(--navigation-radius)] border-0 sm:max-w-none">
       <SheetHeader className="border-b pe-12"><SheetTitle>{title}</SheetTitle></SheetHeader>
       {body}
     </SheetContent>

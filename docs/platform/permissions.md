@@ -27,7 +27,10 @@
 
 ## 服务端边界
 
-- `lib/permissions.server.ts` 为团队管理接口加载用户上下文。
+- `lib/teams.server.ts`（团队、成员、邀请）与 `lib/users.server.ts`（账号）承载管理逻辑，路由只解析参数并套用 `handleActorRoute`。权限检查使用 `requireOrgPermission`、`requireSuperAdmin`，先于参数校验。
+- 更改和移除成员在事务内锁定团队行，团队始终至少保留一位 owner，两人同时互相降级也不例外。
+- `/api/users/by-ids` 只返回与调用者同团队的人；`/api/users/search` 仅供可添加成员的人使用，只接受完整邮箱、完整手机号或至少 3 个字符的前缀。
+- 公开的 `/api/errors` 按来源地址和总量限流，并限制单条大小。
 - `lib/content-model/access.server.ts` 检查内容范围、成员身份和归档状态；素材、Scene 和 Placement 的变更走对应领域服务。
 - 未登录、无权限和不存在的资源按路由契约返回错误；不能假设所有越权读取都统一返回 404。
 - 写入中的组织/资源锁防止归档与编辑交错，`expectedLockVersion` 防止并发覆盖。计数器不代表历史内容版本。
@@ -48,6 +51,8 @@
 owner/admin 可在团队成员页面搜索已有用户直接添加，或生成邀请链接。邀请角色仅允许 admin/member/viewer；链接不能授予 owner。接受邀请会幂等加入团队，校验过期与撤销状态；可选 `workspace_id` 只作为加入后的跳转目标，不创建项目授权。
 
 接口为 `/api/organizations/[id]/members`、`/api/organizations/[id]/invitations`、`/api/invitations/[token]` 和 `/api/users/search`。成员接口额外保护 owner，admin 不能修改或移除 owner，也不能将成员提升为 owner。
+
+用户在“个人设置”用当前密码修改密码，其他设备随之退出登录；仅使用 Google 登录的账号没有密码，不显示该项。找回密码只支持短信，邮箱账号忘记密码后没有自助找回途径。
 
 ## 导航
 

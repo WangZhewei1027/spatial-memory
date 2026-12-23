@@ -16,6 +16,7 @@ export const ERROR_TEXTS: IntegrationTexts = {
   "contentModel.integration.impact.noCollection": ["地图合集", "Map collection"],
   "contentModel.integration.impact.unnamed": ["未命名投放", "Unnamed placement"],
   "contentModel.integration.error.network": ["网络错误，请稍后重试。", "Network error. Try again shortly."],
+  "contentModel.integration.error.session": ["登录已过期，请重新登录。", "Your session has expired. Sign in again."],
   "contentModel.integration.error.archived": ["对象已归档，无法新增引用或修改。", "The item is archived and cannot be used or changed."],
   "contentModel.integration.error.lock": ["内容已被他人修改。请重新载入后再操作。", "Someone else changed this. Reload before trying again."],
 };
@@ -40,6 +41,7 @@ function impactLine(item: DependencyItem, tx: IntegrationT) {
 /** Human message for any thrown value; feature-state codes get product wording. */
 export function errorMessage(error: unknown, tx: IntegrationT): string {
   if (!isContentApiError(error)) return error instanceof Error ? error.message : String(error);
+  if (error.status === 401) return tx("contentModel.integration.error.session");
   switch (error.code) {
     case "ARCHIVED": return error.message || tx("contentModel.integration.error.archived");
     case "LOCK_VERSION_CONFLICT":

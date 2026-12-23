@@ -42,6 +42,7 @@ function TagChip({
   tag: Tag;
   onRemove?: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <span
       className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium"
@@ -59,7 +60,7 @@ function TagChip({
             onRemove();
           }}
           className="-my-1 rounded-sm p-1.5 hover:bg-black/20 md:my-0 md:p-0.5"
-          aria-label="remove"
+          aria-label={t("assetEditor.tags.removeTag", { name: tag.name })}
         >
           <X className="h-3 w-3" />
         </button>
@@ -79,6 +80,8 @@ export function AssetTagEditor({
 
   const [tags, setTags] = useState<Tag[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"list" | "edit">("list");
   const [editingTagId, setEditingTagId] = useState<string | null>(null);
@@ -90,18 +93,18 @@ export function AssetTagEditor({
   const loadTags = useCallback(async () => {
     if (!workspaceId) return;
     setIsLoading(true);
+    setFailed(false);
     try {
       const response = await fetch(`/api/tags?workspace_id=${workspaceId}`);
-      if (response.ok) {
-        const data = await response.json();
-        setTags(data.tags || []);
-      }
-    } catch (error) {
-      console.error(t("assetEditor.tags.loadFailed"), error);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      setTags(data.tags || []);
+    } catch {
+      setFailed(true);
     } finally {
       setIsLoading(false);
     }
-  }, [workspaceId, t]);
+  }, [workspaceId]);
 
   useEffect(() => {
     loadTags();
@@ -111,6 +114,7 @@ export function AssetTagEditor({
   const goToList = () => {
     setView("list");
     setEditingTagId(null);
+    setConfirmingDelete(false);
   };
 
   // 打开某个标签的编辑视图
@@ -181,7 +185,6 @@ export function AssetTagEditor({
 
   // 删除标签
   const handleDeleteTag = async (tagId: string) => {
-    if (!confirm(t("assetEditor.tags.deleteConfirm"))) return;
     setBusy(true);
     try {
       await fetchJson(`/api/tags/${tagId}`, { method: "DELETE" });
@@ -221,13 +224,32 @@ export function AssetTagEditor({
   const hasExactMatch = tags.some((tag) => tag.name.toLowerCase() === query);
   const showCreate = query.length > 0 && !hasExactMatch;
 
+  const loadFailure = (
+    <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      {t("assetEditor.tags.loadFailed")}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={(e) => {
+          e.stopPropagation();
+          void loadTags();
+        }}
+      >
+        {t("contentModel.action.retry")}
+      </Button>
+    </span>
+  );
+
   // ===== 只读模式:仅彩色 chip,无操作 =====
   if (!isEditing) {
     return (
       <div className="space-y-2">
         <FieldLabel>{t("assetEditor.tags.title")}</FieldLabel>
         <div className="flex min-h-[36px] flex-wrap items-center gap-1.5 rounded-md bg-muted/40 p-2">
-          {selectedTags.length === 0 ? (
+          {failed ? (
+            loadFailure
+          ) : selectedTags.length === 0 ? (
             <span className="text-xs text-muted-foreground">
               {t("assetEditor.tags.noTags")}
             </span>
@@ -259,9 +281,17 @@ export function AssetTagEditor({
           <div
             role="button"
             tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              e.currentTarget.click();
+            }}
             className="flex min-h-[36px] cursor-text flex-wrap items-center gap-1.5 rounded-md border bg-background p-2 transition-colors hover:border-ring/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {selectedTags.length === 0 ? (
+            {failed ? (
+              loadFailure
+            ) : selectedTags.length === 0 ? (
               <span className="text-xs text-muted-foreground">
                 {t("assetEditor.tags.addPlaceholder")}
               </span>
@@ -320,6 +350,8 @@ export function AssetTagEditor({
                   <div className="px-2 py-2 text-xs text-muted-foreground">
                     {t("assetEditor.tags.loading")}
                   </div>
+                ) : failed ? (
+                  <div className="px-2 py-2">{loadFailure}</div>
                 ) : (
                   <>
                     {filteredTags.map((tag) => {
@@ -347,7 +379,7 @@ export function AssetTagEditor({
                             type="button"
                             onClick={() => openEditView(tag)}
                             className="shrink-0 rounded-sm p-1.5 text-muted-foreground hover:bg-accent-foreground/10 md:p-0.5 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
-                            aria-label={t("assetEditor.tags.deleteTag")}
+                            aria-label={t("assetEditor.tags.editTag", { name: tag.name })}
                           >
                             <MoreHorizontal className="h-4 w-4" />
                           </button>
@@ -388,7 +420,7 @@ export function AssetTagEditor({
                     type="button"
                     onClick={goToList}
                     className="shrink-0 rounded-sm p-1 text-muted-foreground hover:bg-accent"
-                    aria-label="back"
+                    aria-label={t("common.back")}
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -457,13 +489,19 @@ export function AssetTagEditor({
                           "conic-gradient(from 0deg, #f87171, #fbbf24, #34d399, #60a5fa, #a78bfa, #f87171)",
                       }}
                     >
+                      {/* React 的 onChange 在拖动时连续触发；原生 change 只在选定后触发一次 */}
                       <input
+                        key={editingTag.color}
                         type="color"
-                        value={editingTag.color}
+                        defaultValue={editingTag.color}
                         disabled={busy}
-                        onChange={(e) =>
-                          patchTag(editingTag.id, { color: e.target.value })
-                        }
+                        ref={(input) => {
+                          if (!input) return;
+                          const commit = () =>
+                            void patchTag(editingTag.id, { color: input.value });
+                          input.addEventListener("change", commit);
+                          return () => input.removeEventListener("change", commit);
+                        }}
                         className="absolute inset-0 cursor-pointer opacity-0"
                       />
                     </label>
@@ -472,16 +510,43 @@ export function AssetTagEditor({
 
                 {/* 删除 */}
                 <div className="border-t p-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => handleDeleteTag(editingTag.id)}
-                    className="w-full justify-start text-destructive hover:text-destructive"
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    {t("assetEditor.tags.deleteTag")}
-                  </Button>
+                  {confirmingDelete ? (
+                    <div className="space-y-2 p-2">
+                      <p className="text-xs text-muted-foreground">
+                        {t("assetEditor.tags.deleteConfirm")}
+                      </p>
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          autoFocus
+                          variant="outline"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => setConfirmingDelete(false)}
+                        >
+                          {t("common.cancel")}
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => handleDeleteTag(editingTag.id)}
+                        >
+                          {t("common.delete")}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => setConfirmingDelete(true)}
+                      className="w-full justify-start text-destructive hover:text-destructive"
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      {t("assetEditor.tags.deleteTag")}
+                    </Button>
+                  )}
                 </div>
               </div>
             )

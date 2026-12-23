@@ -23,11 +23,11 @@ export function FileTypesSection({
       <div className="flex items-center justify-between">
         <SectionHeader
           icon={FileType2}
-          label={t("superAdmin.orgs.section.fileTypes", "Allowed File Types")}
+          label={t("superAdmin.orgs.section.fileTypes")}
         />
         <span className="text-xs text-muted-foreground">
           {fileTypes.size === ALL_FILE_TYPES.length
-            ? t("superAdmin.orgs.fileTypes.all", "All")
+            ? t("superAdmin.orgs.fileTypes.all")
             : `${fileTypes.size} / ${ALL_FILE_TYPES.length}`}
         </span>
       </div>
