@@ -100,9 +100,16 @@ export async function mapPreview(actor: Actor, org: string, id: string) {
   return { url, denseUrl };
 }
 
-export async function callVpsWorker(path: string, options: RequestInit, timeout: number) {
-  const endpoint = process.env.VPS_WORKER_URL,
-    token = process.env.VPS_WORKER_TOKEN;
+/** Imports need disk space on the server. Localization can use an elastic copy of the same worker. */
+export async function callVpsWorker(
+  job: "import" | "localize",
+  path: string,
+  options: RequestInit,
+  timeout: number,
+) {
+  const elastic = job === "localize" && process.env.VPS_LOCALIZE_URL;
+  const endpoint = elastic || process.env.VPS_WORKER_URL,
+    token = elastic ? process.env.VPS_LOCALIZE_TOKEN : process.env.VPS_WORKER_TOKEN;
   if (!endpoint || !token) throw new ContentError("INTERNAL", "尚未配置 VPS 定位服务", undefined, 503);
   const headers = new Headers(options.headers);
   headers.set("Authorization", "Bearer " + token);
@@ -137,6 +144,7 @@ export async function completeMapUpload(actor: Actor, org: string, id: string) {
     versionObjectUrl(prefix, "points.ply", true),
   ]);
   const response = await callVpsWorker(
+    "import",
     `/maps/${id}/prepare`,
     {
       method: "POST",

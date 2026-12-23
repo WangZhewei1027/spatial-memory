@@ -3,14 +3,14 @@ import OSS from "ali-oss";
 import { ContentError } from "@/lib/content-model/errors";
 
 /** This bucket is never served through the public media URL builder. */
-function privateStore() {
+function privateStore(internal = false) {
   const bucket = process.env.VPS_OSS_BUCKET;
   const region = process.env.OSS_REGION;
   const accessKeyId = process.env.ALIBABA_CLOUD_ACCESS_KEY_ID;
   const accessKeySecret = process.env.ALIBABA_CLOUD_ACCESS_KEY_SECRET;
   if (!bucket || bucket === process.env.OSS_BUCKET || !region || !accessKeyId || !accessKeySecret)
     throw new ContentError("INTERNAL", "尚未配置 VPS 私有地图存储", undefined, 503);
-  return new OSS({ bucket, region, secure: true, accessKeyId, accessKeySecret, timeout: 15000 });
+  return new OSS({ bucket, region, internal, secure: true, accessKeyId, accessKeySecret, timeout: 15000 });
 }
 
 export async function signSourceUpload(prefix: string, size: number) {
@@ -38,7 +38,8 @@ export async function versionObjectUrl(
 ) {
   const type = file === "points.json" ? "application/json" : "application/octet-stream";
   const previewRead = !write && (file === "points.json" || file === "points.ply");
-  return privateStore().signatureUrlV4(
+  // The editor reads previews. The worker uses everything else, over the free internal network in production.
+  return privateStore(!previewRead && process.env.OSS_INTERNAL === "true").signatureUrlV4(
     write ? "PUT" : "GET",
     previewRead ? 300 : 1200,
     write ? { headers: { "Content-Type": type } } : {},

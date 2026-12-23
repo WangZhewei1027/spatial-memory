@@ -85,6 +85,7 @@ export async function locateScene(request: Request) {
   const frame = await readGrayFrame(request, width * height);
   const index = await versionObjectUrl(row.storage_prefix, "index.bin");
   const response = await callVpsWorker(
+    "localize",
     "/maps/" + row.id + "/localize?" + query.toString(),
     {
       method: "POST",

@@ -65,9 +65,9 @@ async function main() {
     VPS_WORKER_URL:"https://vps-worker.invalid",VPS_WORKER_TOKEN:"fixture-token"});
   const acl = mock.method(OSS.prototype,"getBucketACL", async () => ({acl:"private"}));
   const pose = [[1,0,0,2],[0,1,0,3],[0,0,1,4]];
-  const signed = (input: string, filename: string) => {
-    const url = new URL(input);
-    assert.equal(url.hostname,"vps-private-fixture.oss-cn-shanghai.aliyuncs.com");
+  const signed = (input: string, filename: string, worker = false) => {
+    const url = new URL(input), network = worker && process.env.OSS_INTERNAL === "true" ? "-internal" : "";
+    assert.equal(url.hostname,`vps-private-fixture.oss-cn-shanghai${network}.aliyuncs.com`);
     assert.ok(url.pathname.endsWith("/"+filename)); assert.ok(url.searchParams.has("x-oss-signature"));
     return url;
   };
@@ -76,19 +76,21 @@ async function main() {
   let prepareStatus = 200, wrongFrame = false, wrongMap = false, locateFailure: [number, string] | null = null;
   globalThis.fetch = async (input, init) => {
     const request = new Request(input,init), url = new URL(request.url);
-    assert.equal(url.origin,process.env.VPS_WORKER_URL); assert.equal(request.headers.get("Authorization"),"Bearer fixture-token");
+    const elastic = url.pathname.endsWith("/localize") && process.env.VPS_LOCALIZE_URL;
+    assert.equal(url.origin,elastic || process.env.VPS_WORKER_URL);
+    assert.equal(request.headers.get("Authorization"),elastic ? "Bearer elastic-token" : "Bearer fixture-token");
     if (url.pathname.endsWith("/prepare")) {
       prepares.push(url.pathname);
       const {sourceUrl,indexPutUrl,previewPutUrl,densePreviewPutUrl} = await request.json();
-      const source = signed(sourceUrl,"source.zip");
-      assert.equal(signed(indexPutUrl,"index.bin").pathname,source.pathname.replace("source.zip","index.bin"));
-      assert.equal(signed(previewPutUrl,"points.json").pathname,source.pathname.replace("source.zip","points.json"));
-      assert.equal(signed(densePreviewPutUrl,"points.ply").pathname,source.pathname.replace("source.zip","points.ply"));
+      const source = signed(sourceUrl,"source.zip",true);
+      assert.equal(signed(indexPutUrl,"index.bin",true).pathname,source.pathname.replace("source.zip","index.bin"));
+      assert.equal(signed(previewPutUrl,"points.json",true).pathname,source.pathname.replace("source.zip","points.json"));
+      assert.equal(signed(densePreviewPutUrl,"points.ply",true).pathname,source.pathname.replace("source.zip","points.ply"));
       return Response.json({pointCount:3,imageCount:2},{status:prepareStatus});
     }
     assert.ok(url.pathname.endsWith("/localize"));
     localizations.push(url.pathname);
-    const index = signed(request.headers.get("X-VPS-Index-Url") ?? "", "index.bin");
+    const index = signed(request.headers.get("X-VPS-Index-Url") ?? "", "index.bin", true);
     assert.ok(index.pathname.startsWith(`/vps/${team}/`));
     assert.equal(request.headers.has("X-VPS-Source-Url"),false);
     refreshes.push(url.searchParams.get("refresh"));
@@ -177,6 +179,16 @@ async function main() {
     assert.deepEqual(localizations,[`/maps/${ready.id}/localize`]);
     await result(frame(ready.id,4096,{refresh:"1"}),200);
     assert.deepEqual(refreshes,[null,"true"]);
+    // Phones can use an elastic copy. Imports stay on the server, and only the worker gets internal addresses.
+    Object.assign(process.env,{VPS_LOCALIZE_URL:"https://vps-elastic.invalid",VPS_LOCALIZE_TOKEN:"elastic-token",OSS_INTERNAL:"true"});
+    await result(frame(ready.id),200);
+    as(owner);
+    const another = (await result<Data<{id:string;uploadUrl:string}>>(upload(team),201)).data;
+    signed(another.uploadUrl,"source.zip");
+    await result(prepare(team,another.id),200);
+    signed((await result<Data<{url:string}>>(previewUrl(team,another.id),200)).data.url,"points.json");
+    delete process.env.VPS_LOCALIZE_TOKEN; await result(frame(ready.id),503);
+    delete process.env.VPS_LOCALIZE_URL; delete process.env.OSS_INTERNAL;
     // Waiting states keep the phone retrying with an explanation. An outdated map does not.
     for (const [failure, status, message] of [
       [[429,"Localization worker busy"],429,/排队/], [[503,"Map is loading"],503,/载入场景地图/],

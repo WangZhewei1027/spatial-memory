@@ -14,6 +14,8 @@ ZIP 内放同一次重建的自包含 `database.db` 和 `sparse/0/`。数据库�
 
 运行 Web 前，在服务端配置 `VPS_OSS_BUCKET`、`VPS_WORKER_URL`、`VPS_WORKER_TOKEN`。OSS 签名复用本项目的 `OSS_REGION` 和阿里云 RAM 凭证。私有桶与公开素材桶使用不同桶名。私有工作进程的安装、`VPS_OSS_HOSTS` 和缓存设置见相邻仓库 `ai-location/deploy/vps/README.md`。Web 与定位服务共用 Bearer 密钥，工作进程通过签名地址读写对象。部署前应用迁移 `20261209000000_vps_map_versions.sql`，并配套发布支持 VPS 的小程序。
 
+导入和定位可以分开部署。设置 `VPS_LOCALIZE_URL` 与 `VPS_LOCALIZE_TOKEN` 后，手机定位改用这个地址，生产环境是按请求自动扩容的函数计算。导入需要较大的磁盘，始终使用 `VPS_WORKER_URL`。去掉这两项并重建应用容器，定位就回到 `VPS_WORKER_URL`。`OSS_INTERNAL=true` 时，签给定位服务的地址使用 OSS 内网域名，所以 `VPS_OSS_HOSTS` 要包含内网主机名。浏览器上传和点云预览仍使用公网域名。
+
 - **OSS** 按 `vps/{组织 ID}/{地图 ID}/{版本 ID}/` 存储 `source.zip`、`index.bin`、`points.json`。稠密版本的 `points.json` 记录格式和预览点数，`points.ply` 存储二进制 XYZ 和 RGB。使用开启阻止公共访问的私有桶。为 Web RAM 授予对该桶的 `oss:GetBucketAcl` 和对桶内 `vps/*` 的 `oss:GetObject`、`oss:PutObject`。创建桶和配置 CORS 的管理员还需要相应的建桶与 CORS 权限。[阿里云建桶权限](https://help.aliyun.com/zh/oss/developer-reference/putbucket) · [CORS 权限及规则](https://help.aliyun.com/zh/oss/developer-reference/putbucketcors)
 - **浏览器** 拿到团队写权限后申请 30 分钟有效的签名 PUT，按签名给定的 `Content-Type` 和 `x-oss-forbid-overwrite` 直接上传 ZIP。新桶的 CORS 允许实际编辑器 Origin 的 GET、PUT、HEAD，允许这两个请求头。源对象的长度也参与签名，由浏览器从上传文件设置。导入请求在索引和点云均写入后将版本标为就绪；处理响应中断可对同一版本重试。具有编辑权限的用户通过 5 分钟签名 GET 加载点云。
 - **PostgreSQL** 的 `vps_map_version` 保存团队、地图、修订号、对象前缀、尺度与坐标轴、点数和就绪时间。Scene 通过复合外键绑定同一团队的版本，选择地图与演出内容共用场景乐观锁。同团队复制沿用地图版本；跨团队复制生成未绑定的演出副本，可选择目标团队的地图。

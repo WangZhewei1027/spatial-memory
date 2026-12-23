@@ -21,7 +21,7 @@
 | [林路](../workbench/forest.md) | `20261213000000_forest_activity.sql`、`20261215000000_forest_plane_offset.sql`、`20261215010000_forest_direct_planting.sql`、`20261216000000_forest_independent_trees.sql` |
 | [模型异步缩略图](../assets/asset-thumbnails.md) | `20261221000000_model_thumbnail_jobs.sql` |
 
-VPS 地图桶的 ACL 为私有，抽查对象匿名读取返回 403。生产应用容器尚未配置 `VPS_OSS_BUCKET`、`VPS_WORKER_URL` 和 `VPS_WORKER_TOKEN`，生产 VPS 上传和定位功能尚未启用。小程序需单独确认发布版本和真机结果。
+VPS 地图桶的 ACL 为私有，抽查对象匿名读取返回 403。12 月 23 日起生产已启用 VPS：导入由同机容器 `spatial-memory-vps-vps-1` 处理，手机定位由函数计算处理，见下方组件表和[配置说明](../scenes/scene-vps.md#存储与服务)。小程序需单独确认发布版本和真机结果。
 
 历史版本与验收见 [Web 发布历史](../history/web-releases.md)。2026-11-01 的生产身份切换与恢复材料见[迁移记录](../history/spatial-memory-migration.md)。
 
@@ -83,6 +83,8 @@ Next.js 直接调用微信开放接口和阿里云号码认证服务。Google �
 | OSS 私有桶 | 持久备份与临时发布中转分开存放 | `spatial-memory-backups/db/` 保存数据库 dump，`ops/deploy/` 暂存镜像分片 | 桶为 `private`。`db/` 采用 30 天过期规则，发布脚本单独清理自己的分片 |
 | 微信开放接口 | 获取 access token、生成合集和 Scene 的小程序码 | Next.js 服务端调用微信 API。生成图片按 `release/trial/develop` 分开缓存在 OSS，access token 缓存在应用进程内 | 生产容器已配应用凭据，到微信的 TLS 握手成功。OSS 有 12 月 18 日的缓存记录，未刷新令牌或生成新码 |
 | 阿里云号码认证服务 | 发送、校验手机号验证码 | Next.js 内的 `lib/auth/sms.ts` 调用 Dypnsapi。使用服务端 RAM 凭据，不额外部署短信进程 | 生产容器到 Dypnsapi 的 TLS 握手成功。账号的短信认证统计查询成功，12 月 14–20 日未返回明细。未发短信或验证收码 |
+| VPS 地图导入 | 校验上传的地图并生成定位索引，也是定位的备用服务 | 独立 Compose 项目 `/opt/spatial-memory-vps`，加入 Web 的内部网络，限 1 核、512 MiB，不开放端口。源码在 `ai-location/deploy/vps` | 12 月 23 日在线上导入办公室地图成功 |
+| VPS 手机定位 | 计算手机在地图中的位置 | FC 3.0 上海函数 `spatial-memory-vps`，1 vCPU、1 GiB，每个实例一次算一帧，最多 30 个实例。由 `ai-location/deploy/vps/fc/deploy.sh` 发布 | 公网入口已关闭，请求返回 403。12 月 23 日从生产主机经内网定位成功，错误密钥返回 401 |
 | Google 认证中转 | Google 令牌交换、刷新与签名公钥获取 | FC 3.0 中国香港 `cn-hongkong` 函数 `spatial-memory-google-oauth-relay`，Node.js 20、128 MiB、0.05 vCPU，按需运行。由 [独立脚本](../../scripts/deploy-google-auth-relay.mjs) 发布，配置见 [中转说明](google-auth-relay.md) | 核对了函数、HTTP 触发器和并发上限 2。上海应用容器请求 `/jwks`，无密钥返回 401，带密钥返回 200 和两把 RSA 公钥。未执行真实账号授权 |
 | 微信小程序 | 扫码入口、地图内容与 Scene 播放、手机端 AR | 兄弟项目 `spatial-memory-mini-program` 通过微信开发者工具独立编译、上传和发布。通过 `/api/miniapp/*` 访问 Web 后端 | 已验证线上匿名查询。未核验微信后台发布版本、扫码和真机 AR |
 | GitHub Actions | 检查、构建、传输和切换 Web 版本 | [Deploy 工作流](../../.github/workflows/deploy.yml)通过 SSH 下发指令，使用私有 OSS 中转镜像差异 | 12 月 21 日自动发布成功，传输和切换耗时 1 分 45 秒，见[耗时分析](web-deployment.md#如何解读发布耗时) |
@@ -103,6 +105,7 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 | `pgadmin:80` | Docker 内部网络 | Caddy 转发到数据库管理页面。未映射主机端口 |
 | `db:5432` / `127.0.0.1:5432` | Docker 内部网络和主机回环 | Web、缩略图进程和按需启动的 pgAdmin 使用内部网络。外部运维通过 SSH 隧道进入 |
 | `/_sage/*` | 经 Caddy 的 HTTPS 入口 | 已退役，直接返回 HTTP 410 |
+| `spatialmory-vps-xrmyaqatrf.cn-shanghai-vpc.fcapp.run` | 仅阿里云上海内网，函数校验独立密钥 | 手机定位。地址和密钥只在服务端配置 |
 | `spatialth-relay-vsuiocyxbq.cn-hongkong.fcapp.run` | 公网 HTTPS 入口，函数校验独立调用密钥 | 香港 Google 中转，仅支持 `POST /token` 和 `GET /jwks`。调用密钥只在服务端配置 |
 
 ### 典型请求路径
