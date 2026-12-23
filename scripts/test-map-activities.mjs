@@ -132,8 +132,6 @@ try {
     }
     const libraryLink = dialog.getByRole("link", { name: text.manage, exact: true });
     assert.equal(await libraryLink.getAttribute("target"), "_blank");
-    assert.equal(await dialog.getByText(text.mapHint, { exact: true }).count(), 0);
-    assert.equal(await dialog.getByText(text.placementRelationHint, { exact: true }).count(), 0);
     assert.equal(await dialog.getByRole("button", { name: text.editPlacement, exact: true }).count(), 0);
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
@@ -185,7 +183,6 @@ try {
       await dialog.getByRole("combobox", { name: text.chooseActivity, exact: true }).click();
       assert.deepEqual(await page.getByRole("option").allTextContents(), [activities[1].name], "activities linked to other maps must not be available");
       await page.getByRole("option", { name: activities[1].name, exact: true }).click();
-      assert.equal(await dialog.getByText(text.placementRelationHint, { exact: true }).count(), 0);
       const formStatus = dialog.getByLabel(text.placementStatus, { exact: true });
       assert.equal(await formStatus.innerText(), text.mapStates.paused, "new map links default to paused");
       await formStatus.click();

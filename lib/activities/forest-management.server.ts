@@ -21,6 +21,10 @@ export async function forestRecords(actor: Actor, id: string): Promise<ForestRec
       "p.forest", "p.starter_id", "t.content as title", "t.species as tree_species",
       sql<number | null>`coalesce(ST_X(p.location), t.longitude, e.longitude)`.as("lng"),
       sql<number | null>`coalesce(ST_Y(p.location), t.latitude, e.latitude)`.as("lat")]).execute();
+  const reports = new Map((await db.selectFrom("forest_action as r").innerJoin("activity_placement as p", "p.id", "r.placement_id")
+    .where("p.activity_id", "=", id).where("r.action", "=", "report")
+    .select(["r.tree_id", sql<number>`count(distinct r.member_id)::int`.as("count")]).groupBy("r.tree_id").execute())
+    .map(r => [r.tree_id, r.count]));
   return rows.map(r => {
     const starter = r.tree_id && r.tree_id === r.starter_id && r.forest ? parseForestPoint(r.forest).starter : null;
     const sealed = r.open_at && +r.open_at > Date.now();
@@ -33,6 +37,7 @@ export async function forestRecords(actor: Actor, id: string): Promise<ForestRec
       species: species ? requireEnum(species, "species", FOREST_SPECIES) : null,
       location: r.kind === "proposal" ? locationOf(r) : locationOf({ longitude: r.lng, latitude: r.lat }),
       content: sealed ? "⏳ " + r.open_at?.toISOString() : [r.branch, r.content, r.hook].filter(Boolean).join(" · "),
+      reports: reports.get(r.id) ?? 0,
       media_type: sealed ? null : mediaType(r.media_mime),
       media_url: sealed || !r.media_mime ? null : `/api/activities/${id}/forest/media/${r.id}`,
     };

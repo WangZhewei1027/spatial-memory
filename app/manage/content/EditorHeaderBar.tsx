@@ -6,6 +6,7 @@ import { ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NavigationIsland } from "@/components/ui/navigation-island";
 import { Text } from "@/components/ui/typography";
+import { usePageTitle } from "@/components/page-title";
 
 interface EditorHeaderBarProps {
   name: string;
@@ -18,6 +19,7 @@ interface EditorHeaderBarProps {
 
 /** Full-window editors share the map's document identity and navigation island. */
 export function EditorHeaderBar({ name, backHref, backLabel, icon, status, actions }: EditorHeaderBarProps) {
+  usePageTitle(name);
   return (
     <header className="shrink-0 px-[var(--navigation-gutter)] pt-[var(--navigation-gutter)]">
       <NavigationIsland className="navigation-row">

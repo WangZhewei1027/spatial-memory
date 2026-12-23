@@ -26,6 +26,8 @@ export interface ForestRecordDto {
   tree_title: string | null; content: string; species: ForestSpecies | null; location: ActivityLocation | null;
   created_at: string; lock_version: number; status: "visible" | "hidden" | "pending" | "approved" | "rejected";
   media_type: "image" | "audio" | null; media_url: string | null;
+  /** Distinct visitors who reported this entry. */
+  reports: number;
 }
 export interface ActivityCapabilities { can_read: boolean; can_edit: boolean }
 export interface ActivityPointInput {

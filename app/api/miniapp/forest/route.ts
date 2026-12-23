@@ -30,7 +30,8 @@ async function readCommand(request: Request) {
 export async function POST(request: Request) {
   try {
     const ip = clientIp(request);
-    if (!allowRequest("forest:ip:" + ip, 300, 60000)) return json({ error: "请求频繁，请稍后再试" }, 429);
+    // Phones at one event often share a single public address.
+    if (!allowRequest("forest:ip:" + ip, 600, 60000)) return json({ error: "请求频繁，请稍后再试" }, 429);
     const body = await readCommand(request);
     if (body.action !== "view" && !allowRequest("forest:write:" + ip, 90, 60000)) return json({ error: "提交频繁，请稍后再试" }, 429);
     return json({ data: await forestCommand(body) });

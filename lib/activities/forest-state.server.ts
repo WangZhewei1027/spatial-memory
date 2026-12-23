@@ -95,23 +95,27 @@ export async function forestSnapshot(exec: Executor, placementId: string, meId: 
     return m ? { id: m.id, code: m.code, color: m.color, shape: m.shape,
       present: !!(me.present_until && me.present_until > now && me.present_point_id === m.present_point_id && m.present_until && m.present_until > now) } : organizer;
   }
-  const rows = await exec.selectFrom("forest_entry").where("placement_id", "=", placementId)
+  const entries = await exec.selectFrom("forest_entry").where("placement_id", "=", placementId)
     .where(eb => eb.or([eb("status", "=", "visible"), eb.and([eb("author_id", "=", meId), eb("kind", "=", "proposal")])]))
     .select(["id", "kind", "author_id", "content", "hook", "species", "point_id", "tree_id", "partner_id",
       "invited_id", "branch", "answer", "onsite", "open_at", "nutrient_at", "media_mime", "created_at", "status", "longitude", "latitude",
       "ar_east_m", "ar_north_m"])
     .orderBy("created_at").orderBy("id").execute();
   const actions = await exec.selectFrom("forest_action").where("placement_id", "=", placementId)
-    .where(eb => eb.or([eb("action", "=", "water"), eb.and([eb("action", "=", "read"), eb("member_id", "=", meId)])]))
+    .where(eb => eb.or([eb("action", "=", "water"), eb.and([eb("action", "in", ["read", "report"]), eb("member_id", "=", meId)])]))
     .select(["member_id", "tree_id", "action", sql<Date>`max(created_at)`.as("latest"), sql<number>`count(*)::int`.as("count")])
     .groupBy(["member_id", "tree_id", "action"]).execute();
+  // A reported tree or message disappears for the reporter at once. Everyone
+  // else keeps seeing it until a team member hides it.
+  const reported = new Set(actions.filter(a => a.action === "report").map(a => a.tree_id));
+  const rows = entries.filter(r => !reported.has(r.id));
   const sitesById = new Map<string, Site>(sites.filter(s => s.zone !== "forbid").map(s => [s.id, s]));
   const zones = sites.filter(s => s.zone !== "plant");
   const notices = new Set<string>();
   const proposals = rows.filter(r => r.kind === "proposal").map(r => ({
     id: r.id, name: r.content, status: r.status, created_at: r.created_at.toISOString(),
   }));
-  const topics = sites.flatMap(p => p.starter && p.starterId && p.plantedAt && p.zone === "plant" ? [{
+  const topics = sites.flatMap(p => p.starter && p.starterId && p.plantedAt && p.zone === "plant" && !reported.has(p.starterId) ? [{
     id: p.starterId, point_id: p.id, title: p.starter.title, species: p.starter.species, hook: p.starter.hook ?? null,
     author: organizer, partner: null as typeof organizer | null,
     invited: null as typeof organizer | null, created_at: p.plantedAt.toISOString(), ar_offset: null as ForestOffset | null,
@@ -160,7 +164,7 @@ export async function forestSnapshot(exec: Executor, placementId: string, meId: 
   }]));
   for (const a of actions) {
     const s = stats.get(a.tree_id ?? "");
-    if (!s) continue;
+    if (!s || a.action === "report") continue;
     const time = a.latest.getTime();
     if (a.action === "read") { s.read = time; continue; }
     s.latest = Math.max(s.latest, time);
@@ -211,5 +215,7 @@ export async function forestSnapshot(exec: Executor, placementId: string, meId: 
       unread: mine || t.partner?.id === meId || s.myWater || s.voices.has(meId) ? s.unread : 0, watered: !!s.myWater, watered_today: localDay(new Date(s.myWater)) === today,
       owner_returned: !!s.myWater && s.lastOwner > s.myWater };
   });
-  return { me: mark(meId), trees, leaves, notices: [...notices], proposals, server_time: now.toISOString() };
+  // Only people who chose to light up at the same place see each other.
+  const here = members.filter(m => m.id !== meId).map(m => mark(m.id)).filter(m => m.present);
+  return { me: mark(meId), here, trees, leaves, notices: [...notices], proposals, server_time: now.toISOString() };
 }

@@ -114,7 +114,7 @@ try {
     };
     if (writable) {
       await visit("/manage/activities");
-      await button(t.create).click();
+      await page.locator(".team-library header").getByRole("button", { name: t.create, exact: true }).click();
       await label(t.name).fill(activity.name);
       await label(t.type).click();
       await roleOf("option", t.types.forest).click();
@@ -201,7 +201,7 @@ try {
       assert.equal(activity.points[2].forest.radiusMeters, 35);
       await tab(t.records);
       await label(f.filter).click();
-      assert.equal(await page.getByRole("option").count(), 3);
+      assert.equal(await page.getByRole("option").count(), 4);
       await roleOf("option", f.kinds.leaf).click();
       await page.getByText("I remember the bridge.", { exact: true }).waitFor();
       assert.equal(await page.locator("article").getByText(/记忆树/).count(), 0);

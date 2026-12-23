@@ -17,6 +17,7 @@ const fields = {
   leaf: ["tree_id", "content"],
   read: ["tree_id"], water: ["tree_id"], invite: ["tree_id", "person_id"], accept: ["tree_id"],
   decline: ["tree_id"], leave: ["tree_id"], convert: ["tree_id", "species"],
+  remove: ["entry_id"], report: ["entry_id"],
 };
 type Action = keyof typeof fields;
 const colors = ["jade","amber","rose","sky","violet"] as const;
@@ -82,6 +83,25 @@ async function applyAction({ trx, action, body, rules, now, placement, sites, st
       species: "memory" }).returning("id").executeTakeFirstOrThrow();
     return planted.id;
   }
+  if (action === "remove" || action === "report") {
+    const entryId = requireUuid(body.entry_id, "entry_id");
+    const leaf = state.leaves.find(l => l.id === entryId);
+    const host = state.trees.find(t => t.id === (leaf?.tree_id ?? entryId));
+    if (!host) throw notFound("这条内容已不可用");
+    const own = leaf ? leaf.author.id === member : host.mine;
+    if (action === "report") {
+      if (own) throw invalid("不能举报自己的内容");
+      return entryId;
+    }
+    const entry = { id: entryId, placement_id: placement.id };
+    // Withdrawing your own words erases them. A tree also carries other people's
+    // messages, and an owner's removal of a guest's message stays reviewable.
+    if (leaf && own) await trx.deleteFrom("forest_entry").where(eb => eb.and(entry)).execute();
+    else if (host.mine) await trx.updateTable("forest_entry").set({ status: "hidden", lock_version: sql`lock_version + 1` })
+      .where(eb => eb.and(entry)).execute();
+    else throw forbidden("只能移除自己的内容，或自己树上的留言");
+    return entryId;
+  }
   const treeId = requireUuid(body.tree_id, "tree_id");
   const tree = state.trees.find(t => t.id === treeId);
   if (!tree) throw notFound("这棵树已不可用");
@@ -131,24 +151,30 @@ export async function forestCommand(body: JsonRecord): Promise<Context["state"] 
     if (placement.type !== "forest") throw notFound("林路活动不存在或未开启");
     const rules = { ...parseForestConfig(placement.config), center: locationOf(placement), radius: placement.radius_meters };
     // Serialize site capacity, idempotent writes and two-party invitations per placement.
-    await lockKeys(trx, ["forest:" + placementId]);
+    // Browsing takes no exclusive lock, so visitors never queue behind each other.
+    if (action !== "view") await lockKeys(trx, ["forest:" + placementId]);
     const now = new Date();
-    let me = await trx.selectFrom("forest_member").select("id").where("placement_id", "=", placementId)
+    const findMe = () => trx.selectFrom("forest_member").select("id").where("placement_id", "=", placementId)
       .where("participant_hash", "=", hash).executeTakeFirst();
+    let me = await findMe();
     if (!me) {
       const salt = parseInt(hash.slice(0, 8), 16);
+      // Two first views from one device can race. The loser reads the winner's row.
       me = await trx.insertInto("forest_member").values({ placement_id: placementId, participant_hash: hash,
         color: colors[salt % colors.length], shape: shapes[salt % shapes.length],
-        code: "叶" + hash.slice(-2).toUpperCase() }).returning("id").executeTakeFirstOrThrow();
+        code: "叶" + hash.slice(-2).toUpperCase() })
+        .onConflict(oc => oc.columns(["placement_id", "participant_hash"]).doNothing()).returning("id").executeTakeFirst() ?? await findMe();
+      if (!me) throw new ContentError("INTERNAL", "暂时无法加入林路，请重试");
     }
+    const memberId = me.id;
     const sites = await forestSites(trx, placement.activity_id);
-    const snapshot = () => forestSnapshot(trx, placementId, me.id, sites, rules, now);
+    const snapshot = () => forestSnapshot(trx, placementId, memberId, sites, rules, now);
     const state = await snapshot();
     if (action === "view") return state;
     const fingerprint = requestHash(body);
     if (key) {
       const replay = await trx.selectFrom("forest_action").select(["request_hash", "tree_id"])
-        .where("placement_id", "=", placementId).where("member_id", "=", me.id).where("idempotency_key", "=", key).executeTakeFirst();
+        .where("placement_id", "=", placementId).where("member_id", "=", memberId).where("idempotency_key", "=", key).executeTakeFirst();
       if (replay) {
         if (replay.request_hash !== fingerprint) throw new ContentError("IDEMPOTENCY_CONFLICT", "请求标识已用于其他操作");
         return action === "plant" && replay.tree_id ? { ...state, planted_tree_id: replay.tree_id } : state;
@@ -156,7 +182,7 @@ export async function forestCommand(body: JsonRecord): Promise<Context["state"] 
     }
     const treeId = await applyAction({ trx, action, body, placement, state, sites, rules, now });
     if (key) {
-      await trx.insertInto("forest_action").values({ placement_id: placementId, member_id: me.id, action,
+      await trx.insertInto("forest_action").values({ placement_id: placementId, member_id: memberId, action,
         tree_id: treeId, idempotency_key: key, request_hash: fingerprint }).execute();
       if (action !== "read") await audit(trx, { organizationId: placement.organization_id, workspaceId: placement.workspace_id,
         actorId: null, action: "forest." + action, objectType: "activity_placement", objectId: placementId });

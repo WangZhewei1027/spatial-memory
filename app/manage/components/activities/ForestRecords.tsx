@@ -14,7 +14,7 @@ import { activityApi } from "../../lib/activity-api";
 import { useActivityQuery } from "./useActivityQuery";
 import { ActivityFailure } from "./ActivityFeedback";
 
-const filters = ["all", "tree", "leaf"] as const;
+const filters = ["all", "tree", "leaf", "reported"] as const;
 const pageSize = 25;
 
 export function ForestRecords({ activity }: { activity: ActivityDto }) {
@@ -33,7 +33,7 @@ export function ForestRecords({ activity }: { activity: ActivityDto }) {
   const editable = activity.capabilities.can_edit && activity.state === "active";
   const disabled = pending !== null;
   const rows = (records.data ?? []).filter(row => (row.kind === "tree" || row.kind === "leaf")
-    && (placement === "all" || placement === row.placement_id) && (filter === "all" || filter === row.kind));
+    && (placement === "all" || placement === row.placement_id) && (filter === "all" || (filter === "reported" ? row.reports > 0 : filter === row.kind)));
   const start = Math.min(offset, Math.floor(Math.max(0, rows.length - 1) / pageSize) * pageSize);
   const reload = () => { setError(null); records.reload(); };
   const moderate = async (record: ForestRecordDto) => {
@@ -72,6 +72,7 @@ export function ForestRecords({ activity }: { activity: ActivityDto }) {
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="secondary">{t(`activities.forest.kinds.${row.kind}`)}</Badge>
               <Badge variant="outline">{t(`activities.forest.states.${row.status}`)}</Badge>
+              {row.reports > 0 && <Badge variant="destructive">{t("activities.forest.reports", { count: row.reports })}</Badge>}
             </div>
             <Text as="p" variant="bodySm" tone="subdued" breakWord>
               {[map?.workspace_name ?? row.placement_id.slice(0, 8), site?.name, row.kind === "leaf" && row.tree_title !== DEFAULT_FOREST_TITLE ? row.tree_title : null].filter(Boolean).join(" · ")}

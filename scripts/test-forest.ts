@@ -398,8 +398,54 @@ async function main() {
     assert.equal((await read(attachment)).status, 404);
     await change({ location: null, radiusMeters: null });
     assert.equal((await directPost(alice, "plant", coords)).trees.length, 3);
+
     assert.equal((await directPost(bob, "view")).trees.length, 3);
     console.log("PASS repeated AR planting, independent trees, replay, root location, media, moderation and restrictions");
+
+    // Strangers: opt-in presence, withdrawing words, an owner clearing a tree, private reports.
+    await directPost(alice, "presence", coords);
+    const met = await directPost(bob, "presence", coords);
+    assert.deepEqual(met.here.map(m => m.id), [planted.author.id]);
+    assert.deepEqual((await directPost(third, "view")).here, [], "people who did not light up see nobody");
+    const say = async (who: string, content: string) =>
+      (await directPost(who, "leaf", { ...target, content })).leaves.find(l => l.content === content)!.id;
+    const mineToWithdraw = await say(bob, "写错了"), rude = await say(third, "不友善的话"), noise = await say(third, "广告");
+    await directPost(alice, "remove", { entry_id: randomUUID() }, 404);
+    await directPost(bob, "remove", { entry_id: rude }, 403);
+    await directPost(bob, "remove", { entry_id: planted.id }, 403);
+    await directPost(bob, "remove", { entry_id: mineToWithdraw, tree_id: planted.id }, 400);
+    const withdrawal = { entry_id: mineToWithdraw, idempotency_key: randomUUID() };
+    await directPost(bob, "remove", withdrawal);
+    assert.ok(!(await directPost(bob, "remove", withdrawal)).leaves.some(l => l.id === mineToWithdraw));
+    assert.equal((await db.selectFrom("forest_entry").select("id").where("id", "=", mineToWithdraw).execute()).length, 0, "a withdrawn message is erased");
+    await directPost(bob, "report", { entry_id: rude });
+    await directPost(bob, "report", { entry_id: rude }, 404);
+    await directPost(third, "report", { entry_id: rude }, 400);
+    assert.ok(!(await directPost(bob, "view")).leaves.some(l => l.id === rude));
+    assert.ok((await directPost(alice, "view")).leaves.some(l => l.id === rude), "a report alone never hides content from others");
+    assert.ok(!(await directPost(alice, "remove", { entry_id: noise })).leaves.some(l => l.id === noise));
+    const reviewed: ForestRecordDto[] = (await (await manage.GET(new Request(base), directContext)).json()).data;
+    assert.equal(reviewed.find(r => r.id === rude)?.reports, 1);
+    assert.equal(reviewed.find(r => r.id === noise)?.status, "hidden");
+    assert.equal(reviewed.find(r => r.id === noise)?.reports, 0);
+    await directPost(bob, "report", { entry_id: planted.id });
+    assert.ok(!(await directPost(bob, "view")).trees.some(t => t.id === planted.id));
+    assert.ok(!(await directPost(alice, "remove", { entry_id: planted.id })).trees.some(t => t.id === planted.id));
+    console.log("PASS mutual presence, withdrawn words, owner removal and private reports");
+
+    // Browsing must not wait for a writer that holds the placement lock.
+    const blocker = new Client({ connectionString: process.env.DATABASE_URL });
+    await blocker.connect();
+    try {
+      await blocker.query("begin");
+      await blocker.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", ["forest:" + map.id]);
+      const crowd = await Promise.all(Array.from({ length: 6 }, () => {
+        const newcomer = randomUUID();
+        return Promise.all([directPost(newcomer, "view"), directPost(newcomer, "view")]);
+      }));
+      for (const [a, b] of crowd) assert.equal(a.me.id, b.me.id, "one device keeps one identity");
+    } finally { await blocker.query("rollback"); await blocker.end(); }
+    console.log("PASS concurrent first visits browse without queueing behind a writer");
   } finally {
     await cleanupServicesFixture(client, f);
     await client.end();

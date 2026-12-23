@@ -61,7 +61,17 @@ function ActivityLibrary({ organizationId, canCreate }: { organizationId: string
       ) : list.status === "error" ? (
         <div className="my-auto"><ContentErrorState onRetry={list.reload} /></div>
       ) : !list.items.length ? (
-        <div className="my-auto"><ContentEmptyState headingAs="h2" title={t("activities.empty")} description={t("activities.emptyHint")} /></div>
+        <div className="my-auto">
+          {q ? (
+            <ContentEmptyState headingAs="h2" title={t("contentModel.workbench.empty.filteredTitle")} description={t("contentModel.workbench.empty.filteredBody")}
+              actions={<Button variant="outline" size="sm" onClick={() => { setSearch(""); setState("active"); }}>{t("contentModel.action.clearFilters")}</Button>} />
+          ) : state === "archived" ? (
+            <ContentEmptyState headingAs="h2" title={t("activities.archivedEmpty")} />
+          ) : (
+            <ContentEmptyState headingAs="h2" title={t("activities.empty")} description={t(canCreate ? "activities.emptyHint" : "activities.emptyViewerHint")}
+              actions={canCreate && <ActivityCreateDialog organizationId={organizationId} onCreated={onCreated}><Button size="sm"><Plus aria-hidden />{t("activities.create")}</Button></ActivityCreateDialog>} />
+          )}
+        </div>
       ) : (
         <ul aria-label={t("activities.title")} className={LIBRARY_GRID}>
           {list.items.map(activity => <ActivityCard key={activity.id} activity={activity}
