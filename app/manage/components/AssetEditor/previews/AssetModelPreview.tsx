@@ -6,18 +6,15 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Canvas, useThree } from "@react-three/fiber";
-import {
-  OrbitControls,
-  useGLTF,
-  useAnimations,
-  Environment,
-} from "@react-three/drei";
+import { OrbitControls, useGLTF, useAnimations } from "@react-three/drei";
 import * as THREE from "three";
+import { createSceneLighting } from "@/packages/scene-lighting";
 
 interface ModelProps {
   url: string;
@@ -129,6 +126,17 @@ function Model({ url, onLoaded }: ModelProps) {
   return <primitive ref={ref} object={scene} />;
 }
 
+/** The scene editor and the mini-program light a model exactly this way. */
+function SharedLighting() {
+  const { gl, scene } = useThree();
+  useLayoutEffect(() => {
+    const lighting = createSceneLighting(gl, scene);
+    lighting.apply();
+    return () => lighting.dispose();
+  }, [gl, scene]);
+  return null;
+}
+
 interface AssetModelPreviewProps {
   fileUrl: string;
   fileName: string;
@@ -152,7 +160,7 @@ export function AssetModelPreview({
 
   const fallback = (
     <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-xs text-muted-foreground">
-      {t("assetEditor.preview.loadError", "Unable to preview this 3D model")}
+      {t("assetEditor.preview.loadError")}
     </div>
   );
 
@@ -169,20 +177,18 @@ export function AssetModelPreview({
           {/* Keep loading inside the error boundary so a failure replaces it too. */}
           {!isLoaded && (
             <div className="absolute inset-0 z-10 flex items-center justify-center px-4 text-center text-xs text-muted-foreground pointer-events-none">
-              {t("assetEditor.preview.loading", "Loading 3D model...")}
+              {t("assetEditor.preview.loading")}
             </div>
           )}
           <Canvas
+            flat
             camera={{ position: [0, 0, 4], fov: 45 }}
             gl={{ antialias: true }}
           >
-            <ambientLight intensity={0.6} />
-            <directionalLight position={[5, 5, 5]} intensity={1} />
+            <SharedLighting />
             {/* fallback={null} — DOM elements can't be rendered by R3F */}
             <Suspense fallback={null}>
               <Model url={fileUrl} onLoaded={handleLoaded} />
-              {/* preset 会从国外 CDN 拉 HDR,国内访问不到,改用本地文件 */}
-              <Environment files="/hdr/potsdamer_platz_1k.hdr" />
             </Suspense>
             <OrbitControls makeDefault enablePan={false} />
           </Canvas>

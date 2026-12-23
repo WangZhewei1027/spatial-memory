@@ -13,6 +13,17 @@ import { renderPreviewInset } from './preview-inset';
 import { createVpsReference, type VpsCloud } from './vps-cloud';
 import { updateCameraClipping } from './camera-clipping';
 
+const SHADING_ZH: Record<string, string> = { solid: '实体', normals: '法线', wireframe: '线框' };
+
+/** The native control ships English option names only. */
+function localizeShading(controls: HTMLElement, language: string) {
+  if (!language.startsWith('zh')) return;
+  const select = controls.querySelector<HTMLSelectElement>('select[aria-label="Viewport shading"]');
+  if (!select) return;
+  select.setAttribute('aria-label', '着色模式');
+  for (const option of select.options) option.textContent = SHADING_ZH[option.value] ?? option.textContent;
+}
+
 export function mountThreeEditor(host: HTMLDivElement, initial: ThreeViewportProps) {
   let props = initial, closed = false, draggingId: string | null = null;
   const config = new Map<string, unknown>([['language', props.language.startsWith('zh') ? 'zh' : 'en'], ['viewport/theme', 'light']]);
@@ -52,6 +63,7 @@ export function mountThreeEditor(host: HTMLDivElement, initial: ThreeViewportPro
   viewport.cameraControls.dom.querySelector('[aria-label="Viewport camera"]')?.remove();
   props.toolsRef.current?.append(toolbar.dom);
   props.shadingRef.current?.append(viewport.cameraControls.dom);
+  localizeShading(viewport.cameraControls.dom, props.language);
   const renderer = new WebGLRenderer({ antialias: false });
   renderer.domElement.tabIndex = 0;
   const focusViewport = () => renderer.domElement.focus({ preventScroll: true });

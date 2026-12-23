@@ -5,7 +5,8 @@ import type { SceneDetailDto, SceneResolvedResourceDto } from "@/lib/content-mod
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { assetApi, isLockConflict, sceneApi } from "../../lib/content-api";
+import { usePageTitle } from "@/components/page-title";
+import { assetApi, isContentApiError, isLockConflict, sceneApi } from "../../lib/content-api";
 import { fromDocument, normalizeDefinition, toDocument, type EditorAssetRef, type EditorDefinition } from "../../lib/scene-document";
 import { resourceKey } from "./scene-add-model";
 import { createSceneSession, type SceneSession } from "./scene-session";
@@ -17,6 +18,7 @@ export interface SaveConflict { message: string }
 const messageOf = (cause: unknown) => cause instanceof Error ? cause.message : String(cause);
 /** Errors after the editor opens go to the app-wide toast host; identical messages share one toast. */
 export const reportSceneError = (cause: unknown) => {
+  if (isContentApiError(cause) && cause.status === 401) return; // The request already explained it.
   const message = messageOf(cause);
   if (message) toast.error(message, { id: `scene-editor:${message}` });
 };
@@ -37,7 +39,6 @@ export function useSceneDocument(sceneId: string, initial?: SceneDetailDto | nul
   const [baseline, setBaseline] = useState("");
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const retry = 0;
   const history = useRef<{ past: SceneDocument[]; future: SceneDocument[] }>({ past: [], future: [] });
   const [, renderHistory] = useState(0);
   const lock = useRef<string | number>("");
@@ -53,9 +54,7 @@ export function useSceneDocument(sceneId: string, initial?: SceneDetailDto | nul
     const cleanup: (() => void)[] = [];
     setLoadError(""); setConflict(null);
     (async () => {
-        // Both Strict Mode runs may use the route's prefetch; only an explicit reload refetches.
-        const prefetched = retry === 0 ? initialRef.current : null;
-        const scene = prefetched ?? await sceneApi.get(sceneId, abort.signal);
+        const scene = initialRef.current ?? await sceneApi.get(sceneId, abort.signal);
         const loaded: SceneDocument = { title: scene.name, vpsMapVersionId: scene.vps_map_version_id ?? null, definition: fromDocument(scene.document) };
         if (cancelled) return;
         setDetail(scene); setResources(indexResolved(scene.referenced_resources)); lock.current = scene.lock_version;
@@ -67,14 +66,12 @@ export function useSceneDocument(sceneId: string, initial?: SceneDetailDto | nul
       setSession(active);
     })().catch((err) => { if (!cancelled) setLoadError(messageOf(err)); });
     return () => { cancelled = true; abort.abort(); cleanup.forEach((fn) => fn()); active?.dispose(); };
-  }, [sceneId, retry]);
+  }, [sceneId]);
+  usePageTitle(document?.title.trim());
+  // Set once the user has chosen to drop the draft, so the browser does not ask again.
+  const discarding = useRef(false);
   useEffect(() => {
-    const previous = window.document.title;
-    window.document.title = [document?.title.trim(), t("sceneEditor.heading")].filter(Boolean).join(" · ");
-    return () => { window.document.title = previous; };
-  }, [document?.title, t]);
-  useEffect(() => {
-    const guard = (event: BeforeUnloadEvent) => { if (dirty || savingRef.current) { event.preventDefault(); event.returnValue = ""; } };
+    const guard = (event: BeforeUnloadEvent) => { if (!discarding.current && (dirty || savingRef.current)) { event.preventDefault(); event.returnValue = ""; } };
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
@@ -208,7 +205,7 @@ export function useSceneDocument(sceneId: string, initial?: SceneDetailDto | nul
     session, document, resources, resolve, registerResource, detail, setDetail, lockVersion: () => lock.current,
     clips, onClips, awaitInitialClip, loadError, reportError: reportSceneError, conflict, dismissConflict: () => setConflict(null), saving, dirty, readOnly, time, playing, commit, save, seek, play,
     undo: () => travel("past"), redo: () => travel("future"), canUndo: history.current.past.length > 0, canRedo: history.current.future.length > 0,
-    retry: () => window.location.reload(),
+    reload: () => { discarding.current = true; window.location.reload(); },
   };
 }
 export type SceneEditorState = ReturnType<typeof useSceneDocument>;

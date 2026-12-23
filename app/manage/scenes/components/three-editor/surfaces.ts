@@ -1,4 +1,5 @@
-import { CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, VideoTexture, type Material, type Texture } from 'three';
+import { DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, VideoTexture, type Material, type Texture } from 'three';
+import { createTextTexture } from '@/packages/scene-lighting';
 import type { CompositionInstance } from '@/lib/scene/protocol';
 import type { SceneResourceKind } from '../types';
 import { MediaPlayback } from './media-playback';
@@ -34,38 +35,9 @@ function surface(object: Group, materials: Material[], texture?: Texture, media?
 
 /** Text is rasterized from the scene document; it never creates an asset or a managed file. */
 export function textSurface(text: NonNullable<CompositionInstance['text']>): SceneSurface {
-  const canvas = document.createElement('canvas');
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('Canvas text rendering is unavailable');
-  const fontPixels = 96;
-  const rawWidth = Math.max(fontPixels, text.width / text.fontSize * fontPixels);
-  const padding = fontPixels * 0.25;
-  context.font = `500 ${fontPixels}px system-ui, sans-serif`;
-  const lines: string[] = [];
-  for (const paragraph of text.content.split('\n')) {
-    let line = '';
-    for (const character of paragraph) {
-      if (line && context.measureText(line + character).width > rawWidth - padding * 2) { lines.push(line); line = ''; }
-      line += character;
-    }
-    lines.push(line);
-  }
-  const lineHeight = fontPixels * 1.35;
-  const rawHeight = lines.length * lineHeight + padding * 2;
-  const density = Math.min(1, 4096 / rawWidth, 4096 / rawHeight);
-  canvas.width = Math.max(1, Math.ceil(rawWidth * density));
-  canvas.height = Math.max(1, Math.ceil(rawHeight * density));
-  context.scale(density, density);
-  context.font = `500 ${fontPixels}px system-ui, sans-serif`;
-  context.textBaseline = 'middle';
-  context.textAlign = text.align;
-  if (text.backgroundColor) { context.fillStyle = text.backgroundColor; context.fillRect(0, 0, rawWidth, rawHeight); }
-  context.fillStyle = text.color;
-  const x = text.align === 'left' ? padding : text.align === 'right' ? rawWidth - padding : rawWidth / 2;
-  lines.forEach((line, index) => context.fillText(line, x, padding + lineHeight * (index + 0.5)));
-  const texture = new CanvasTexture(canvas); texture.colorSpace = SRGBColorSpace;
+  const { texture, height } = createTextTexture(document.createElement('canvas'), text);
   const material = new MeshBasicMaterial({ map: texture, transparent: true, side: DoubleSide, depthWrite: false, toneMapped: false });
-  const object = new Group(); object.add(plane(material, text.width, rawHeight / rawWidth * text.width));
+  const object = new Group(); object.add(plane(material, text.width, height));
   return surface(object, [material], texture);
 }
 

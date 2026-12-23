@@ -88,4 +88,4 @@ Scene 是团队拥有的独立场景。`scene.document` 保存 schema 6 编排�
 
 舞台左上角的“灯光与环境”提供环境光和主光的颜色、强度，主光水平角/高度角，以及柔光摄影棚/无环境贴图、反射强度和旋转。设置进入同一撤销历史并随 Scene 保存，播放中与只读状态不可修改。角度相对于场景原点，AR 放置旋转时灯光与反射方向跟随场景。
 
-Web 编辑器、相机预览、截图渲染器和小程序共用 [Scene Lighting](../../packages/scene-lighting/README.md)，固定 Three 0.183.2、sRGB、无色调映射、曝光 1、无阴影与无 MSAA；使用同一 RoomEnvironment 和 PMREM 参数。小程序按 Scene 分别渲染灯光，多个场景不会覆盖彼此的配置。旧场景缺少设置时使用共用默认值。部署时先发布支持 schema 10 的小程序，再启用 Web 灯光编辑。
+Web 编辑器、相机预览、截图渲染器和小程序共用 [Scene Lighting](../../packages/scene-lighting/README.md)，固定 Three 0.183.2、sRGB、无色调映射、曝光 1、无阴影与无 MSAA；使用同一份预计算的摄影棚环境贴图、同一套文字栅格化和玻璃背景处理，不在设备上生成 PMREM。小程序按 Scene 分别渲染灯光，多个场景不会覆盖彼此的配置。旧场景缺少设置时使用共用默认值。部署时先发布支持 schema 10 的小程序，再启用 Web 灯光编辑。

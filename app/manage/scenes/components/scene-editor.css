@@ -223,7 +223,8 @@
 .scene-transform-fields label { position: relative; min-width: 0; }
 .scene-transform-fields label > span { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: 11px; color: hsl(var(--muted-foreground)); pointer-events: none; }
 .scene-transform-fields input { padding-left: 17px; padding-right: 4px; }
-.scene-stage-empty { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -30%); width: min(340px, 45%); text-align: center; display: grid; gap: 8px; pointer-events: none; }
+/* Below the origin gizmo, whose axis labels sit at the stage centre. */
+.scene-stage-empty { position: absolute; bottom: 18%; left: 50%; transform: translateX(-50%); width: min(340px, 45%); text-align: center; display: grid; gap: 8px; pointer-events: none; }
 .scene-stage-hint { position: absolute; left: var(--scene-inset); bottom: var(--scene-inset); white-space: nowrap; padding: 2px 6px; background: hsl(var(--background)); border-radius: 4px; pointer-events: none; }
 .scene-timeline { flex: none; max-height: calc(100% - var(--scene-stage-min) - var(--scene-gutter)); border: 0; border-radius: 10px; box-shadow: 0 3px 16px hsl(var(--foreground) / .1); z-index: 25; }
 .scene-timeline[data-collapsed] { min-height: 0; }
@@ -306,7 +307,7 @@
   .scene-stage-area[data-inspector] .scene-preview-heading h2 { visibility: hidden; }
   .scene-stage-area[data-preview-open] .scene-inspector-island { left: 8px; width: calc(100% - var(--scene-preview-width) - 24px); }
   .scene-stage-area[data-preview-open] .scene-tools-anchor { max-width: calc(100% - var(--scene-preview-width) - 24px); }
-  .scene-stage-area[data-preview-open] .scene-stage-empty { left: 8px; width: calc(100% - var(--scene-preview-width) - 24px); transform: translateY(-30%); }
+  .scene-stage-area[data-preview-open] .scene-stage-empty { left: 8px; width: calc(100% - var(--scene-preview-width) - 24px); transform: none; }
   .scene-stage-area[data-preview-open] .scene-stage-hint { left: 8px; transform: none; }
 }
 

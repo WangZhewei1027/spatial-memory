@@ -1,7 +1,7 @@
 ---
 title: 3D Model Preview
 created: 2026-05-10
-updated: 2026-10-20
+updated: 2026-12-23
 ---
 
 # 3D Model Preview
@@ -16,7 +16,7 @@ updated: 2026-10-20
 | 自动适配视角 | 首次加载及切换资产时，根据模型包围盒自动调整相机距离与朝向，模型始终居中填满预览区 |
 | 动画自动播放 | 若模型内嵌动画剪辑，所有动画以 `LoopRepeat` 模式自动循环播放 |
 | 交互控制 | `OrbitControls`：鼠标拖拽旋转、滚轮缩放，禁用平移（`enablePan={false}`） |
-| 环境光照 | 使用 `<Environment files="/hdr/potsdamer_platz_1k.hdr" />` 加载本地 HDR 环境光（`preset` 会从国外 CDN 拉取，国内不可达），辅以环境光与平行光 |
+| 灯光 | 与场景编辑器、小程序共用 [Scene Lighting](../../packages/scene-lighting/README.md) 的默认灯光和无色调映射，同一模型在三处颜色一致 |
 | 加载失败 | 错误边界同时替换 Canvas 和加载提示，避免“加载中”覆盖错误提示；切换模型 URL 后重置错误边界 |
 
 ## 文件位置
@@ -64,5 +64,5 @@ $$
 | 包 | 用途 |
 |----|------|
 | `@react-three/fiber` | React 的 Three.js 渲染器 |
-| `@react-three/drei` | `useGLTF`、`useAnimations`、`OrbitControls`、`Environment` |
+| `@react-three/drei` | `useGLTF`、`useAnimations`、`OrbitControls` |
 | `three` | 包围盒、向量、动画循环常量等底层类型 |

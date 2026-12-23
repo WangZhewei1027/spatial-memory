@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import { Box3, type Material, type Mesh, type Object3D } from 'three';
+import { Box3, type Material, type Mesh, type MeshBasicMaterial, type Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createSceneCore, DEFAULT_SCENE_VIEWER_POSITION } from '@spatial-memory/scene-core';
 import type { CompositionContent, CompositionInstance } from '../lib/scene/protocol';
@@ -112,8 +112,8 @@ async function main() {
       assert.equal(hosts.browserCanvases.length, 1); assert.equal(hosts.miniCanvases.length, 1);
       assert.deepEqual(hosts.miniCanvases[0].draws, hosts.browserCanvases[0].draws, 'same canvas metrics must produce identical text layout, alignment and colors');
       const nativeText = player.instances.find((entry: { id: string }) => entry.id === 'text').surface.materials[0].map.image;
-      assert.equal(hosts.browserCanvases[0].width, nativeText.width);
-      assert.equal(hosts.browserCanvases[0].height, nativeText.height);
+      const editorText = (models.entries.get('text')!.surface!.materials[0] as MeshBasicMaterial).map!.image as { width: number; height: number };
+      assert.ok(editorText.width > 1); assert.deepEqual([nativeText.width, nativeText.height], [editorText.width, editorText.height]);
       const compare = async (label: string) => {
         models.frame(); await settleMedia();
         // Native decoding settles asynchronously; a paused evaluation must still upload its requested frame.
