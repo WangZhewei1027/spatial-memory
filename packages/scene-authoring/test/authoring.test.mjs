@@ -22,6 +22,18 @@ test('viewer position survives scene operations and invalid positions roll back'
   }
 });
 
+test('scene lighting survives scene operations and invalid lighting rolls back', () => {
+  const lighting = { ambientColor: '#dde6f5', ambientIntensity: 0.4, directionalColor: '#ffe2bd', directionalIntensity: 2.2, azimuth: 60, elevation: 37, environment: 'studio', environmentIntensity: 0.4, environmentRotation: 0 };
+  const lit = ok(apply(document(), [{ type: 'scene.update', patch: { lighting } }])).document;
+  assert.deepEqual(lit.content.lighting, lighting); assert.equal(ok(validate(lit)).ok, true);
+  assert.deepEqual(ok(apply(lit, [{ type: 'scene.update', patch: { lighting: { azimuth: -30 } } }])).document.content.lighting, { ...lighting, azimuth: -30 });
+  assert.equal(ok(apply(lit, [{ type: 'scene.update', patch: {}, unset: ['/lighting'] }])).document.content.lighting, undefined);
+  for (const patch of [{ azimuth: 181 }, { directionalIntensity: 11 }, { ambientColor: 'white' }, { environment: 'forest' }, { shadows: true }]) {
+    const result = apply(lit, [{ type: 'scene.update', patch: { lighting: patch } }]);
+    assert.equal(result.ok, false); assert.equal(result.errors[0].path, `content.lighting.${Object.keys(patch)[0]}`); assert.deepEqual(lit.content.lighting, lighting);
+  }
+});
+
 test('atomic batch rolls back input and reports the actual failed operation', () => {
   const original = document(), snapshot = structuredClone(original);
   const result = apply(original, [{ type: 'node.update', id: 'a', patch: { name: 'Changed' } }, { type: 'node.update', id: 'missing', patch: { name: 'No' } }]);

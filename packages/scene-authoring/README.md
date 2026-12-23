@@ -67,7 +67,7 @@ Every operation uses the `type` discriminator. `Operation` is exported with comp
 | `layout.align` | `ids`, `axis`, optional `value` or `mode: "min" | "center" | "max"`, `space`, `write`, `time` |
 | `layout.distribute` | ordered `ids`, `axis`, optional `start`, `end`, `space`, `write`, `time` |
 
-Patches recursively merge objects, replace arrays, and retain unspecified fields. `unset` takes relative RFC 6901 pointers such as `/media/spatial` or `/tracks/position.x`; unsetting a missing path fails. `null` is a value, not deletion. `node.update` cannot change stable identity or node kind. Use full replacement for an intentionally different document shape. Arbitrary script, light, camera and geometry fields are not schema-6 content.
+Patches recursively merge objects, replace arrays, and retain unspecified fields. `unset` takes relative RFC 6901 pointers such as `/media/spatial` or `/tracks/position.x`; unsetting a missing path fails. `null` is a value, not deletion. `node.update` cannot change stable identity or node kind. Use full replacement for an intentionally different document shape. Arbitrary script, camera and geometry fields are not schema-6 content; lighting is limited to the fields below.
 
 `content.viewerPosition` is an optional `[x, y, z]` in scene-local meters. All three
 values must be finite and X/Z cannot both be zero. Omitting it uses Scene Core's shared
@@ -77,6 +77,14 @@ scene with the phone in AR; changing it never moves authored instances. The refe
 looks horizontally toward `[0, y, 0]`. Preview-only pitch/FOV and explicit renderer
 camera overrides do not alter it. Explicit viewer positions compile to playback schema
 9, which requires a player that understands this placement reference.
+
+`content.lighting` is the optional scene lighting shared by the editor, the renderer and
+the mini program. It must contain every field: `ambientColor`, `ambientIntensity` (0–10),
+`directionalColor`, `directionalIntensity` (0–10), `azimuth` (−180–180°), `elevation`
+(−90–90°), `environment` (`"studio"` or `"none"`), `environmentIntensity` (0–5) and
+`environmentRotation` (−180–180°). `scene.update` can set it; once set, a patch may name
+single fields, and `unset: ["/lighting"]` restores the shared default. Explicit lighting
+compiles to playback schema 10. Defaults live in [scene-lighting](../scene-lighting/README.md).
 
 Static transforms are parent-local meters, Euler XYZ radians and scale factors. `space` defaults to `local`; `write` defaults to `base`. `write:"key"` always requires a time and keys every axis of each supplied transform field, preserving existing custom Bezier handles. World operations always require `time` and sample animated ancestors at that time. World-position-only changes can be represented under sheared parents; other unrepresentable world transforms return `NON_TRS_*` errors. Reparenting preserves either local values or a pose at one specified time; it does not bake an entire world trajectory. A keyed node needs `write:"key"` when preserving world pose. Base edits under existing tracks report `BASE_SHADOWED_BY_TRACK`.
 
