@@ -29,7 +29,7 @@ sequenceDiagram
     CI->>Host: 从公网访问首页，预期 HTTP 200
 ```
 
-1. **触发与检查。** [Deploy](../../.github/workflows/deploy.yml) 接收 `main` 推送或手动触发。生产发布共用 `deploy-production` 并发组，新的触发不会取消正在执行的发布。[质量工作流](../../.github/workflows/ui-quality.yml) 并行运行 `npm run check` 和隔离 PostGIS 上的迁移、服务及路由测试。两项都通过后才开始 `deploy` 任务，其超时为 40 分钟。
+1. **触发与检查。** [Deploy](../../.github/workflows/deploy.yml) 接收 `main` 推送或手动触发。生产发布共用 `deploy-production` 并发组，新的触发不会取消正在执行的发布。只改文档时，在提交说明中加 `[skip ci]` 可以跳过检查和发布，线上容器不会重启。[质量工作流](../../.github/workflows/ui-quality.yml) 并行运行 `npm run check` 和隔离 PostGIS 上的迁移、服务及路由测试。两项都通过后才开始 `deploy` 任务，其超时为 40 分钟。
 2. **构建与生产库核对。** BuildKit 按 [Dockerfile](../../Dockerfile) 构建 `linux/amd64` 镜像，输出 OCI 目录。构建时用样例 GLB 测试渲染 512 × 512 PNG。随后通过 SSH 在生产库运行[只读 SQL](../../scripts/db/deployment-check.mjs)，核对迁移账本、关键字段及约束。缺少迁移时发布停止，按[迁移手册](content-model-migration-runbook.md)单独处理。
 3. **传输与校验。** [ship.sh](../../deploy/ci/ship.sh) 在 GitHub 执行机上计算文件摘要，[host.sh](../../deploy/ci/host.sh) 在服务器提取可复用的文件。[oss.mjs](../../deploy/ci/oss.mjs) 签发临时链接。服务器下载缺少的部分后，先验证传输包，再验证完整目录中的每个文件，最后执行 `docker load` 并核对镜像的提交标签。
 4. **切换与验收。** 服务器验证 [Compose](../../deploy/docker-compose.yml) 和 [Caddy](../../deploy/Caddyfile) 配置，记录旧镜像 ID，备份即将覆盖的配置。把 `spatial-memory:<完整提交号>` 标为 `spatial-memory:latest` 后运行 Compose，最多等 180 秒。随后重载 Caddy，检查 `app` 和 `model-thumbnail` 的实际镜像 ID。GitHub 最后从公网检查首页，最多请求 12 次。
@@ -129,8 +129,9 @@ curl -sS -o /dev/null -w 'session %{http_code}\n' https://www.spatialmemory.onli
 | --- | ---: | ---: | ---: |
 | [2026-12-03 SSH 发布](https://github.com/WangZhewei1027/spatial-memory/actions/runs/47066002225) | 3 分 00 秒 | 9 分 00 秒 | 12 分 23 秒 |
 | [2026-12-21 首次 OSS 发布](https://github.com/WangZhewei1027/spatial-memory/actions/runs/50756301246) | 3 分 16 秒 | 1 分 45 秒 | 5 分 45 秒 |
+| [2026-12-23 Web 整理与林路发布](https://github.com/WangZhewei1027/spatial-memory/actions/runs/51283463077) | 4 分 29 秒 | 1 分 54 秒 | 7 分 04 秒 |
 
-首次 OSS 发布从触发到完成共 **10 分 01 秒**，包含排队和前置质量检查。表中 `deploy` 任务在质量检查之后开始。两次成功发布的传输与切换相差 7 分 15 秒，耗时缩短约 **81%**。两次的代码和网络条件不同，单次对比只能说明当次效果。
+首次 OSS 发布从触发到完成共 **10 分 01 秒**，包含排队和前置质量检查。表中 `deploy` 任务在质量检查之后开始。12 月 23 日的发布从触发到完成共 11 分 33 秒，其中质量检查 4 分 16 秒。前两次发布的传输与切换相差 7 分 15 秒，耗时缩短约 **81%**。两次的代码和网络条件不同，单次对比只能说明当次效果。
 
 在 Actions 运行摘要中展开 **OCI transfer**，按下面的方式读数。
 

@@ -2,7 +2,7 @@
 
 [生产网站](https://www.spatialmemory.online/)和小程序 API 共用上海一台 **2 核 2 GiB** 轻量应用服务器。Caddy、Next.js、PostgreSQL 和模型缩略图工作进程常驻。pgAdmin 按需启动，SAGE 网关已退役。
 
-**2026-12-21 16:15（北京时间）巡检**。生产 Web 与缩略图进程均运行 [`0c00ddff`](https://github.com/WangZhewei1027/spatial-memory/commit/0c00ddffdac6e16f8f968dce3a720cb3e7ca70b8)。[本次自动发布](https://github.com/WangZhewei1027/spatial-memory/actions/runs/50756301246)已通过，首页和匿名会话接口均返回 200。
+**2026-12-23 16:24（北京时间）巡检**。生产 Web 与缩略图进程均运行 [`59b9eb5d`](https://github.com/WangZhewei1027/spatial-memory/commit/59b9eb5daaf6929e436a6ecc24d41142c12b9bb8) 。[自动发布](https://github.com/WangZhewei1027/spatial-memory/actions/runs/51283463077)已通过，首页返回 200，两个应用容器健康、重启次数为 0。配套小程序 1.4.0 已上传微信，见[小程序发布](#小程序发布)。
 
 | 需要做什么 | 查阅 |
 | --- | --- |
@@ -21,7 +21,7 @@
 | [林路](../workbench/forest.md) | `20261213000000_forest_activity.sql`、`20261215000000_forest_plane_offset.sql`、`20261215010000_forest_direct_planting.sql`、`20261216000000_forest_independent_trees.sql` |
 | [模型异步缩略图](../assets/asset-thumbnails.md) | `20261221000000_model_thumbnail_jobs.sql` |
 
-VPS 地图桶的 ACL 为私有，抽查对象匿名读取返回 403。12 月 23 日起生产已启用 VPS：导入由同机容器 `spatial-memory-vps-vps-1` 处理，手机定位由函数计算处理，见下方组件表和[配置说明](../scenes/scene-vps.md#存储与服务)。小程序需单独确认发布版本和真机结果。
+VPS 地图桶的 ACL 为私有，抽查对象匿名读取返回 403。12 月 23 日起生产已启用 VPS：导入由同机容器 `spatial-memory-vps-vps-1` 处理，手机定位由函数计算处理，见下方组件表和[配置说明](../scenes/scene-vps.md#存储与服务)。线上已有「办公室 · 会议桌」地图和绑定它的场景「办公室 · 纸飞机绕场」，用测试画面定位 10 / 10 成功。手机现场效果尚未验收。
 
 历史版本与验收见 [Web 发布历史](../history/web-releases.md)。2026-11-01 的生产身份切换与恢复材料见[迁移记录](../history/spatial-memory-migration.md)。
 
@@ -55,17 +55,18 @@ Next.js 直接调用微信开放接口和阿里云号码认证服务。Google �
 
 ### 资源分配
 
-下表为 16:15 的一次采样。系统可见内存为 1,613 MiB，可用约 832 MiB。交换空间共 2,047 MiB，已用 31 MiB。系统盘 40 GiB，使用率 64%，可用约 14 GiB。应用与数据库共用主机，部署解包、视频转码、模型渲染和数据库查询都会争用资源。
+下表为 12 月 23 日 16:24 的一次采样，刚完成发布，缩略图进程正在渲染 9 个新模型的封面。系统可见内存为 1,613 MiB，可用约 645 MiB。交换空间共 2,047 MiB，已用 31 MiB。系统盘 40 GiB，使用率 67%，可用约 13 GiB。应用与数据库共用主机，部署解包、视频转码、模型渲染和数据库查询都会争用资源。
 
 | Compose 服务 | CPU 与内存配置 | 当时内存用量 |
 | --- | --- | ---: |
-| `app` | 与主机共享，未单设 CPU 或内存上限 | 113.7 MiB |
-| `model-thumbnail` | 最多 1 核，内存上限 640 MiB，内存与交换空间合计上限 768 MiB | 70.9 MiB |
-| `db` | 与主机共享，`shared_buffers=256MB`，最多 50 个连接 | 89.4 MiB |
-| `caddy` | 与主机共享，未单设 CPU 或内存上限 | 54.7 MiB |
+| `app` | 与主机共享，未单设 CPU 或内存上限 | 95.6 MiB |
+| `model-thumbnail` | 最多 1 核，内存上限 640 MiB，内存与交换空间合计上限 768 MiB | 388.3 MiB |
+| `db` | 与主机共享，`shared_buffers=256MB`，最多 50 个连接 | 114.0 MiB |
+| `caddy` | 与主机共享，未单设 CPU 或内存上限 | 41.3 MiB |
 | `pgadmin` | 启动后最多 1 核、512 MiB | 已停止 |
+| VPS 地图导入（独立 Compose 项目） | 最多 1 核、512 MiB | 62.7 MiB |
 
-以上限额来自 [Compose 配置](../../deploy/docker-compose.yml)。容器按实际负载消耗资源，PostgreSQL 的共享缓冲区只占其总内存的一部分。采样时缩略图队列为空，表中用量不能代表渲染峰值。
+以上限额来自 [Compose 配置](../../deploy/docker-compose.yml)。容器按实际负载消耗资源，PostgreSQL 的共享缓冲区只占其总内存的一部分。缩略图进程空闲时约 70 MiB。
 
 ### 服务清单
 
@@ -83,11 +84,11 @@ Next.js 直接调用微信开放接口和阿里云号码认证服务。Google �
 | OSS 私有桶 | 持久备份与临时发布中转分开存放 | `spatial-memory-backups/db/` 保存数据库 dump，`ops/deploy/` 暂存镜像分片 | 桶为 `private`。`db/` 采用 30 天过期规则，发布脚本单独清理自己的分片 |
 | 微信开放接口 | 获取 access token、生成合集和 Scene 的小程序码 | Next.js 服务端调用微信 API。生成图片按 `release/trial/develop` 分开缓存在 OSS，access token 缓存在应用进程内 | 生产容器已配应用凭据，到微信的 TLS 握手成功。OSS 有 12 月 18 日的缓存记录，未刷新令牌或生成新码 |
 | 阿里云号码认证服务 | 发送、校验手机号验证码 | Next.js 内的 `lib/auth/sms.ts` 调用 Dypnsapi。使用服务端 RAM 凭据，不额外部署短信进程 | 生产容器到 Dypnsapi 的 TLS 握手成功。账号的短信认证统计查询成功，12 月 14–20 日未返回明细。未发短信或验证收码 |
-| VPS 地图导入 | 校验上传的地图并生成定位索引，也是定位的备用服务 | 独立 Compose 项目 `/opt/spatial-memory-vps`，加入 Web 的内部网络，限 1 核、512 MiB，不开放端口。源码在 `ai-location/deploy/vps` | 12 月 23 日在线上导入办公室地图成功 |
-| VPS 手机定位 | 计算手机在地图中的位置 | FC 3.0 上海函数 `spatial-memory-vps`，1 vCPU、1 GiB，每个实例一次算一帧，最多 30 个实例。由 `ai-location/deploy/vps/fc/deploy.sh` 发布 | 公网入口已关闭，请求返回 403。12 月 23 日从生产主机经内网定位成功，错误密钥返回 401 |
+| VPS 地图导入 | 校验上传的地图并生成定位索引，也是定位的备用服务 | 独立 Compose 项目 `/opt/spatial-memory-vps`，加入 Web 的内部网络，限 1 核、512 MiB，不开放端口。源码在 `ai-location/deploy/vps` | 12 月 23 日导入办公室地图（263 MB、900 张图）成功，用时 29 秒 |
+| VPS 手机定位 | 计算手机在地图中的位置 | FC 3.0 上海函数 `spatial-memory-vps`，1 vCPU、1 GiB，每个实例一次算一帧，最多 30 个实例。由 `ai-location/deploy/vps/fc/deploy.sh` 发布 | 公网入口已关闭，请求返回 403。12 月 23 日经网站接口定位 10 / 10 成功，首次 3.0 秒，之后每帧约 0.7 秒。错误密钥返回 401 |
 | Google 认证中转 | Google 令牌交换、刷新与签名公钥获取 | FC 3.0 中国香港 `cn-hongkong` 函数 `spatial-memory-google-oauth-relay`，Node.js 20、128 MiB、0.05 vCPU，按需运行。由 [独立脚本](../../scripts/deploy-google-auth-relay.mjs) 发布，配置见 [中转说明](google-auth-relay.md) | 核对了函数、HTTP 触发器和并发上限 2。上海应用容器请求 `/jwks`，无密钥返回 401，带密钥返回 200 和两把 RSA 公钥。未执行真实账号授权 |
-| 微信小程序 | 扫码入口、地图内容与 Scene 播放、手机端 AR | 兄弟项目 `spatial-memory-mini-program` 通过微信开发者工具独立编译、上传和发布。通过 `/api/miniapp/*` 访问 Web 后端 | 已验证线上匿名查询。未核验微信后台发布版本、扫码和真机 AR |
-| GitHub Actions | 检查、构建、传输和切换 Web 版本 | [Deploy 工作流](../../.github/workflows/deploy.yml)通过 SSH 下发指令，使用私有 OSS 中转镜像差异 | 12 月 21 日自动发布成功，传输和切换耗时 1 分 45 秒，见[耗时分析](web-deployment.md#如何解读发布耗时) |
+| 微信小程序 | 扫码入口、地图内容与 Scene 播放、手机端 AR | 兄弟项目 `spatial-memory-mini-program` 通过微信开发者工具独立编译、上传和发布。通过 `/api/miniapp/*` 访问 Web 后端 | 1.4.0 已于 12 月 23 日上传，需在微信后台设为体验版、提交审核并发布。真机 AR 未验收 |
+| GitHub Actions | 检查、构建、传输和切换 Web 版本 | [Deploy 工作流](../../.github/workflows/deploy.yml)通过 SSH 下发指令，使用私有 OSS 中转镜像差异 | 12 月 23 日自动发布成功，传输和切换耗时 1 分 54 秒，见[耗时分析](web-deployment.md#如何解读发布耗时) |
 
 SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`。Better Auth 运行在 Next.js 内，没有单独的认证容器。当前主链路不通过 Vercel 或 Supabase。历史迁移记录不代表仍在使用那些服务。
 
@@ -133,6 +134,16 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 `main` 收到推送后，GitHub Actions 先运行质量检查，再构建 Linux 镜像并只读核对生产库。服务器从本机复用相同的 OCI 数据块，通过私有 OSS 补齐缺失部分，校验完整镜像后更新 `app` 和 `model-thumbnail`。Actions 发布保留主机 `.env`，数据库升级、小程序发布和香港登录中转各自独立执行。
 
 [Web 部署流程与原理](web-deployment.md)说明触发方式、构建缓存、传输校验、失败回退与手工发布差异。配置入口为 [Dockerfile](../../Dockerfile)、[Compose](../../deploy/docker-compose.yml)、[Caddyfile](../../deploy/Caddyfile) 和[环境变量示例](../../deploy/env.example)。
+
+### 小程序发布
+
+小程序不随 Web 自动发布。Web 接口有配套改动时，先等 Web 发布成功，再处理小程序。命令行上传、版本号和微信后台步骤见兄弟仓库 `spatial-memory-mini-program/docs/local-development.md` 的「上传体验版／正式版」。
+
+| 版本 | 上传日期 | 内容 | 依赖的 Web |
+| --- | --- | --- | --- |
+| 1.4.0 | 2026-12-23 | 场景空间定位、林路、与编辑器一致的场景光照 | `59b9eb5d` 或更新 |
+
+不带空间定位的旧版本打开绑定了地图的场景时，接口返回 426，手机提示更新小程序。其他场景照常播放。
 
 ### 错误日志的版本与堆栈还原
 

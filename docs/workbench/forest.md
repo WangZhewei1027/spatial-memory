@@ -70,5 +70,5 @@
 
 1. 按 [贡献指南](../../CONTRIBUTING.md) 准备专用测试库，运行 `npm run db:migrate` 和 `npm run test:integration`。林路单独回归使用 `node --import tsx --conditions react-server scripts/test-forest.ts`。
 2. Web 执行 `npm run check`。本地服务启动后运行 `node scripts/test-forest-editor.mjs`，可通过 `MANAGE_TEST_ORIGIN` 指定本机地址。小程序执行 `npm test` 和 `npm run test:forest`。准备相邻小程序运行时后，使用同一个专用测试库在 Web 运行 `npm run test:forest:cross-runtime`，将真实小程序请求及视图适配器接入林路路由。
-3. 升级已有环境时先暂停林路写入并备份，按时间顺序执行迁移至 `20261216000000_forest_independent_trees.sql`。迁移会移除旧余额、树之间的关联字段和相关活动配置，保留每棵树、落点、留言及共同照料关系。随后发布配套的 Web 和小程序版本，再恢复投放。旧版种植请求中已停用的字段会被拒绝。
+3. 升级已有环境时先暂停林路写入并备份，按时间顺序执行迁移至 `20261216000000_forest_independent_trees.sql`。迁移会移除旧余额、树之间的关联字段和相关活动配置，保留每棵树、落点、留言及共同照料关系。随后发布配套的 Web 和小程序版本，再恢复投放。旧版种植请求中已停用的字段会被拒绝。生产库已于 2026-12-21 执行这些迁移，配套 Web 于 12 月 23 日上线，小程序 1.4.0 同日上传。
 4. 在无预设地点的活动中用两台设备验证水平面识别、预览改点、移动手机后的树根位置、连续公开种植、单行留言与回访、GPS 与朝向、切换前后台、互相点亮与共管。用历史记录另测定时信和附件的读取权限。模拟数据和桌面 WebGL 无法验证手机传感器。
