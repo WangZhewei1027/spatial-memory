@@ -1,3 +1,5 @@
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+
 /**
  * Frees what the caller owns below `root`. A clone of a cached model
  * (`userData.sharedModel`) owns only its skeletons; the cache releases the
@@ -79,6 +81,26 @@ export class ModelCache {
         this.trim();
       },
     };
+  }
+
+  /**
+   * A clone for one caller, with its skeletons. Geometry, materials and textures
+   * stay shared with the cache; release the clone with `disposeTree` and `release()`.
+   */
+  async instance(url) {
+    // A host may give `acquire` its own shape; this always uses the cache's.
+    const handle = ModelCache.prototype.acquire.call(this, url);
+    try {
+      const gltf = await handle.ready;
+      // The cache may close between the load and this caller's turn.
+      if (this.closed) throw new Error(this.closedMessage);
+      const object = clone(gltf.scene);
+      object.userData.sharedModel = true;
+      return { object, animations: gltf.animations, release: handle.release };
+    } catch (error) {
+      handle.release();
+      throw error;
+    }
   }
 
   /** Oldest unused templates go first; entries in use are never touched. */

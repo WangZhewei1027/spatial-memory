@@ -15,6 +15,8 @@ import type {
   ResourceInput,
   UploadReceiptDto,
 } from "@/lib/content-model/contracts";
+import { toast } from "sonner";
+import i18n from "@/lib/i18n/config";
 import type { LinkAssetData } from "@/lib/link-asset";
 import { FILE_TYPE_CONFIGS, getEffectiveMaxSizeMB, validateFileSize } from "@/lib/upload/config";
 import { FileUploadService } from "@/lib/upload/service";
@@ -41,7 +43,9 @@ export function acceptFor(type: UploadType) {
 export async function prepareFile(file: File, type?: UploadType): Promise<PreparedFile> {
   if (type === "model") {
     if (!validateFileSize(file, getEffectiveMaxSizeMB("model"))) throw new Error(`> ${getEffectiveMaxSizeMB("model")} MB`);
-    return { file, type: "model", animations: await readModelAnimations(file) };
+    const [animations, compression] = await Promise.all([readModelAnimations(file), phoneUnsupportedCompression(file)]);
+    if (compression.length) warnCompressedModel(file.name, compression);
+    return { file, type: "model", animations };
   }
   const processed = await new FileUploadService().processFile(file, type);
   const gps = processed.gpsSource;
@@ -66,6 +70,29 @@ export async function readModelAnimations(file: File): Promise<ModelAnimationInf
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Compression that phones cannot decode. The desktop editor can, so such a model
+ * looks fine while editing and then fails in AR. The check is the phone player's own.
+ */
+export async function phoneUnsupportedCompression(file: File): Promise<string[]> {
+  try {
+    // Loaded on demand, like the clip reader: pages that never upload a model skip Three.
+    const { unpackGLTF, unsupportedCompression } = await import("@/packages/scene-player");
+    return unsupportedCompression(unpackGLTF(await file.arrayBuffer()).json);
+  } catch {
+    return []; // An unreadable file is the server's to reject.
+  }
+}
+
+/** The upload still goes ahead: the model works in the editor and in screenshots. */
+function warnCompressedModel(name: string, compression: string[]) {
+  const kinds = compression.map((item) => (item.includes("draco") ? "Draco" : "Meshopt")).join(" / ");
+  const message = i18n.language.startsWith("zh")
+    ? `「${name}」使用了 ${kinds} 压缩，手机上无法显示。请导出未压缩的 GLB 后重新上传。`
+    : `"${name}" uses ${kinds} compression, which phones cannot display. Export an uncompressed GLB and upload it again.`;
+  toast.warning(message, { id: `compressed-model:${name}`, duration: 15000 });
 }
 
 export function fileTypeOf(type: UploadType): AssetFileType {

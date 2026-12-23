@@ -1,8 +1,8 @@
 {
   "name": "@spatial-memory/scene-player",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Three.js display rules shared by the Scene Editor and every AR player",
+  "description": "Scene playback and Three.js display rules shared by the Scene Editor and every AR player",
   "type": "module",
   "main": "index.js",
   "types": "index.d.ts",

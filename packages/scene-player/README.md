@@ -12,6 +12,12 @@ the package layout are in [ADR 0004](../../docs/adr/0004-shared-ar-runtime.md).
 | `materials.js` | Each instance fades on its own material clones; a faded surface stops writing depth. |
 | `animation.js` | A clip is chosen by index or by a name that only one clip carries. The scene clock sets its time. |
 | `models.js` | Model templates are reference counted. A clone frees its skeletons; the cache frees shared geometry, materials and textures. |
+| `gltf.js` | A glTF or GLB is parsed from bytes and images the host reads. Draco and Meshopt compression is refused, because phones cannot decode it. |
+| `manifest.js` | A playback manifest is checked before any download starts. |
+| `composition.js` | One scene clock drives every instance, group, model clip and media cue. |
+| `media-state.js` | Where an audio or video source is in its file, whether it plays and how loud. The scene owns loops and trims; a source with an empty range does not play. |
+| `surfaces.js` | Text, images, video and audio as scene surfaces. Decoding and sound are passed in by the host. |
+| `text-asset.js` | Line breaking and the speech bubble for text content. |
 
 ## Rules for this package
 

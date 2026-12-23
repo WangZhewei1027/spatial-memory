@@ -1,4 +1,4 @@
-import { mediaTime, sampleFade, sampleVolume } from '@spatial-memory/scene-core';
+import { sampleMediaPlayback } from '@/packages/scene-player';
 import type { CompositionInstance } from '@/lib/scene/protocol';
 import type { SpatialAudioMixer } from './spatial-audio';
 
@@ -37,19 +37,12 @@ export class MediaPlayback {
   }
 
   private apply({ instance, time, playing, duration, spatial }: NonNullable<MediaPlayback['latest']>) {
-    const presentation = sampleFade(instance, time, duration);
     const settings = instance.media;
     const sourceDuration = Number.isFinite(this.element.duration) ? this.element.duration : undefined;
-    const target = mediaTime(presentation.visible ? time : 0, settings, instance.timing, sourceDuration);
-    const trimStart = Math.min(settings?.trimStartSeconds ?? 0, sourceDuration ?? Infinity);
-    const trimEnd = Math.min(settings?.trimEndSeconds ?? Infinity, sourceDuration ?? Infinity);
-    const local = Math.max(0, time - (instance.timing?.startSeconds ?? 0));
-    const emptyRange = Number.isFinite(trimEnd) && trimEnd <= trimStart;
-    const ended = emptyRange || (!settings?.loop && Number.isFinite(trimEnd) && local >= trimEnd - trimStart);
-    const shouldPlay = playing && presentation.visible && !ended;
+    // The same rule decides position, playing and volume on every platform.
+    const { sourceTime: target, shouldPlay, volume } = sampleMediaPlayback(instance, time, playing, duration, sourceDuration, spatial.gain);
     this.desiredPlaying = shouldPlay;
     if (!playing) this.blocked = false;
-    const volume = Math.max(0, Math.min(1, sampleVolume(instance, time) * presentation.opacity * spatial.gain));
     if (this.audio) this.audio.apply(this.element, volume, spatial.pan, settings?.spatial?.enabled ?? false, playing, () => this.onError(true));
     else this.element.volume = volume;
     this.element.muted = settings?.muted ?? false;
