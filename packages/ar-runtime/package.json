@@ -1,0 +1,13 @@
+{
+  "name": "@spatial-memory/ar-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Camera picture, pose, render layers and the frame loop shared by every AR player",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
+  "files": ["*.js", "*.d.ts", "README.md"],
+  "sideEffects": false,
+  "peerDependencies": { "three": "0.183.2" }
+}

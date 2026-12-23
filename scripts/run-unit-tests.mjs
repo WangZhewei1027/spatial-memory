@@ -21,6 +21,7 @@ const tests = [
   "test-scene-core.ts",
   "test-scene-lighting.ts",
   "test-scene-player.ts",
+  "test-ar-runtime.ts",
   "test-scene-placement.ts",
   "test-scene-authoring.ts",
   "test-scene-unbounded.ts",
