@@ -1,0 +1,11 @@
+/* Converted once from the mini program's components/forest-plane/index.wxss. From here on this file is the mobile web and iOS version of that style. */
+[wx-host=forest-plane] {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.forest-plane--plane {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

@@ -1,0 +1,74 @@
+/* Converted once from the mini program's components/ar-shop-overlays/index.wxss. From here on this file is the mobile web and iOS version of that style. */
+.ar-shop-overlays--ar-theme {
+  --ar-accent:#8fbc8f;
+  --ar-accent-text:#d6edcb;
+  --ar-accent-muted:#3a4b33;
+  --ar-navbar:#1b1e1a;
+  --ar-panel:rgba(30,32,30,0.96);
+  --ar-debug-height:calc(48 * var(--rpx));
+  color: #f5f5f3;
+}
+.ar-shop-overlays--checkin-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 200;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ar-shop-overlays--checkin-modal {
+  width: calc(600 * var(--rpx));
+  background: #222;
+  border-radius: calc(24 * var(--rpx));
+  padding: calc(40 * var(--rpx)) calc(32 * var(--rpx));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ar-shop-overlays--checkin-modal-title {
+  font-size: calc(32 * var(--rpx));
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: calc(28 * var(--rpx));
+}
+.ar-shop-overlays--checkin-modal-img {
+  width: calc(520 * var(--rpx));
+  height: calc(520 * var(--rpx));
+  border-radius: calc(16 * var(--rpx));
+  margin-bottom: calc(32 * var(--rpx));
+  background: rgba(255, 255, 255, 0.05);
+}
+.ar-shop-overlays--checkin-modal-actions {
+  display: flex;
+  gap: calc(24 * var(--rpx));
+  width: 100%;
+}
+.ar-shop-overlays--checkin-save-btn {
+  flex: 1;
+  text-align: center;
+  padding: calc(20 * var(--rpx)) 0;
+  border-radius: calc(40 * var(--rpx));
+  background: var(--ar-accent);
+  color: #1a1a1a;
+  font-size: calc(28 * var(--rpx));
+  font-weight: 600;
+}
+.ar-shop-overlays--checkin-save-btn:active {
+  opacity: 0.8;
+}
+.ar-shop-overlays--checkin-close-btn {
+  flex: 1;
+  text-align: center;
+  padding: calc(20 * var(--rpx)) 0;
+  border-radius: calc(40 * var(--rpx));
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: calc(28 * var(--rpx));
+}
+.ar-shop-overlays--checkin-close-btn:active {
+  opacity: 0.7;
+}

@@ -1,0 +1,10 @@
+/* Converted once from the mini program's app.wxss. From here on this file is the mobile web and iOS version of that style. */
+.container {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(200 * var(--rpx)) 0;
+  box-sizing: border-box;
+}

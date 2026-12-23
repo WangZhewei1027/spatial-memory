@@ -1,0 +1,315 @@
+/* Converted once from the mini program's pages/office-vps/office-vps.wxss. From here on this file is the mobile web and iOS version of that style. */
+wx-page {
+  background: #1f1f1f;
+  color: #ebeeeb;
+}
+.vps-page {
+  max-width: calc(1000 * var(--rpx));
+  margin: auto;
+  padding: 0 calc(32 * var(--rpx)) calc(64 * var(--rpx));
+}
+.page-navigation {
+  display: flex;
+  align-items: center;
+  margin-bottom: calc(24 * var(--rpx));
+}
+.vps-page .page-back {
+  margin: 0;
+  padding: 0 calc(16 * var(--rpx)) 0 0;
+  min-height: 32px;
+  line-height: 32px;
+  width: auto;
+  background: transparent;
+  color: #e5eee5;
+}
+.header,
+.connection,
+.card,
+.measurement,
+.data-row,
+.reference-form,
+.reference-form wx-label,
+.repeat {
+  display: flex;
+  flex-direction: column;
+}
+.header {
+  gap: calc(8 * var(--rpx));
+}
+.title {
+  font-size: calc(48 * var(--rpx));
+  font-weight: 600;
+}
+.subtitle,
+.hint,
+.address,
+.note,
+.metrics {
+  color: #b1b9b1;
+}
+.subtitle,
+.hint {
+  font-size: calc(26 * var(--rpx));
+  line-height: 1.55;
+}
+.connection {
+  margin: calc(24 * var(--rpx)) 0 calc(34 * var(--rpx));
+  gap: calc(5 * var(--rpx));
+}
+.connection-state {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--rpx));
+  font-size: calc(26 * var(--rpx));
+}
+.light {
+  width: calc(14 * var(--rpx));
+  height: calc(14 * var(--rpx));
+  background: #d29f5f;
+  border-radius: 50%;
+}
+.light.online {
+  background: #95cf98;
+}
+.address {
+  margin-left: calc(26 * var(--rpx));
+  font-size: calc(24 * var(--rpx));
+}
+.card {
+  margin: calc(18 * var(--rpx)) 0;
+  padding: calc(28 * var(--rpx));
+  gap: calc(18 * var(--rpx));
+  background: #2a2c2a;
+  border-radius: calc(24 * var(--rpx));
+}
+.card-heading {
+  font-size: calc(33 * var(--rpx));
+  font-weight: 600;
+}
+.actions,
+.reference-toggle,
+.session {
+  display: flex;
+  align-items: center;
+  gap: calc(16 * var(--rpx));
+}
+.vps-page wx-button {
+  min-height: calc(80 * var(--rpx));
+  margin: 0;
+  box-sizing: border-box;
+  padding: 0 calc(20 * var(--rpx));
+  font-size: calc(28 * var(--rpx));
+  line-height: calc(80 * var(--rpx));
+  border-radius: calc(14 * var(--rpx));
+}
+.vps-page wx-button::after {
+  border: 0;
+}
+.actions wx-button {
+  flex: 1;
+}
+.primary {
+  background: #b6d9b5;
+  color: #182418;
+}
+.secondary {
+  background: #394239;
+  color: #e2f0e2;
+}
+.vps-page wx-button[disabled] {
+  background: #383c38 !important;
+  color: #b1b9b1 !important;
+}
+.vps-page .link {
+  align-self: flex-start;
+  width: auto;
+  padding: 0 calc(6 * var(--rpx));
+  background: transparent;
+  color: #c2dec1;
+}
+.vps-page .reference-toggle {
+  width: 100%;
+  justify-content: space-between;
+  background: transparent;
+  padding: 0;
+  color: #c4d1c4;
+  font-size: calc(25 * var(--rpx));
+}
+.reference-form {
+  gap: calc(18 * var(--rpx));
+}
+.reference-form wx-label {
+  gap: calc(8 * var(--rpx));
+  font-size: calc(24 * var(--rpx));
+  color: #cad3ca;
+}
+.reference-form wx-input {
+  height: calc(76 * var(--rpx));
+  padding: 0 calc(16 * var(--rpx));
+  background: #1f231f;
+  border: calc(1 * var(--rpx)) solid#5a645a;
+  border-radius: calc(8 * var(--rpx));
+  color: white;
+  font-size: calc(28 * var(--rpx));
+}
+.vps-page .upload,
+.vps-page .sample-button {
+  width: 100%;
+}
+.preview {
+  width: 100%;
+  height: calc(250 * var(--rpx));
+  border-radius: calc(10 * var(--rpx));
+  background: #202320;
+}
+.note,
+.metrics,
+.session {
+  font-size: calc(24 * var(--rpx));
+  line-height: 1.6;
+}
+.session {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  color: #c3d6c3;
+}
+.notice {
+  margin: calc(18 * var(--rpx)) 0;
+  padding: calc(20 * var(--rpx)) calc(26 * var(--rpx));
+  border-radius: calc(14 * var(--rpx));
+  background: #333d34;
+  font-size: calc(27 * var(--rpx));
+}
+.issue {
+  color: #f4c79c;
+  background: #3b3028;
+}
+.measurement {
+  gap: calc(8 * var(--rpx));
+  padding: calc(24 * var(--rpx));
+  border-radius: calc(12 * var(--rpx));
+  background: #333e34;
+  font-size: calc(25 * var(--rpx));
+}
+.distance {
+  font-size: calc(34 * var(--rpx));
+  font-weight: 600;
+  color: #e2f2e1;
+}
+.data-row {
+  gap: calc(4 * var(--rpx));
+  font-size: calc(24 * var(--rpx));
+  color: #b1b9b1;
+}
+.data-row wx-text + wx-text {
+  color: #edf0ed;
+  font-size: calc(27 * var(--rpx));
+}
+.pass {
+  color: #b3d8b4;
+}
+.miss {
+  color: #f4c79c;
+}
+.repeat {
+  gap: calc(12 * var(--rpx));
+}
+.live-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(16 * var(--rpx));
+}
+.live-header > wx-text {
+  font-size: calc(24 * var(--rpx));
+  text-align: right;
+}
+.live-status {
+  color: #c2ccc3;
+}
+.vps-page .live-button {
+  width: 100%;
+}
+.finder {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  background: #101412;
+  color: white;
+}
+.ar-viewport {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.finder-hud {
+  position: absolute;
+  left: calc(20 * var(--rpx));
+  right: calc(20 * var(--rpx));
+  padding: calc(20 * var(--rpx)) calc(24 * var(--rpx));
+  border-radius: calc(18 * var(--rpx));
+  background: rgba(16, 23, 20, 0.91);
+  color: white;
+}
+.finder-line,
+.finder-actions {
+  display: flex;
+  align-items: center;
+}
+.finder-line,
+.finder-actions {
+  justify-content: space-between;
+}
+.finder-status {
+  font-size: calc(30 * var(--rpx));
+  line-height: calc(42 * var(--rpx));
+  font-weight: 600;
+}
+.finder-count,
+.finder-details {
+  color: #d6ded8;
+  font-size: calc(22 * var(--rpx));
+  line-height: calc(34 * var(--rpx));
+}
+.finder-message {
+  margin-top: calc(6 * var(--rpx));
+  color: #f1d8b9;
+  font-size: calc(25 * var(--rpx));
+  white-space: normal;
+  line-height: calc(36 * var(--rpx));
+}
+.finder-details {
+  margin-top: calc(12 * var(--rpx));
+}
+.finder-details > wx-cover-view {
+  white-space: normal;
+  line-height: calc(34 * var(--rpx));
+}
+.finder-details .finder-baseline {
+  color: #b7dfba;
+  line-height: calc(56 * var(--rpx));
+}
+.finder-actions {
+  margin-top: calc(14 * var(--rpx));
+}
+.finder-details-button,
+.finder-stop {
+  border-radius: calc(10 * var(--rpx));
+  padding: 0 calc(24 * var(--rpx));
+  font-size: calc(25 * var(--rpx));
+  line-height: calc(70 * var(--rpx));
+  text-align: center;
+}
+.finder-details-button {
+  background: #36403a;
+  color: #ecf3ee;
+}
+.finder-stop {
+  background: #d7e8d8;
+  color: #1e3023;
+}

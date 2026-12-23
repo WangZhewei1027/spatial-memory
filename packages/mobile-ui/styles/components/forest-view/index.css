@@ -1,0 +1,28 @@
+/* Converted once from the mini program's components/forest-view/index.wxss. From here on this file is the mobile web and iOS version of that style. */
+[wx-host=forest-view] {
+  display: block;
+}
+.forest-view--stage,
+.forest-view--fallback {
+  background: #10251f;
+}
+.forest-view--stage {
+  padding-top: calc(30 * var(--rpx));
+}
+.forest-view--model {
+  display: block;
+  width: 100%;
+  height: calc(410 * var(--rpx));
+  max-height: 42cqh;
+  touch-action: pan-y;
+}
+.forest-view--hint {
+  text-align: center;
+  padding: 0 0 calc(18 * var(--rpx));
+  font-size: calc(23 * var(--rpx));
+  line-height: 1.5;
+  color: #a8c5b6;
+}
+.forest-view--fallback {
+  padding: calc(52 * var(--rpx)) 0;
+}

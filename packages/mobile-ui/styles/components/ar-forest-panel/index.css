@@ -1,0 +1,43 @@
+/* Converted once from the mini program's components/ar-forest-panel/index.wxss. From here on this file is the mobile web and iOS version of that style. */
+.ar-forest-panel--forest-panel {
+  padding: calc(28 * var(--rpx)) calc(32 * var(--rpx)) calc(14 * var(--rpx));
+}
+.ar-forest-panel--forest-tip {
+  font-size: calc(24 * var(--rpx));
+  line-height: 1.5;
+  color: #bdcabd;
+  padding-bottom: calc(14 * var(--rpx));
+}
+.ar-forest-panel--forest-list {
+  max-height: 32cqh;
+}
+.ar-forest-panel--forest-list .ar-forest-panel--forest-go {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: calc(96 * var(--rpx));
+  max-width: none;
+  padding: calc(20 * var(--rpx));
+  margin-bottom: calc(14 * var(--rpx));
+  border-radius: calc(18 * var(--rpx));
+  background: #324539;
+  color: #ebf9e6;
+  text-align: left;
+  font-size: calc(30 * var(--rpx));
+  font-weight: 500;
+  line-height: 1.4;
+}
+.ar-forest-panel--forest-go-icon {
+  flex-shrink: 0;
+  width: calc(44 * var(--rpx));
+  height: calc(44 * var(--rpx));
+}
+.ar-forest-panel--forest-go-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0 calc(20 * var(--rpx));
+  overflow-wrap: anywhere;
+}
+.ar-forest-panel--forest-go-arrow {
+  font-size: calc(36 * var(--rpx));
+}

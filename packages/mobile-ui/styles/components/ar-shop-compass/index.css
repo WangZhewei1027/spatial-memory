@@ -1,0 +1,69 @@
+/* Converted once from the mini program's components/ar-shop-compass/index.wxss. From here on this file is the mobile web and iOS version of that style. */
+.ar-shop-compass--ar-theme {
+  --ar-accent:#8fbc8f;
+  --ar-accent-text:#d6edcb;
+  --ar-accent-muted:#3a4b33;
+  --ar-navbar:#1b1e1a;
+  --ar-panel:rgba(30,32,30,0.96);
+  --ar-debug-height:calc(48 * var(--rpx));
+  color: #f5f5f3;
+}
+.ar-shop-compass--nav-overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ar-shop-compass--nav-compass-ring {
+  width: calc(120 * var(--rpx));
+  height: calc(120 * var(--rpx));
+  border-radius: 50%;
+  border: calc(4 * var(--rpx)) solid rgba(143, 188, 143, 0.55);
+  background: rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ar-shop-compass--nav-arrow-wrap {
+  width: calc(64 * var(--rpx));
+  height: calc(64 * var(--rpx));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease-out;
+}
+.ar-shop-compass--nav-arrow-head {
+  width: 0;
+  height: 0;
+  border-left: calc(14 * var(--rpx)) solid transparent;
+  border-right: calc(14 * var(--rpx)) solid transparent;
+  border-bottom: calc(28 * var(--rpx)) solid var(--ar-accent);
+}
+.ar-shop-compass--nav-arrow-tail {
+  width: calc(6 * var(--rpx));
+  height: calc(18 * var(--rpx));
+  background: var(--ar-accent);
+  border-radius: 0 0 calc(4 * var(--rpx)) calc(4 * var(--rpx));
+  opacity: 0.7;
+}
+.ar-shop-compass--nav-info-row {
+  margin-top: calc(14 * var(--rpx));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.8);
+  border-radius: calc(32 * var(--rpx));
+  padding: calc(8 * var(--rpx)) calc(28 * var(--rpx));
+  border: calc(1 * var(--rpx)) solid rgba(143, 188, 143, 0.3);
+}
+.ar-shop-compass--nav-shop-name {
+  color: #fff;
+  font-size: calc(26 * var(--rpx));
+  font-weight: 600;
+  letter-spacing: calc(1 * var(--rpx));
+}
+.ar-shop-compass--nav-dist {
+  color: var(--ar-accent);
+  font-size: calc(22 * var(--rpx));
+  margin-top: calc(4 * var(--rpx));
+}

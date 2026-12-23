@@ -24,6 +24,7 @@ Before implementing or reviewing code, read [CODING_STANDARDS.md](CODING_STANDAR
 | Database, authentication or permission checks | [Data layer](docs/platform/data-layer.md), [Permissions](docs/platform/permissions.md) |
 | Team content, collections or content APIs | [Team workbench](docs/workbench/team-workbench.md), [Backend contract](docs/workbench/team-workbench-backend-contract.md) |
 | Scene editing, document structure or playback | [Scene asset](docs/scenes/scene-asset.md), [Editor design](app/manage/scenes/DESIGN.md), [Scene Core](packages/scene-core/README.md), [Scene player](packages/scene-player/README.md), [AR runtime](packages/ar-runtime/README.md) |
+| Mobile web and iOS interface | [Mobile UI](packages/mobile-ui/README.md), [ADR 0004](docs/adr/0004-shared-ar-runtime.md) |
 | Map editing or viewer messages | [Map interaction](docs/workbench/map-asset-interaction.md) |
 | Uploads, file reuse or garbage collection | [Storage lifecycle](docs/assets/asset-storage-lifecycle.md) |
 | Mini-program API compatibility | [Mini-program API](docs/miniapp/miniapp-api.md) |

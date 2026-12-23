@@ -1,0 +1,120 @@
+/* Converted once from the mini program's pages/index/index.wxss. From here on this file is the mobile web and iOS version of that style. */
+wx-page {
+  background: #1f1f1f;
+  color: #e8e8e8;
+}
+.tab-content {
+  box-sizing: border-box;
+  max-width: calc(1100 * var(--rpx));
+  margin: 0 auto;
+  padding: calc(36 * var(--rpx)) calc(36 * var(--rpx)) calc(48 * var(--rpx));
+}
+.tab-heading {
+  margin-bottom: calc(28 * var(--rpx));
+  color: #ffffff;
+  font-size: calc(48 * var(--rpx));
+  font-weight: 500;
+  line-height: 1.25;
+}
+.tab-content wx-button::after {
+  border: 0;
+}
+.list-arrow {
+  flex-shrink: 0;
+  width: calc(14 * var(--rpx));
+  height: calc(14 * var(--rpx));
+  border-top: calc(3 * var(--rpx)) solid#8fbc8f;
+  border-right: calc(3 * var(--rpx)) solid#8fbc8f;
+  transform: rotate(45deg);
+}
+.tab-message {
+  padding: calc(64 * var(--rpx)) 0;
+  color: #aaaaaa;
+  text-align: center;
+  font-size: calc(28 * var(--rpx));
+}
+.tab-message .tab-action {
+  margin: calc(28 * var(--rpx)) auto 0;
+}
+.tab-action {
+  display: table;
+  min-height: calc(88 * var(--rpx));
+  padding: 0 calc(32 * var(--rpx));
+  border-radius: calc(12 * var(--rpx));
+  background: #2a2a2a;
+  color: #b9d6b9;
+  font-size: calc(28 * var(--rpx));
+  line-height: calc(88 * var(--rpx));
+}
+.tab-action.button-hover {
+  background: #333333;
+}
+.scene-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(24 * var(--rpx));
+}
+.scene-list .scene-card {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  overflow: hidden;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: calc(24 * var(--rpx));
+  background: #2a2a2a;
+  color: #e8e8e8;
+  text-align: left;
+  line-height: 1.4;
+}
+.scene-list .scene-card-pressed {
+  background: #333333;
+}
+.scene-cover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16/9;
+  background: #313a31;
+}
+.cover-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cover-mark {
+  width: calc(60 * var(--rpx));
+  height: calc(60 * var(--rpx));
+  border: calc(14 * var(--rpx)) solid#8fbc8f;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.scene-details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(16 * var(--rpx));
+  min-height: calc(88 * var(--rpx));
+  padding: calc(18 * var(--rpx)) calc(24 * var(--rpx));
+  box-sizing: border-box;
+}
+.scene-name {
+  min-width: 0;
+  font-size: calc(30 * var(--rpx));
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.skeleton {
+  background: #383838;
+}
+.skeleton-name {
+  width: 55%;
+  height: calc(28 * var(--rpx));
+  border-radius: calc(6 * var(--rpx));
+}
+.more-scenes {
+  margin: calc(32 * var(--rpx)) auto 0;
+}

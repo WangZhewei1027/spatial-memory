@@ -1,0 +1,133 @@
+/* Converted once from the mini program's components/ar-danmaku-panel/index.wxss. From here on this file is the mobile web and iOS version of that style. */
+.ar-danmaku-panel--ar-theme {
+  --ar-accent:#8fbc8f;
+  --ar-accent-text:#d6edcb;
+  --ar-accent-muted:#3a4b33;
+  --ar-navbar:#1b1e1a;
+  --ar-panel:rgba(30,32,30,0.96);
+  --ar-debug-height:calc(48 * var(--rpx));
+  color: #f5f5f3;
+}
+.ar-danmaku-panel--feature-panel {
+  padding: calc(20 * var(--rpx)) calc(32 * var(--rpx)) calc(28 * var(--rpx));
+}
+.ar-danmaku-panel--panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(20 * var(--rpx));
+  min-height: calc(72 * var(--rpx));
+}
+.ar-danmaku-panel--panel-title {
+  font-size: calc(28 * var(--rpx));
+  line-height: calc(40 * var(--rpx));
+  font-weight: 600;
+}
+.ar-danmaku-panel--feature-panel .ar-danmaku-panel--panel-action {
+  flex-shrink: 0;
+  min-height: calc(88 * var(--rpx));
+  margin: calc(-8 * var(--rpx)) calc(-12 * var(--rpx)) calc(-8 * var(--rpx)) 0;
+  padding: 0 calc(12 * var(--rpx));
+  background: transparent;
+  color: var(--ar-accent-text);
+  font-size: calc(25 * var(--rpx));
+  line-height: calc(88 * var(--rpx));
+}
+.ar-danmaku-panel--panel-action::after,
+.ar-danmaku-panel--activity-retry::after {
+  border: none;
+}
+.ar-danmaku-panel--panel-action:active {
+  opacity: 0.65;
+}
+.ar-danmaku-panel--retrieval-status {
+  display: block;
+  margin-top: calc(8 * var(--rpx));
+  font-size: calc(26 * var(--rpx));
+  line-height: calc(40 * var(--rpx));
+  overflow-wrap: break-word;
+}
+.ar-danmaku-panel--activity-status {
+  display: block;
+  padding: calc(8 * var(--rpx)) 0;
+  font-size: calc(24 * var(--rpx));
+  line-height: calc(36 * var(--rpx));
+  color: #c4c8c2;
+}
+.ar-danmaku-panel--activity-retry {
+  margin: calc(8 * var(--rpx)) 0 0;
+  min-height: calc(88 * var(--rpx));
+  padding: calc(12 * var(--rpx)) calc(20 * var(--rpx));
+  background: #343a32;
+  color: #e5e9e1;
+  font-size: calc(26 * var(--rpx));
+}
+.ar-danmaku-panel--activity-selector {
+  flex: 1;
+  min-width: 0;
+}
+.ar-danmaku-panel--activity-picker {
+  display: flex;
+  align-items: center;
+  min-height: calc(88 * var(--rpx));
+}
+.ar-danmaku-panel--activity-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ar-danmaku-panel--picker-chevron {
+  width: calc(28 * var(--rpx));
+  height: calc(28 * var(--rpx));
+  margin-left: calc(12 * var(--rpx));
+  flex-shrink: 0;
+}
+.ar-danmaku-panel--input-counter {
+  flex-shrink: 0;
+  color: #b6beb3;
+  font-size: calc(22 * var(--rpx));
+  font-variant-numeric: tabular-nums;
+}
+.ar-danmaku-panel--send-icon {
+  width: calc(40 * var(--rpx));
+  height: calc(40 * var(--rpx));
+}
+.ar-danmaku-panel--danmaku-send::after {
+  border: none;
+}
+.ar-danmaku-panel--danmaku-composer {
+  display: flex;
+  align-items: center;
+  gap: calc(16 * var(--rpx));
+  margin-top: calc(12 * var(--rpx));
+}
+.ar-danmaku-panel--danmaku-input {
+  flex: 1;
+  min-width: 0;
+  height: calc(88 * var(--rpx));
+  padding: 0 calc(24 * var(--rpx));
+  border-radius: calc(12 * var(--rpx));
+  background: #363b34;
+  color: #fff;
+  font-size: calc(28 * var(--rpx));
+}
+.ar-danmaku-panel--danmaku-placeholder {
+  color: #bec7ba;
+}
+.ar-danmaku-panel--feature-panel .ar-danmaku-panel--danmaku-send {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: calc(88 * var(--rpx));
+  height: calc(88 * var(--rpx));
+  padding: 0;
+  margin: 0;
+  border-radius: calc(12 * var(--rpx));
+  background: #42633c;
+}
+.ar-danmaku-panel--feature-panel .ar-danmaku-panel--danmaku-send[disabled] {
+  background: #353a33 !important;
+  opacity: 0.45;
+}

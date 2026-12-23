@@ -1,0 +1,84 @@
+/* Converted once from the mini program's components/ar-recognition-controls/index.wxss. From here on this file is the mobile web and iOS version of that style. */
+[wx-host=ar-recognition-controls] {
+  display: block;
+  width: 100%;
+  max-width: calc(640 * var(--rpx));
+}
+.ar-recognition-controls--ar-theme {
+  --ar-accent:#8fbc8f;
+  --ar-accent-text:#d6edcb;
+  --ar-accent-muted:#3a4b33;
+  --ar-navbar:#1b1e1a;
+  --ar-panel:rgba(30,32,30,0.96);
+  --ar-debug-height:calc(48 * var(--rpx));
+  color: #f5f5f3;
+}
+.ar-recognition-controls--recognition-controls {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(20 * var(--rpx));
+  padding: calc(16 * var(--rpx)) calc(20 * var(--rpx));
+  border-radius: calc(20 * var(--rpx));
+  background: rgba(0, 0, 0, 0.8);
+}
+.ar-recognition-controls--recognition-copy {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--rpx));
+  flex: 1;
+  min-width: 0;
+}
+.ar-recognition-controls--recognition-title {
+  color: var(--ar-accent-text);
+  font-size: calc(24 * var(--rpx));
+  font-weight: 600;
+}
+.ar-recognition-controls--recognition-status {
+  color: #f5f5f3;
+  font-size: calc(22 * var(--rpx));
+  line-height: calc(32 * var(--rpx));
+}
+.ar-recognition-controls--recognition-controls .ar-recognition-controls--rescan-button {
+  flex-shrink: 0;
+  margin: 0;
+  padding: calc(12 * var(--rpx)) calc(20 * var(--rpx));
+  border-radius: calc(12 * var(--rpx));
+  color: var(--ar-accent-text);
+  background: var(--ar-accent-muted);
+  font-size: calc(24 * var(--rpx));
+  line-height: calc(40 * var(--rpx));
+  pointer-events: auto;
+}
+.ar-recognition-controls--rescan-button::after {
+  border: none;
+}
+.ar-recognition-controls--rescan-button:active {
+  opacity: 0.7;
+}
+.ar-recognition-controls--recognition-hint-border {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 calc(3 * var(--rpx)) var(--ar-accent);
+  pointer-events: none;
+  opacity: 0.8;
+  animation: recognition-border-pulse 1.6s ease-in-out infinite;
+}
+@keyframes recognition-border-pulse {
+  0%, 100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ar-recognition-controls--recognition-hint-border {
+    animation: none;
+    opacity: 0.8;
+  }
+}

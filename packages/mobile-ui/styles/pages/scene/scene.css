@@ -1,0 +1,82 @@
+/* Converted once from the mini program's pages/scene/scene.wxss. From here on this file is the mobile web and iOS version of that style. */
+.scene-preview {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #111;
+}
+wx-xr-start {
+  display: block;
+}
+.scene-problem {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100px + env(safe-area-inset-bottom));
+  left: 32px;
+  right: 32px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: rgba(31, 31, 31, 0.88);
+  color: #f1f3e6;
+  font-size: 15px;
+  line-height: 1.6;
+  text-align: center;
+}
+.place-button {
+  position: absolute;
+  bottom: calc(32px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 180px;
+  margin: 0;
+  padding: 0 28px;
+  border-radius: 28px;
+  background: #8fbc8f;
+  color: #142014;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 52px;
+}
+.place-button::after {
+  border: none;
+}
+.place-button[disabled] {
+  background: rgba(31, 31, 31, 0.8) !important;
+  color: #d2d6d2 !important;
+}
+.transport {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+}
+.transport .transport-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: #2a2a2a;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.transport .transport-play {
+  background: #8fbc8f;
+}
+.transport-button::after {
+  border: none;
+}
+.transport .transport-pressed {
+  opacity: 0.8;
+}
+.transport-icon {
+  width: 24px;
+  height: 24px;
+}

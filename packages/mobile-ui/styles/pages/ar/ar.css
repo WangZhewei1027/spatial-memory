@@ -1,0 +1,14 @@
+/* Converted once from the mini program's pages/ar/ar.wxss. From here on this file is the mobile web and iOS version of that style. */
+wx-page {
+  width: 100%;
+  height: 100%;
+}
+.ar-top-logo {
+  position: fixed;
+  top: calc(48 * var(--rpx));
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(500 * var(--rpx));
+  height: calc(500 * var(--rpx));
+  pointer-events: none;
+}

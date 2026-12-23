@@ -1,0 +1,12 @@
+/* Converted once from the mini program's components/office-vps-ar/index.wxss. From here on this file is the mobile web and iOS version of that style. */
+[wx-host=office-vps-ar] {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.office-vps-ar--camera {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #101412;
+}

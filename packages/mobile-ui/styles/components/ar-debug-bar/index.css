@@ -1,0 +1,44 @@
+/* Converted once from the mini program's components/ar-debug-bar/index.wxss. From here on this file is the mobile web and iOS version of that style. */
+.ar-debug-bar--ar-theme {
+  --ar-accent:#8fbc8f;
+  --ar-accent-text:#d6edcb;
+  --ar-accent-muted:#3a4b33;
+  --ar-navbar:#1b1e1a;
+  --ar-panel:rgba(30,32,30,0.96);
+  --ar-debug-height:calc(48 * var(--rpx));
+  color: #f5f5f3;
+}
+.ar-debug-bar--debug-bar {
+  height: var(--ar-debug-height);
+  width: 100%;
+  background: rgba(20, 24, 20, 0.94);
+  color: #e2e9df;
+  white-space: nowrap;
+}
+.ar-debug-bar--debug-line {
+  display: inline-flex;
+  align-items: center;
+  height: var(--ar-debug-height);
+  padding: 0 calc(20 * var(--rpx));
+}
+.ar-debug-bar--debug-item {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: var(--ar-debug-height);
+  line-height: var(--ar-debug-height);
+  margin-right: calc(24 * var(--rpx));
+  font-size: calc(21 * var(--rpx));
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ar-debug-bar--debug-label {
+  margin-right: calc(10 * var(--rpx));
+  color: var(--ar-accent);
+}
+.ar-debug-bar--debug-item--warning {
+  color: #e9c18b;
+}
+.ar-debug-bar--debug-item--error {
+  color: #ffb4a9;
+}
