@@ -4,11 +4,11 @@
 
 - 视频继续由 FFmpeg 在上传时截帧，最长边 512px。视频和旧版本已配对的模型回执在保存时一次提交主文件和封面。
 - 模型上传只校验 5 MiB 上限、glTF 2.0 结构、几何预算和内嵌依赖，按原始字节去重、写入 OSS 并返回回执。只有素材保存成功，工作进程才看得到任务。替换模型时会移除旧封面，等待期间主文件可用。新建副本有封面则复用，缺封面的受管模型单独排队。
-- `model-thumbnail` 每次领取一条任务，读取受管主文件，用隔离的 Chromium 和 Three.js 生成 512 × 512 PNG。渲染使用本地 Draco、Meshopt 解码器、固定相机、灯光与软件 WebGL，限时 90 秒。浏览器只读取允许的模块和本次模型，不访问外部资源。写回前重新核对团队、素材状态、任务、主文件和已有封面，写入时递增乐观锁，记录审计并删除任务。素材库会在近期模型缺图时限次刷新。
+- `model-thumbnail` 每次领取一条任务，读取受管主文件，用隔离的 Chromium 和 Three.js 生成 512 × 512 PNG。配置 `MODEL_THUMBNAIL_URL` 和 `MODEL_THUMBNAIL_TOKEN` 后，这一步改由[函数计算](../ops/production-deployment.md#模型封面渲染)执行，两项都留空时在容器内执行，代码与画面相同。渲染使用本地 Draco、Meshopt 解码器、固定相机、灯光与软件 WebGL，限时 90 秒。浏览器只读取允许的模块和本次模型，不访问外部资源。写回前重新核对团队、素材状态、任务、主文件和已有封面，写入时递增乐观锁，记录审计并删除任务。素材库会在近期模型缺图时限次刷新。
 
 ## 运行与发布
 
-先按迁移流程应用 `20261104000000_upload_thumbnails.sql` 与 `20261221000000_model_thumbnail_jobs.sql`。新表不扫描历史模型。生产与 Web 共用镜像，独立容器限制为 1 CPU、640 MiB 内存和 3 个数据库连接，无对外端口。构建时执行离线渲染测试。可在服务器用 `docker compose logs --tail 30 model-thumbnail` 查看运行记录。
+先按迁移流程应用 `20261104000000_upload_thumbnails.sql` 与 `20261221000000_model_thumbnail_jobs.sql`。新表不扫描历史模型。生产与 Web 共用镜像，独立容器限制为 1 CPU、640 MiB 内存和 3 个数据库连接，无对外端口。构建时执行离线渲染测试。可在服务器用 `docker compose logs --tail 30 model-thumbnail` 查看运行记录，使用函数时其中包含函数返回的失败原因。
 
 本地先执行 `npx playwright-core install --with-deps --only-shell chromium`，macOS 可省略 `--with-deps`。使用开发环境的数据库和 OSS 配置启动工作进程。
 

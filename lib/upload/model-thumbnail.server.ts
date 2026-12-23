@@ -41,8 +41,11 @@ export async function generateModelThumbnail(buffer: Buffer): Promise<Buffer> {
       browser = await chromium.launch({
         headless: true, timeout: 20_000,
         // Media decoders do not need application database or cloud credentials.
-        env: Object.fromEntries(["PATH", "HOME", "TMPDIR", "SYSTEMROOT"].flatMap((name) => process.env[name] ? [[name, process.env[name]!]] : [])),
-        args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-dev-shm-usage", "--js-flags=--max-old-space-size=256"],
+        // The function package keeps its shared libraries and font setup outside the system paths.
+        env: Object.fromEntries(["PATH", "HOME", "TMPDIR", "SYSTEMROOT", "LD_LIBRARY_PATH", "FONTCONFIG_PATH"].flatMap((name) => process.env[name] ? [[name, process.env[name]!]] : [])),
+        // Playwright already runs the browser without its sandbox. Many Function Compute instances also
+        // refuse the one of the graphics process, and WebGL is then missing.
+        args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-gpu-sandbox", "--disable-dev-shm-usage", "--js-flags=--max-old-space-size=256"],
       });
     } catch {
       throw new ContentError("INTERNAL", "模型缩略图服务暂不可用，请稍后重试", undefined, 503);
@@ -67,8 +70,7 @@ export async function generateModelThumbnail(buffer: Buffer): Promise<Buffer> {
       await page.goto(`${ORIGIN}/`, { waitUntil: "load", timeout: RENDER_TIMEOUT_MS });
       await page.waitForFunction(() => "thumbnailResult" in window, undefined, { timeout: RENDER_TIMEOUT_MS });
       const result: unknown = await page.evaluate(() => Reflect.get(window, "thumbnailResult"));
-      if (typeof result !== "string" || !result.startsWith("data:image/png;base64,"))
-        throw new ContentError("VALIDATION_FAILED", "模型无法生成缩略图，请检查模型、纹理及压缩格式");
+      if (typeof result !== "string" || !result.startsWith("data:image/png;base64,")) throw new Error(String(result).slice(0, 300));
       const output = Buffer.from(result.slice("data:image/png;base64,".length), "base64");
       if (!output.length || output.length > 2 * 1024 * 1024) throw new Error("Invalid render output");
       return output;
@@ -81,7 +83,8 @@ export async function generateModelThumbnail(buffer: Buffer): Promise<Buffer> {
     ]);
   } catch (error) {
     if (error instanceof ContentError) throw error;
-    throw new ContentError("VALIDATION_FAILED", "模型无法生成缩略图，请检查模型、纹理及压缩格式");
+    // The message is for users. The cause tells operators why, for example in the worker's log.
+    throw Object.assign(new ContentError("VALIDATION_FAILED", "模型无法生成缩略图，请检查模型、纹理及压缩格式"), { cause: error });
   } finally {
     if (timer) clearTimeout(timer);
     await browser?.close().catch(() => {});

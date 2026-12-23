@@ -1,6 +1,6 @@
 # 线上部署与服务说明
 
-[生产网站](https://www.spatialmemory.online/)和小程序 API 共用上海一台 **2 核 2 GiB** 轻量应用服务器。Caddy、Next.js、PostgreSQL 和模型缩略图工作进程常驻。pgAdmin 按需启动，SAGE 网关已退役。
+[生产网站](https://www.spatialmemory.online/)和小程序 API 共用上海一台 **2 核 2 GiB** 轻量应用服务器。Caddy、Next.js、PostgreSQL 和模型缩略图工作进程常驻。pgAdmin 按需启动，SAGE 网关已退役。手机空间定位和 Google 登录中转不在这台服务器上，分别运行在[阿里云函数计算](#函数计算)的函数中。模型封面的渲染函数已建好，网站尚未切换过去。
 
 **2026-12-23 16:24（北京时间）巡检**。生产 Web 与缩略图进程均运行 [`59b9eb5d`](https://github.com/WangZhewei1027/spatial-memory/commit/59b9eb5daaf6929e436a6ecc24d41142c12b9bb8) 。[自动发布](https://github.com/WangZhewei1027/spatial-memory/actions/runs/51283463077)已通过，首页返回 200，两个应用容器健康、重启次数为 0。配套小程序 1.4.0 已上传微信，见[小程序发布](#小程序发布)。
 
@@ -8,6 +8,7 @@
 | --- | --- |
 | 发布 Web、读懂 Actions 耗时、排查 OSS 传输或回退 | [Web 部署流程与原理](web-deployment.md) |
 | 核对容器、端口和公网响应 | [服务与资源](#服务用途与部署方式) · [只读巡检](#只读巡检与文档维护) |
+| 更新、回退或排查手机定位、模型封面渲染和 Google 登录函数 | [函数计算](#函数计算) |
 | 升级或恢复生产库 | [迁移手册](content-model-migration-runbook.md) · [备份与恢复边界](#数据库迁移与备份) |
 | 启停数据库管理页面或排查模型封面 | [pgAdmin](pgadmin.md) · [素材缩略图](../assets/asset-thumbnails.md) |
 
@@ -27,7 +28,7 @@ VPS 地图桶的 ACL 为私有，抽查对象匿名读取返回 403。12 月 23 
 
 ## 部署关系图
 
-下图聚焦网站、素材和数据库。实线表示业务请求或后台任务，虚线表示定时备份。发布时 GitHub Actions 和服务器还会临时使用私有桶的 `ops/deploy/` 前缀，详见[发布时序图](web-deployment.md#从提交到上线)。
+下图包含网站、数据库、存储桶和函数。实线表示业务请求或后台任务，虚线表示定时备份。发布时 GitHub Actions 和服务器还会临时使用私有桶的 `ops/deploy/` 前缀，详见[发布时序图](web-deployment.md#从提交到上线)。
 
 ```mermaid
 flowchart TB
@@ -40,14 +41,27 @@ flowchart TB
         pgadmin --> db
         worker["模型缩略图进程"] -->|领取任务| db
         db -.->|pg_dump| backup["每天 03:30 备份"]
+        app -->|导入地图| importer["VPS 地图导入"]
     end
+    subgraph fc["阿里云函数计算"]
+        locate["上海 · 手机定位"]
+        cover["上海 · 模型封面渲染"]
+        relay["香港 · Google 登录中转"]
+    end
+    app -->|内网，相机画面| locate
+    app -->|换取令牌和公钥| relay
+    worker -->|切换后，发模型收图片| cover
+    relay --> google["Google"]
+    importer -->|读源包，写索引和点云| maps[("上海 OSS 地图桶")]
+    locate -->|内网读索引| maps
+    client -->|编辑者直传地图| maps
     client -->|读取媒体| media[("上海 OSS 素材桶")]
     app -->|上传| media
     worker -->|读模型、写封面| media
     backup -.->|写入 db/| private[("上海 OSS 私有桶")]
 ```
 
-Next.js 直接调用微信开放接口和阿里云号码认证服务。Google 登录通过香港函数中转，香港函数没有数据库访问权限。
+Next.js 直接调用微信开放接口和阿里云号码认证服务。函数只由 Next.js 或缩略图进程调用，都没有数据库访问权限。
 
 ## 服务用途与部署方式
 
@@ -82,11 +96,13 @@ Next.js 直接调用微信开放接口和阿里云号码认证服务。Google �
 | OSS 素材桶 | 保存媒体、3D 模型、二维码和部分静态资源 | 上海桶 `spatial-memory-media`。应用经 OSS SDK 上传，客户端经公开 HTTPS 地址读取 | `public-read`。抽查缓存图片，HEAD 和跨域预检均为 200，Range 读取为 206 |
 | 数据库备份任务 | 导出生产数据库并上传到主机外的存储 | 主机 cron 执行 `/opt/spatial-memory/backup.sh`。`/etc/cron.d/spatial-memory-backup` 配置每天 03:30，服务器时区 `Asia/Shanghai` | cron 运行中。定时备份和迁移前备份的核对结果见[数据库迁移与备份](#数据库迁移与备份) |
 | OSS 私有桶 | 持久备份与临时发布中转分开存放 | `spatial-memory-backups/db/` 保存数据库 dump，`ops/deploy/` 暂存镜像分片 | 桶为 `private`。`db/` 采用 30 天过期规则，发布脚本单独清理自己的分片 |
+| OSS 地图桶 | 保存空间定位地图的源包、定位索引和点云 | 上海独立私有桶，桶名见服务器 `.env` 的 `VPS_OSS_BUCKET`。网站的 RAM 用户只能读写其中的 `vps/*`，浏览器和定位服务使用限时签名地址 | `private`，匿名读取返回 403 |
 | 微信开放接口 | 获取 access token、生成合集和 Scene 的小程序码 | Next.js 服务端调用微信 API。生成图片按 `release/trial/develop` 分开缓存在 OSS，access token 缓存在应用进程内 | 生产容器已配应用凭据，到微信的 TLS 握手成功。OSS 有 12 月 18 日的缓存记录，未刷新令牌或生成新码 |
 | 阿里云号码认证服务 | 发送、校验手机号验证码 | Next.js 内的 `lib/auth/sms.ts` 调用 Dypnsapi。使用服务端 RAM 凭据，不额外部署短信进程 | 生产容器到 Dypnsapi 的 TLS 握手成功。账号的短信认证统计查询成功，12 月 14–20 日未返回明细。未发短信或验证收码 |
 | VPS 地图导入 | 校验上传的地图并生成定位索引，也是定位的备用服务 | 独立 Compose 项目 `/opt/spatial-memory-vps`，加入 Web 的内部网络，限 1 核、512 MiB，不开放端口。源码在 `ai-location/deploy/vps` | 12 月 23 日导入办公室地图（263 MB、900 张图）成功，用时 29 秒 |
-| VPS 手机定位 | 计算手机在地图中的位置 | FC 3.0 上海函数 `spatial-memory-vps`，1 vCPU、1 GiB，每个实例一次算一帧，最多 30 个实例。由 `ai-location/deploy/vps/fc/deploy.sh` 发布 | 公网入口已关闭，请求返回 403。12 月 23 日经网站接口定位 10 / 10 成功，首次 3.0 秒，之后每帧约 0.7 秒。错误密钥返回 401 |
-| Google 认证中转 | Google 令牌交换、刷新与签名公钥获取 | FC 3.0 中国香港 `cn-hongkong` 函数 `spatial-memory-google-oauth-relay`，Node.js 20、128 MiB、0.05 vCPU，按需运行。由 [独立脚本](../../scripts/deploy-google-auth-relay.mjs) 发布，配置见 [中转说明](google-auth-relay.md) | 核对了函数、HTTP 触发器和并发上限 2。上海应用容器请求 `/jwks`，无密钥返回 401，带密钥返回 200 和两把 RSA 公钥。未执行真实账号授权 |
+| VPS 手机定位 | 计算手机在地图中的位置 | FC 3.0 上海函数 `spatial-memory-vps`，2 vCPU、2 GiB、2 个计算线程，每个实例一次算一帧，最多 30 个实例。由 `ai-location/deploy/vps/fc/deploy.sh` 发布 | 公网入口已关闭，请求返回 403。12 月 23 日换成 2 核后，从网站容器调用 160 / 160 帧成功，每帧中位数 0.31 秒。错误密钥返回 401 |
+| 模型封面渲染 | 把模型画成 512 × 512 PNG | FC 3.0 上海函数 `spatial-memory-model-thumbnail`，2 vCPU、2 GiB，每个实例一次画一张，最多 3 个实例。由 [deploy/model-thumbnail/deploy.sh](../../deploy/model-thumbnail/deploy.sh) 发布 | 12 月 23 日已创建，网站尚未切换。用 12 个线上模型实测，与现有封面几乎逐像素一致，每张约 5 秒。公网入口已关闭，错误密钥返回 401 |
+| Google 认证中转 | Google 令牌交换、刷新与签名公钥获取 | FC 3.0 中国香港 `cn-hongkong` 函数 `spatial-memory-google-oauth-relay`，Node.js 20、128 MiB、0.05 vCPU，按需运行，最多 2 个实例。由 [独立脚本](../../scripts/deploy-google-auth-relay.mjs) 发布，配置见 [中转说明](google-auth-relay.md) | 12 月 23 日复查函数、HTTP 触发器和实例上限。上海应用容器请求 `/jwks`，无密钥返回 401，带密钥返回 200 和两把 RSA 公钥。未执行真实账号授权 |
 | 微信小程序 | 扫码入口、地图内容与 Scene 播放、手机端 AR | 兄弟项目 `spatial-memory-mini-program` 通过微信开发者工具独立编译、上传和发布。通过 `/api/miniapp/*` 访问 Web 后端 | 1.4.0 已于 12 月 23 日上传，需在微信后台设为体验版、提交审核并发布。真机 AR 未验收 |
 | GitHub Actions | 检查、构建、传输和切换 Web 版本 | [Deploy 工作流](../../.github/workflows/deploy.yml)通过 SSH 下发指令，使用私有 OSS 中转镜像差异 | 12 月 23 日自动发布成功，传输和切换耗时 1 分 54 秒，见[耗时分析](web-deployment.md#如何解读发布耗时) |
 
@@ -107,19 +123,22 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 | `db:5432` / `127.0.0.1:5432` | Docker 内部网络和主机回环 | Web、缩略图进程和按需启动的 pgAdmin 使用内部网络。外部运维通过 SSH 隧道进入 |
 | `/_sage/*` | 经 Caddy 的 HTTPS 入口 | 已退役，直接返回 HTTP 410 |
 | `spatialmory-vps-xrmyaqatrf.cn-shanghai-vpc.fcapp.run` | 仅阿里云上海内网，函数校验独立密钥 | 手机定位。地址和密钥只在服务端配置 |
+| `spatialhumbnail-ntivtrxehz.cn-shanghai-vpc.fcapp.run` | 仅阿里云上海内网，函数校验独立密钥 | 模型封面渲染。地址和密钥只在服务端配置 |
 | `spatialth-relay-vsuiocyxbq.cn-hongkong.fcapp.run` | 公网 HTTPS 入口，函数校验独立调用密钥 | 香港 Google 中转，仅支持 `POST /token` 和 `GET /jwks`。调用密钥只在服务端配置 |
 
 ### 典型请求路径
 
 - 管理与扫码请求经 Caddy 转给 Next.js，后者读写 PostgreSQL。素材和 Scene 保存即生效，引用通过 ID 读取当前内容。
-- 上传模型时，Web 校验文件并写入或复用 OSS 对象，返回主回执。保存素材时写入 PostgreSQL 任务，独立进程稍后读取主文件、生成 PNG 并登记封面。上传请求无需等待 Chromium 渲染。
+- 上传模型时，Web 校验文件并写入或复用 OSS 对象，返回主回执。保存素材时写入 PostgreSQL 任务，独立进程稍后读取主文件、生成 PNG 并登记封面。配置了渲染函数时，进程把模型字节发给函数并收回 PNG，自己不启动 Chromium。上传请求无需等待渲染。
 - 图片由 sharp 压缩，音视频由 FFmpeg 转码。视频仍在上传时截帧。浏览器和小程序从素材桶读取最终文件，部分网页图片经 Next.js 图片优化接口。
-- 小程序向 Next.js 请求附近的参考图，手机端完成比对，再请求关联投放。相机图片留在手机端。
+- 小程序向 Next.js 请求附近的参考图，手机端完成比对，再请求关联投放。这个流程的相机图片留在手机端。
+- 进入绑定了地图的场景时，小程序把灰度相机画面和镜头参数发给 Next.js。Next.js 核对场景和地图版本后，经内网转给上海定位函数。函数从地图桶读取索引，返回手机在地图中的位置和朝向，不保存画面。
+- 上传空间定位地图时，浏览器把 ZIP 直接传到地图桶，不经过 Caddy。随后 Next.js 让同机的导入容器校验源包，写回定位索引和编辑器点云。
 - Google 登录时，浏览器将授权码带回网站 `/api/auth/callback/google`。上海 Next.js 经香港函数获取令牌和公钥，验签后在 PostgreSQL 中创建或关联账号、保存会话。
 
 ### 上传大小与超时
 
-[上传策略](../../lib/upload/policy.ts)限制模型原文件最大 5 MiB，图片、匹配图和音频各 32 MiB，视频最大 512 MiB 且不超过 5 分钟。视频按 512 kbps 视频和 32 kbps 音频转码，其他文件存储上限为 5 MiB，匹配图另有 [4 MiB 上限](../../lib/anchor-matching.ts)。
+[上传策略](../../lib/upload/policy.ts)限制模型原文件最大 5 MiB，图片、匹配图和音频各 32 MiB，视频最大 512 MiB 且不超过 5 分钟。视频按 512 kbps 视频和 32 kbps 音频转码，其他文件存储上限为 5 MiB，匹配图另有 [4 MiB 上限](../../lib/anchor-matching.ts)。空间定位地图的 ZIP 最大 1 GiB，由浏览器直传 OSS，不受下面的 Caddy 限制。
 
 主、备用 Caddy 配置仅对 `/api/upload` 放宽至 540 MB（十进制），其他请求上限为 35 MB。应用限制 multipart 请求为 513 MiB，上传端点绕过 Next proxy 的请求体复制并流式落盘。路由继续校验会话和团队权限。
 
@@ -131,7 +150,7 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 
 ## Web 发布方式
 
-`main` 收到推送后，GitHub Actions 先运行质量检查，再构建 Linux 镜像并只读核对生产库。服务器从本机复用相同的 OCI 数据块，通过私有 OSS 补齐缺失部分，校验完整镜像后更新 `app` 和 `model-thumbnail`。Actions 发布保留主机 `.env`，数据库升级、小程序发布和香港登录中转各自独立执行。
+`main` 收到推送后，GitHub Actions 先运行质量检查，再构建 Linux 镜像并只读核对生产库。服务器从本机复用相同的 OCI 数据块，通过私有 OSS 补齐缺失部分，校验完整镜像后更新 `app` 和 `model-thumbnail`。Actions 发布保留主机 `.env`，数据库升级、小程序、VPS 地图导入容器和各个函数各自独立发布。
 
 [Web 部署流程与原理](web-deployment.md)说明触发方式、构建缓存、传输校验、失败回退与手工发布差异。配置入口为 [Dockerfile](../../Dockerfile)、[Compose](../../deploy/docker-compose.yml)、[Caddyfile](../../deploy/Caddyfile) 和[环境变量示例](../../deploy/env.example)。
 
@@ -171,6 +190,71 @@ Google 的 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` 保存于服务器 `/opt/
 
 上海主机无法直连 Google，因此服务端请求通过中国香港 FC 中转。`GOOGLE_RELAY_URL` 和 `GOOGLE_RELAY_SECRET` 保存在 `/opt/spatial-memory/.env`，网站仍负责 OAuth state、PKCE、Google JWT 验签、账号关联与会话。香港函数没有数据库访问权限。用户浏览器仍须能打开 Google 授权页。真实账号授权与自动化测试的验证范围见 [中转说明](google-auth-relay.md)。
 
+## 函数计算
+
+三个函数都使用函数计算 3.0，按用量计费，没有常驻实例，由网站后端携带独立密钥调用。Actions 不会发布它们。下表核对于 2026-12-23（北京时间）。
+
+| | 手机定位 | 模型封面渲染 | Google 登录中转 |
+| --- | --- | --- | --- |
+| 函数 | `spatial-memory-vps` | `spatial-memory-model-thumbnail` | `spatial-memory-google-oauth-relay` |
+| 地域 | 上海 `cn-shanghai` | 上海 `cn-shanghai` | 中国香港 `cn-hongkong` |
+| 运行环境 | `custom.debian12`，代码包自带 Python 3.13 | `custom.debian12`，代码包自带 Node.js 22 和 Chromium | Node.js 20 |
+| 单实例规格 | 2 vCPU、2 GiB、2 个计算线程，一次处理一帧 | 2 vCPU、2 GiB，一次画一张 | 0.05 vCPU、128 MiB |
+| 超时与实例上限 | 30 秒，30 个 | 120 秒，3 个 | 15 秒，2 个 |
+| HTTP 触发器 | `http`，公网入口已关闭，只接受上海内网请求 | `http`，公网入口已关闭，只接受上海内网请求 | `authenticated-http`，公网 HTTPS |
+| 网站 `.env` 配置 | `VPS_LOCALIZE_URL`、`VPS_LOCALIZE_TOKEN` | `MODEL_THUMBNAIL_URL`、`MODEL_THUMBNAIL_TOKEN` | `GOOGLE_RELAY_URL`、`GOOGLE_RELAY_SECRET` |
+| 函数中对应的密钥 | `VPS_WORKER_TOKEN`，值与 `VPS_LOCALIZE_TOKEN` 相同 | `MODEL_THUMBNAIL_TOKEN` | `GOOGLE_RELAY_SECRET`，另存 Google client ID 和 secret |
+| 源码 | 兄弟项目 `ai-location/deploy/vps`，发布文件在 `fc/` | [deploy/model-thumbnail](../../deploy/model-thumbnail/server.ts) | [deploy/google-auth-relay](../../deploy/google-auth-relay/index.mjs) |
+| 故障影响 | 绑定地图的场景无法定位，其他场景照常 | 新模型暂时没有封面，模型本身照常使用 | Google 登录失败，手机号和存量邮箱登录照常 |
+
+三个触发器的 `authType` 都是 `anonymous`，由函数代码校验密钥。更换密钥时要同时更新函数和网站 `.env`，再重建应用容器。函数都没有接入日志服务，排查时先看应用容器和缩略图容器的日志，再看函数计算控制台的监控指标。
+
+### 更新与回退手机定位
+
+在 `ai-location` 仓库运行以下命令，只更新代码并保留现有设置。首次创建和密钥用法见 `ai-location/deploy/vps/README.md`。
+
+```bash
+VPS_BUCKET=<地图桶> CODE_BUCKET=spatial-memory-backups bash deploy/vps/fc/deploy.sh
+```
+
+导入容器和定位函数运行同一份代码。修改定位算法或索引格式后，两边都要更新，否则可能无法读取对方生成的索引。
+
+函数出问题时，可以让导入容器接管定位。备份 `/opt/spatial-memory/.env`，删除 `VPS_LOCALIZE_URL` 和 `VPS_LOCALIZE_TOKEN` 两行，再在 `/opt/spatial-memory` 运行 `docker compose up -d --wait app`。这是手动切换，会短暂重启网站。已从网站容器直接调用导入容器定位成功，整套切换步骤尚未演练。
+
+| 实测（2026-12-23，不含手机网络） | 定位函数 | 导入容器接管时 |
+| --- | ---: | ---: |
+| 闲置约 5 分半、实例回收后的首次定位 | 3.3–4.6 秒 | 约 3.4 秒，含首次下载索引 |
+| 之后每帧 | 约 0.3 秒（2 核），此前 1 核约 0.55–0.7 秒 | 约 1.2 秒 |
+| 30 部手机同时进入 8 张地图，首次定位中位数 / 最慢 | 2.3 / 3.3 秒 | 29 / 51 秒 |
+
+除“之后每帧”外，表中函数数据测于 1 核 1 GiB，尚未在 2 核下重测。换成 2 核后，每帧计算时间中位数从 0.52 秒降到 0.33 秒，每帧费用约增加三成。30 个实例全部占满时，目录价约每小时 27 元。对比方法和数据见 `ai-location/deploy/vps/README.md` 的「函数计算」。
+
+退回 1 核时，把函数改为 1 vCPU、1024 MB，并将环境变量 `VPS_LOCALIZE_THREADS` 改为 1，保留其他环境变量。代码和网站都不用重新发布。
+
+实例达到上限时，函数计算返回 429，手机显示排队并自动重试。调低上限后，已有实例回收前仍会处理请求。
+
+### 模型封面渲染
+
+函数只接收模型字节、返回 PNG，不持有数据库或 OSS 凭据。领取任务、读取模型、写回封面和重试仍由服务器上的 `model-thumbnail` 进程负责，见[素材缩略图](../assets/asset-thumbnails.md)。
+
+在 Web 仓库运行以下命令，只更新代码并保留现有设置。需要 Docker 和已安装的 `node_modules`。首次创建另需 `MODEL_THUMBNAIL_TOKEN_FILE`，指向至少 32 个字符的私有密钥文件。
+
+```bash
+CODE_BUCKET=spatial-memory-backups bash deploy/model-thumbnail/deploy.sh
+```
+
+修改渲染器、升级 `three` 或 `playwright-core` 后，要重新发布函数，Web 自动发布不会更新它。
+
+切换时，在 `/opt/spatial-memory/.env` 填写 `MODEL_THUMBNAIL_URL` 和 `MODEL_THUMBNAIL_TOKEN`，再在 `/opt/spatial-memory` 运行 `docker compose up -d --wait model-thumbnail`。运行中的 Web 版本须已支持这两个配置。回退时删除这两行并运行同一条命令，封面恢复由服务器容器渲染。两项只填一项时任务会失败，不会退回本机渲染。
+
+渲染失败的原因由函数随响应返回，记录在 `model-thumbnail` 容器日志中，附带函数计算的请求 ID。Chromium 必须带 `--disable-gpu-sandbox` 启动。12 月 23 日实测，不带此参数时 100 个新实例中有 74 个无法创建 WebGL，加上后 75 个新实例全部成功。
+
+### 更新 Google 登录中转
+
+用 [deploy-google-auth-relay.mjs](../../scripts/deploy-google-auth-relay.mjs) 发布，私有配置文件的字段、测试命令和故障处理见[中转说明](google-auth-relay.md)。上海服务器无法直连 Google，去掉 `GOOGLE_RELAY_URL` 不能恢复 Google 登录。需要回退时，从 Git 历史重新发布上一版函数代码。
+
+香港地域还保留改名前的 `sanlin-google-oauth-relay`，已禁止调用，仅供恢复旧版本，来历见[迁移记录](../history/spatial-memory-migration.md)。两个名称相近，清理时不要误删 `spatial-memory-google-oauth-relay`。
+
 ## 数据库迁移与备份
 
 生产数据库已在 2026-10-19 完成团队内容模型迁移。部署脚本不会自动改表。后续迁移按以下顺序执行。
@@ -208,12 +292,20 @@ aliyun eas ListServices --region cn-shanghai --ServiceName sage \
   --cli-query 'Services[].{Name:ServiceName,Status:Status,Running:RunningInstance}'
 aliyun fc GetConcurrencyConfig --region cn-hongkong --functionName spatial-memory-google-oauth-relay \
   --cli-query 'reservedConcurrency'
+aliyun fc GetFunction --region cn-shanghai --functionName spatial-memory-vps \
+  --cli-query '{Version:description,Cpu:cpu,Memory:memorySize,Timeout:timeout}'
+aliyun fc GetConcurrencyConfig --region cn-shanghai --functionName spatial-memory-vps \
+  --cli-query 'reservedConcurrency'
+aliyun fc GetTrigger --region cn-shanghai --functionName spatial-memory-vps --triggerName http \
+  --cli-query 'triggerConfig'
+aliyun fc GetFunction --region cn-shanghai --functionName spatial-memory-model-thumbnail \
+  --cli-query '{Version:description,Cpu:cpu,Memory:memorySize,Timeout:timeout}'
 aliyun ossutil api list-objects-v2 --bucket spatial-memory-backups --prefix db/ \
   --region cn-shanghai --output-format json | \
   jq '{IsTruncated,latest: ([.Contents[] | select(.Key | endswith(".dump"))] | max_by(.LastModified) | {Key,LastModified,Size})}'
 ```
 
-身份查询成功只证明凭据有效。各项服务仍需单独核验权限。本次 FC 列举触发器返回 `AccessDenied`，按已知名称查询 `authenticated-http` 成功，地址与实际访问的中转入口一致。不要将完整的函数配置或登录凭据复制进巡检记录。
+身份查询成功只证明凭据有效。各项服务仍需单独核验权限。本次 FC 列举触发器返回 `AccessDenied`，按已知名称查询 `authenticated-http` 成功，地址与实际访问的中转入口一致。定位函数的 `Version` 末尾是 `ai-location` 的提交号，封面函数的是 Web 仓库的提交号。定位函数的 `triggerConfig` 应包含 `"disableURLInternet":true`。`GetFunction` 的完整输出含有密钥，查询时保留 `--cli-query`。不要将完整的函数配置或登录凭据复制进巡检记录。
 
 ### 主机和公网入口
 
@@ -221,14 +313,16 @@ aliyun ossutil api list-objects-v2 --bucket spatial-memory-backups --prefix db/ 
 
 ```bash
 ssh root@139.196.189.102 'cd /opt/spatial-memory && docker compose ps'
+ssh root@139.196.189.102 'cd /opt/spatial-memory-vps && docker compose --env-file vps.env ps'
 ssh root@139.196.189.102 'docker inspect -f "{{.Name}} {{.Image}} {{.RestartCount}}" spatial-memory-app-1 spatial-memory-model-thumbnail-1'
 ssh root@139.196.189.102 'systemctl show sage-fallback --property=ActiveState,UnitFileState'
 ssh root@139.196.189.102 'tail -n 10 /var/log/spatial-memory-backup.log'
 curl --head https://www.spatialmemory.online/
 curl --head https://db.spatialmemory.online/misc/ping
 curl --head https://www.spatialmemory.online/_sage/readyz
+curl --head https://spatialmory-vps-xrmyaqatrf.cn-shanghai.fcapp.run/health
 ```
 
-pgAdmin 关闭时返回 503，旧网关路径返回 410。首页成功不覆盖短信、识别或手机 AR 全链路。更新域名、端口、Compose、备份策略或小程序发布状态时，同步更新相应条目与核对日期。
+pgAdmin 关闭时返回 503，旧网关路径返回 410，定位函数的公网地址返回 403。首页成功不覆盖短信、Google 登录、识别、空间定位或手机 AR 全链路。更新域名、端口、Compose、函数、备份策略或小程序发布状态时，同步更新相应条目与核对日期。
 
 服务职责以本文和部署配置为准。数据库升级与恢复统一查阅 [迁移手册](content-model-migration-runbook.md)。上文运行状态仅代表文首标注的核对日期。

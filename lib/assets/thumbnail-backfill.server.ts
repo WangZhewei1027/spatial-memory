@@ -7,7 +7,7 @@ import { audit, contentTransaction, type Executor } from "@/lib/content-model/tx
 import { logError } from "@/lib/log-error";
 import { getObject, headObject } from "@/lib/storage/oss";
 import { lockObjectKeys, releaseObjectsIfUnreferenced } from "@/lib/storage/retention.server";
-import { generateModelThumbnail } from "@/lib/upload/model-thumbnail.server";
+import { createModelThumbnail } from "@/lib/upload/model-thumbnail-remote.server";
 import { generateVideoThumbnail } from "@/lib/upload/media-processing.server";
 import { getUploadSourceLimitBytes } from "@/lib/upload/policy";
 import { loadCommitReceipts, markReceiptsConsumed } from "@/lib/upload/receipts.server";
@@ -188,7 +188,7 @@ export async function backfillAssetThumbnail(candidate: ThumbnailBackfillCandida
   const buffer = await getObject(candidate.storageKey);
   if (buffer.length !== object.size || buffer.length > limit) throw new Error("Primary object changed while reading");
   const thumbnail = candidate.type === "model"
-    ? await generateModelThumbnail(buffer)
+    ? await createModelThumbnail(buffer)
     : await generateVideoThumbnail(new File([new Uint8Array(buffer)], "source-video", { type: candidate.mimeType ?? "video/mp4" }));
   const extension = candidate.type === "model" ? "png" : "jpg";
   const uploaded = await storeUploadMedia({ buffer: thumbnail, fileName: `${candidate.id}.thumbnail.${extension}`,
