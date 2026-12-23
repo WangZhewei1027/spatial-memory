@@ -26,7 +26,7 @@ node scripts/deploy-google-auth-relay.mjs /absolute/private/config.json
 ```
 
 脚本将函数目录打包，创建或更新目标函数、HTTP 触发器及并发上限。部署身份只应获准操作这一函数；它与网站现有 RAM 用户分开，完成临时部署后撤销凭据。
-FC 源码变更需要运行此脚本，Web 的 GitHub Actions 不会自动发布 FC。
+FC 源码变更需要运行此脚本，发布 Web 不会更新 FC。
 修改调用密钥时，需要同时更新函数与网站配置并重建应用容器；只更新一端会导致 Google 登录失败。
 
 ## 验证与故障处理

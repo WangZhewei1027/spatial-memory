@@ -1,7 +1,7 @@
 # Spatial Memory production stack. Resource migration is documented in
 # docs/history/spatial-memory-migration.md; do not change names on an existing stack.
-# Deployed by
-# scripts/deploy.sh, which copies this file, Caddyfile and the .env file.
+# Released by
+# scripts/deploy.sh, which copies this file and Caddyfile. The .env file stays on the server.
 #
 #   caddy  — TLS termination (Let's Encrypt) and reverse proxy
 #   app    — Next.js standalone server (image built locally, loaded over SSH)

@@ -122,7 +122,7 @@ UI 改动按 [设计系统](docs/ui/design-system.md) 检查受影响页面。�
 
 ## CI 与发布
 
-保留现有工作流文件和 job ID；`ui-quality.yml` 的显示名称为 Engineering quality。PR 自动运行 `validate`（`npm run check`）与 `database-migrations`；主分支部署复用同一工作流，二者通过后才进入部署。
+保留现有工作流文件和 job ID；`ui-quality.yml` 的显示名称为 Engineering quality。PR 和推送 `main` 都会自动运行 `validate`（`npm run check`）与 `database-migrations`。推送不会上线；发布运行 `npm run deploy`，它在本机构建，等二者通过后才传输和切换。
 
 这是仓库内的检查配置；GitHub 分支保护是否将检查设为必需项，由仓库设置决定。生产迁移、发布和外部服务操作按 [部署说明](docs/ops/production-deployment.md) 执行。
 

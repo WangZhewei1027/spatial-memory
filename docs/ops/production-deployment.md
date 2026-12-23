@@ -1,12 +1,12 @@
 # 线上部署与服务说明
 
-[生产网站](https://www.spatialmemory.online/)和小程序 API 共用上海一台 **2 核 2 GiB** 轻量应用服务器。Caddy、Next.js、PostgreSQL 和模型缩略图工作进程常驻。pgAdmin 按需启动，SAGE 网关已退役。手机空间定位和 Google 登录中转不在这台服务器上，分别运行在[阿里云函数计算](#函数计算)的函数中。模型封面的渲染函数已建好，网站尚未切换过去。
+[生产网站](https://www.spatialmemory.online/)和小程序 API 共用上海一台 **2 核 2 GiB** 轻量应用服务器。Caddy、Next.js、PostgreSQL 和模型缩略图工作进程常驻。pgAdmin 按需启动，SAGE 网关已退役。手机空间定位和 Google 登录中转不在这台服务器上，运行在[阿里云函数计算](#函数计算)的函数中，模型封面也由函数渲染。
 
 **2026-12-23 16:24（北京时间）巡检**。生产 Web 与缩略图进程均运行 [`59b9eb5d`](https://github.com/WangZhewei1027/spatial-memory/commit/59b9eb5daaf6929e436a6ecc24d41142c12b9bb8) 。[自动发布](https://github.com/WangZhewei1027/spatial-memory/actions/runs/51283463077)已通过，首页返回 200，两个应用容器健康、重启次数为 0。配套小程序 1.4.0 已上传微信，见[小程序发布](#小程序发布)。
 
 | 需要做什么 | 查阅 |
 | --- | --- |
-| 发布 Web、读懂 Actions 耗时、排查 OSS 传输或回退 | [Web 部署流程与原理](web-deployment.md) |
+| 发布 Web、读懂发布耗时、排查 OSS 传输或回退 | [Web 部署流程与原理](web-deployment.md) |
 | 核对容器、端口和公网响应 | [服务与资源](#服务用途与部署方式) · [只读巡检](#只读巡检与文档维护) |
 | 更新、回退或排查手机定位、模型封面渲染和 Google 登录函数 | [函数计算](#函数计算) |
 | 升级或恢复生产库 | [迁移手册](content-model-migration-runbook.md) · [备份与恢复边界](#数据库迁移与备份) |
@@ -28,7 +28,7 @@ VPS 地图桶的 ACL 为私有，抽查对象匿名读取返回 403。12 月 23 
 
 ## 部署关系图
 
-下图包含网站、数据库、存储桶和函数。实线表示业务请求或后台任务，虚线表示定时备份。发布时 GitHub Actions 和服务器还会临时使用私有桶的 `ops/deploy/` 前缀，详见[发布时序图](web-deployment.md#从提交到上线)。
+下图包含网站、数据库、存储桶和函数。实线表示业务请求或后台任务，虚线表示定时备份。发布时本机和服务器还会临时使用私有桶的 `ops/deploy/` 前缀，详见[发布时序图](web-deployment.md#从提交到上线)。
 
 ```mermaid
 flowchart TB
@@ -50,7 +50,7 @@ flowchart TB
     end
     app -->|内网，相机画面| locate
     app -->|换取令牌和公钥| relay
-    worker -->|切换后，发模型收图片| cover
+    worker -->|内网，发模型收图片| cover
     relay --> google["Google"]
     importer -->|读源包，写索引和点云| maps[("上海 OSS 地图桶")]
     locate -->|内网读索引| maps
@@ -101,10 +101,10 @@ Next.js 直接调用微信开放接口和阿里云号码认证服务。函数只
 | 阿里云号码认证服务 | 发送、校验手机号验证码 | Next.js 内的 `lib/auth/sms.ts` 调用 Dypnsapi。使用服务端 RAM 凭据，不额外部署短信进程 | 生产容器到 Dypnsapi 的 TLS 握手成功。账号的短信认证统计查询成功，12 月 14–20 日未返回明细。未发短信或验证收码 |
 | VPS 地图导入 | 校验上传的地图并生成定位索引，也是定位的备用服务 | 独立 Compose 项目 `/opt/spatial-memory-vps`，加入 Web 的内部网络，限 1 核、512 MiB，不开放端口。源码在 `ai-location/deploy/vps` | 12 月 23 日导入办公室地图（263 MB、900 张图）成功，用时 29 秒 |
 | VPS 手机定位 | 计算手机在地图中的位置 | FC 3.0 上海函数 `spatial-memory-vps`，2 vCPU、2 GiB、2 个计算线程，每个实例一次算一帧，最多 30 个实例。由 `ai-location/deploy/vps/fc/deploy.sh` 发布 | 公网入口已关闭，请求返回 403。12 月 23 日换成 2 核后，从网站容器调用 160 / 160 帧成功，每帧中位数 0.31 秒。错误密钥返回 401 |
-| 模型封面渲染 | 把模型画成 512 × 512 PNG | FC 3.0 上海函数 `spatial-memory-model-thumbnail`，2 vCPU、2 GiB，每个实例一次画一张，最多 3 个实例。由 [deploy/model-thumbnail/deploy.sh](../../deploy/model-thumbnail/deploy.sh) 发布 | 12 月 23 日已创建，网站尚未切换。用 12 个线上模型实测，与现有封面几乎逐像素一致，每张约 5 秒。公网入口已关闭，错误密钥返回 401 |
+| 模型封面渲染 | 把模型画成 512 × 512 PNG | FC 3.0 上海函数 `spatial-memory-model-thumbnail`，2 vCPU、2 GiB，每个实例一次画一张，最多 3 个实例。由 [deploy/model-thumbnail/deploy.sh](../../deploy/model-thumbnail/deploy.sh) 发布 | 12 月 23 日 20:39 网站切换到函数。在生产上传测试模型，约 11 秒后出现封面，此前由服务器渲染时为 29–35 秒。12 个线上模型的渲染结果与原封面几乎逐像素一致。公网入口已关闭，错误密钥返回 401 |
 | Google 认证中转 | Google 令牌交换、刷新与签名公钥获取 | FC 3.0 中国香港 `cn-hongkong` 函数 `spatial-memory-google-oauth-relay`，Node.js 20、128 MiB、0.05 vCPU，按需运行，最多 2 个实例。由 [独立脚本](../../scripts/deploy-google-auth-relay.mjs) 发布，配置见 [中转说明](google-auth-relay.md) | 12 月 23 日复查函数、HTTP 触发器和实例上限。上海应用容器请求 `/jwks`，无密钥返回 401，带密钥返回 200 和两把 RSA 公钥。未执行真实账号授权 |
 | 微信小程序 | 扫码入口、地图内容与 Scene 播放、手机端 AR | 兄弟项目 `spatial-memory-mini-program` 通过微信开发者工具独立编译、上传和发布。通过 `/api/miniapp/*` 访问 Web 后端 | 1.4.0 已于 12 月 23 日上传，需在微信后台设为体验版、提交审核并发布。真机 AR 未验收 |
-| GitHub Actions | 检查、构建、传输和切换 Web 版本 | [Deploy 工作流](../../.github/workflows/deploy.yml)通过 SSH 下发指令，使用私有 OSS 中转镜像差异 | 12 月 23 日自动发布成功，传输和切换耗时 1 分 54 秒，见[耗时分析](web-deployment.md#如何解读发布耗时) |
+| Web 发布 | 检查、构建、传输和切换 Web 版本 | GitHub 运行检查，开发者电脑运行 [`npm run deploy`](../../scripts/deploy.sh) 构建，经私有 OSS 中转镜像差异，由云助手切换。[GitHub 发布](../../.github/workflows/deploy.yml)保留为手动备用 | 12 月 23 日自动发布成功，传输和切换耗时 1 分 54 秒，见[耗时分析](web-deployment.md#如何解读发布耗时) |
 
 SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`。Better Auth 运行在 Next.js 内，没有单独的认证容器。当前主链路不通过 Vercel 或 Supabase。历史迁移记录不代表仍在使用那些服务。
 
@@ -117,7 +117,7 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 | 入口 | 可达范围 | 作用 |
 | --- | --- | --- |
 | TCP 80、TCP/UDP 443 | 公网 → Caddy | HTTP 跳转、HTTPS / HTTP/3 |
-| TCP 22 | 运维与 CI → 主机 SSH | 部署、只读检查、数据库隧道 |
+| TCP 22 | 运维与备用 GitHub 发布 → 主机 SSH | 备用部署、只读检查、数据库隧道 |
 | `app:3000` | Docker 内部网络 | Caddy 转发到 Next.js。未映射为主机公网端口 |
 | `pgadmin:80` | Docker 内部网络 | Caddy 转发到数据库管理页面。未映射主机端口 |
 | `db:5432` / `127.0.0.1:5432` | Docker 内部网络和主机回环 | Web、缩略图进程和按需启动的 pgAdmin 使用内部网络。外部运维通过 SSH 隧道进入 |
@@ -129,7 +129,7 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 ### 典型请求路径
 
 - 管理与扫码请求经 Caddy 转给 Next.js，后者读写 PostgreSQL。素材和 Scene 保存即生效，引用通过 ID 读取当前内容。
-- 上传模型时，Web 校验文件并写入或复用 OSS 对象，返回主回执。保存素材时写入 PostgreSQL 任务，独立进程稍后读取主文件、生成 PNG 并登记封面。配置了渲染函数时，进程把模型字节发给函数并收回 PNG，自己不启动 Chromium。上传请求无需等待渲染。
+- 上传模型时，Web 校验文件并写入或复用 OSS 对象，返回主回执。保存素材时写入 PostgreSQL 任务，独立进程稍后读取主文件、生成 PNG 并登记封面。进程把模型字节发给渲染函数并收回 PNG，自己不启动 Chromium。未配置函数时改为在容器内渲染。上传请求无需等待渲染。
 - 图片由 sharp 压缩，音视频由 FFmpeg 转码。视频仍在上传时截帧。浏览器和小程序从素材桶读取最终文件，部分网页图片经 Next.js 图片优化接口。
 - 小程序向 Next.js 请求附近的参考图，手机端完成比对，再请求关联投放。这个流程的相机图片留在手机端。
 - 进入绑定了地图的场景时，小程序把灰度相机画面和镜头参数发给 Next.js。Next.js 核对场景和地图版本后，经内网转给上海定位函数。函数从地图桶读取索引，返回手机在地图中的位置和朝向，不保存画面。
@@ -150,9 +150,9 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 
 ## Web 发布方式
 
-`main` 收到推送后，GitHub Actions 先运行质量检查，再构建 Linux 镜像并只读核对生产库。服务器从本机复用相同的 OCI 数据块，通过私有 OSS 补齐缺失部分，校验完整镜像后更新 `app` 和 `model-thumbnail`。Actions 发布保留主机 `.env`，数据库升级、小程序、VPS 地图导入容器和各个函数各自独立发布。
+推送 `main` 只触发 GitHub 检查。上线需在 Web 仓库运行 `npm run deploy`，它在本机构建 Linux 镜像，并只读核对生产库。服务器复用已有的 OCI 数据块，通过私有 OSS 补齐缺失部分，校验完整镜像后更新 `app` 和 `model-thumbnail`。发布保留主机 `.env`，数据库升级、小程序、VPS 地图导入容器和各个函数各自独立发布。
 
-[Web 部署流程与原理](web-deployment.md)说明触发方式、构建缓存、传输校验、失败回退与手工发布差异。配置入口为 [Dockerfile](../../Dockerfile)、[Compose](../../deploy/docker-compose.yml)、[Caddyfile](../../deploy/Caddyfile) 和[环境变量示例](../../deploy/env.example)。
+[Web 部署流程与原理](web-deployment.md)说明触发方式、构建缓存、传输校验、失败回退与备用的 GitHub 发布。配置入口为 [Dockerfile](../../Dockerfile)、[Compose](../../deploy/docker-compose.yml)、[Caddyfile](../../deploy/Caddyfile) 和[环境变量示例](../../deploy/env.example)。
 
 ### 小程序发布
 
@@ -166,11 +166,11 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 
 ### 错误日志的版本与堆栈还原
 
-镜像构建参数 `APP_RELEASE` 为提交号（CI 用 `github.sha`，手工脚本用镜像标签），写入每条 `error_log` 的 `context.release`。未提供时本地构建读取 Git，Docker 构建记为 `dev`。生产构建生成不带 `sourceMappingURL` 的客户端 source map，`scripts/extract-client-sourcemaps.mjs` 将其从公开的 `.next/static` 移到 `.next/client-sourcemaps`，镜像单独复制该目录。`/api/errors` 只用当前版本的 map 把浏览器堆栈还原到 `context.stack_original`。旧版本页面上报的堆栈保持原样。
+镜像构建参数 `APP_RELEASE` 为完整提交号，写入每条 `error_log` 的 `context.release`。未提供时本地构建读取 Git，Docker 构建记为 `dev`。生产构建生成不带 `sourceMappingURL` 的客户端 source map，`scripts/extract-client-sourcemaps.mjs` 将其从公开的 `.next/static` 移到 `.next/client-sourcemaps`，镜像单独复制该目录。`/api/errors` 只用当前版本的 map 把浏览器堆栈还原到 `context.stack_original`。旧版本页面上报的堆栈保持原样。
 
 ### 服务端素材缩略图
 
-生产镜像包含 FFmpeg、配套的 Chromium headless shell、本地渲染器和 Draco、Meshopt 解码器。构建时用样例 GLB 验证 Linux 软件 WebGL 能生成 512 × 512 PNG。运行时健康检查读取工作进程心跳，实际生成结果需核对任务记录和素材封面。
+封面默认由[渲染函数](#模型封面渲染)生成。生产镜像仍包含 FFmpeg、配套的 Chromium headless shell、本地渲染器和 Draco、Meshopt 解码器，供回退使用。构建时用样例 GLB 验证 Linux 软件 WebGL 能生成 512 × 512 PNG。运行时健康检查读取工作进程心跳，实际生成结果需核对任务记录和素材封面。
 
 任务保存在 `model_thumbnail_job`。可领取的任务每次处理一个，失败最多尝试 3 次，已保存的原模型仍可用。2026-11-04 的历史补图已完成 137 个模型和 5 个视频，6 条异常源文件未自动入队。失败查询和定向补图见[素材缩略图说明](../assets/asset-thumbnails.md)。
 
@@ -192,7 +192,7 @@ Google 的 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` 保存于服务器 `/opt/
 
 ## 函数计算
 
-三个函数都使用函数计算 3.0，按用量计费，没有常驻实例，由网站后端携带独立密钥调用。Actions 不会发布它们。下表核对于 2026-12-23（北京时间）。
+三个函数都使用函数计算 3.0，按用量计费，没有常驻实例，由网站后端携带独立密钥调用。发布 Web 不会更新它们。下表核对于 2026-12-23（北京时间）。
 
 | | 手机定位 | 模型封面渲染 | Google 登录中转 |
 | --- | --- | --- | --- |
@@ -243,9 +243,14 @@ VPS_BUCKET=<地图桶> CODE_BUCKET=spatial-memory-backups bash deploy/vps/fc/dep
 CODE_BUCKET=spatial-memory-backups bash deploy/model-thumbnail/deploy.sh
 ```
 
-修改渲染器、升级 `three` 或 `playwright-core` 后，要重新发布函数，Web 自动发布不会更新它。
+修改渲染器、升级 `three` 或 `playwright-core` 后，要重新发布函数，发布 Web 不会更新它。
 
-切换时，在 `/opt/spatial-memory/.env` 填写 `MODEL_THUMBNAIL_URL` 和 `MODEL_THUMBNAIL_TOKEN`，再在 `/opt/spatial-memory` 运行 `docker compose up -d --wait model-thumbnail`。运行中的 Web 版本须已支持这两个配置。回退时删除这两行并运行同一条命令，封面恢复由服务器容器渲染。两项只填一项时任务会失败，不会退回本机渲染。
+网站通过 `/opt/spatial-memory/.env` 中的 `MODEL_THUMBNAIL_URL` 和 `MODEL_THUMBNAIL_TOKEN` 调用函数。函数出问题时，备份 `.env`，删除这两行，再在 `/opt/spatial-memory` 运行 `docker compose up -d --wait model-thumbnail`，封面恢复由服务器容器渲染，网站不重启。两项只填一项时任务会失败，不会退回本机渲染。这套回退步骤尚未在生产演练。
+
+| 实测（2026-12-23，生产） | 函数渲染 | 服务器渲染 |
+| --- | ---: | ---: |
+| 上传到出现封面，极小模型 / 1.9 MB 模型 | 11.2 / 11.0 秒 | 29.2 / 34.6 秒 |
+| `model-thumbnail` 容器内存峰值 | 111 MiB | 581 MiB |
 
 渲染失败的原因由函数随响应返回，记录在 `model-thumbnail` 容器日志中，附带函数计算的请求 ID。Chromium 必须带 `--disable-gpu-sandbox` 启动。12 月 23 日实测，不带此参数时 100 个新实例中有 74 个无法创建 WebGL，加上后 75 个新实例全部成功。
 

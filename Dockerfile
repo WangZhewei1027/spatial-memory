@@ -1,5 +1,5 @@
 # Production image for the Next.js app (standalone output). Built for
-# linux/amd64 by CI (incremental OCI transfer) or scripts/deploy.sh.
+# linux/amd64 by scripts/deploy.sh, or by the manual GitHub release.
 
 FROM node:22-bookworm-slim AS deps
 WORKDIR /app

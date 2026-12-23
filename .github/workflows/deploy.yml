@@ -1,5 +1,6 @@
-# Build the production image and roll it out to the Aliyun server on every
-# push to main (after the UI quality checks pass).
+# Fallback release, started by hand from the Actions page. Normal releases build
+# on a developer machine with `npm run deploy` (scripts/deploy.sh), because
+# uploads from GitHub to Shanghai can stall.
 #
 # Ship missing OCI blobs through the private backup bucket. The server issues
 # short-lived PUT URLs over SSH. It retains its .env and all OSS credentials.
@@ -15,8 +16,6 @@
 name: Deploy
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:

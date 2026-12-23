@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nightly database backup, installed on the server by scripts/deploy.sh as
+# Nightly database backup, kept on the server by each release as
 # /opt/spatial-memory/backup.sh and run from /etc/cron.d/spatial-memory-backup.
 #
 # pg_dump (compressed custom format, inside the db container) → private OSS bucket
