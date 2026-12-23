@@ -9,7 +9,7 @@ date: 2026-10-28
 
 2026-10-28 用户进一步确认：店铺有固定地点，不能随投放地图变化。这取代首版“每次投放维护坐标与规则覆盖”的设计。活动内容中修改地点后，所有关联地图读取同一份地点；参与记录仍按投放区分来源。
 
-活动领域实现位于 `lib/activities/`，Web 和小程序采用独立活动接口。接口和权限行为以[后端契约](../workbench/team-workbench-backend-contract.md)与[小程序 API](../miniapp/miniapp-api.md)为准。
+活动领域实现位于 `lib/activities/`，每种活动自己的规则在 `lib/activities/kinds/`（见 [0005](0005-activity-kinds.md)），Web 和小程序采用独立活动接口。接口和权限行为以[后端契约](../workbench/team-workbench-backend-contract.md)与[小程序 API](../miniapp/miniapp-api.md)为准。
 
 2026-11-15 用户明确要求调整：同一活动最多关联一个地图合集，取消关联后才能关联新地图；关联状态只保留开启、暂停，新关联默认暂停。这替代上述多地图同时复用决策。取消关联使用内部 `archived` 状态保留来源和历史，不作为可选启停状态。既有多地图关联需明确选择保留地图，迁移遇到冲突会停止。
 

@@ -1,6 +1,4 @@
 import "server-only";
-import { validateForestSites } from "./forest-state.server";
-import { parseForestPoint } from "./forest-input";
 import { randomUUID } from "node:crypto";
 import { loadAssetContents, primaryResource } from "@/lib/assets/dto.server";
 import { assertOrgWritable, ensureAssetUse, loadOrgAccess, lockOrgForWrite, lockWorkspaceForWrite, requireOrgRead, requireOrgWrite, requireWorkspaceEdit, requireWorkspaceRead, type Actor, type OrgAccess } from "@/lib/content-model/access.server";
@@ -9,13 +7,14 @@ import { nameContainsPattern, optionalIdempotencyKey, optionalInt, optionalStrin
 import { audit, claimIdempotency, contentTransaction, lockKeys, recordIdempotency, requestHash, toIsoRequired, type Executor, type Trx } from "@/lib/content-model/tx.server";
 import { db, sql } from "@/lib/db";
 import type { LibraryListQuery } from "@/lib/content-model/contracts";
-import type { ActivityDto, ActivityLocation, ActivityPlacementDto, ActivityRecordDto, ActivityType } from "./contracts";
+import type { ActivityDto, ActivityPlacementDto, ActivityRecordDto, ActivityType } from "./contracts";
+import { locationOf, locationSql } from "./geometry.server";
 import { effectiveConfig, parseActivityArea, parseActivityConfig, parsePoints } from "./input";
+import { ACTIVITY_TYPES, activityKind } from "./kinds";
+import { NO_KIND_POINT_COLUMNS, RECORD_KINDS, serverKind } from "./kinds/server";
 
-export const locationSql = (point: ActivityLocation | null) => point ? sql<string>`ST_SetSRID(ST_MakePoint(${point.longitude}::float8, ${point.latitude}::float8), 4326)` : null;
-export const locationOf = (row: { longitude: number | null; latitude: number | null }): ActivityLocation | null =>
-  row.longitude === null || row.latitude === null ? null : { longitude: row.longitude, latitude: row.latitude };
-const typeOf = (value: string): ActivityType => requireEnum(value, "activity.type", ["shop_checkin", "danmaku", "forest"]);
+export { locationOf, locationSql } from "./geometry.server";
+const typeOf = (value: string): ActivityType => requireEnum(value, "activity.type", ACTIVITY_TYPES);
 
 export async function activityAccess(exec: Executor, actor: Actor, id: string) {
   const activity = await exec.selectFrom("activity").selectAll().where("id", "=", id).executeTakeFirst();
@@ -37,6 +36,7 @@ async function activityDto(exec: Executor, id: string, access: OrgAccess): Promi
     .where("activity_id", "=", id).orderBy("ordinal").orderBy("id").execute();
   const contents = await loadAssetContents(exec, points.flatMap((point) => [point.image_asset_id, point.reward_asset_id].filter((v): v is string => !!v)));
   const image = (assetId: string | null) => assetId ? primaryResource(contents.get(assetId))?.url ?? null : null;
+  const server = serverKind(typeOf(row.type));
   return {
     id: row.id, organization_id: row.organization_id, type: typeOf(row.type), name: row.name, description: row.description,
     config: effectiveConfig(typeOf(row.type), row.config), state: requireEnum(row.state, "state", ["active", "archived"]),
@@ -45,7 +45,7 @@ async function activityDto(exec: Executor, id: string, access: OrgAccess): Promi
     capabilities: { can_read: access.canRead, can_edit: access.canWrite && !access.org.archived_at },
     points: points.map((point) => ({ id: point.id, activity_id: id, name: point.name, description: point.description, ordinal: point.ordinal,
       image_asset_id: point.image_asset_id, reward_asset_id: point.reward_asset_id, image_url: image(point.image_asset_id), reward_url: image(point.reward_asset_id),
-      ...(point.forest ? { forest: parseForestPoint(point.forest) } : {}),
+      ...server.pointFields?.(point),
       location: locationOf(point), state: requireEnum(point.state, "point.state", ["active", "archived"]) })),
   };
 }
@@ -101,15 +101,13 @@ export async function createActivity(actor: Actor, organizationId: string, value
 
 async function savePoints(trx: Trx, actor: Actor, activityId: string, access: OrgAccess, type: ActivityType, value: unknown): Promise<void> {
   const points = parsePoints(value, type);
+  const server = serverKind(type);
   const previous = await trx.selectFrom("activity_point").selectAll().where("activity_id", "=", activityId).execute();
   const prior = new Map(previous.map((p) => [p.id, p]));
   for (const point of points) {
     if (point.id && !prior.has(point.id)) throw invalid("点位不属于该活动");
     const old = point.id ? prior.get(point.id) : undefined;
-    const starter = point.forest?.starter;
-    if (starter && starter.species !== "memory" && (!old?.forest || parseForestPoint(old.forest).starter?.species !== starter.species)) {
-      throw invalid("只能预置记忆树");
-    }
+    server.checkPoint?.(point, old);
     for (const [id, oldId] of [[point.imageAssetId, old?.image_asset_id], [point.rewardAssetId, old?.reward_asset_id]]) {
       if (!id) continue;
       const asset = await ensureAssetUse(trx, actor, id, access, { existingReference: oldId === id });
@@ -120,12 +118,9 @@ async function savePoints(trx: Trx, actor: Actor, activityId: string, access: Or
   const omitted = previous.filter((p) => !retained.has(p.id)).map((p) => p.id);
   if (omitted.length) await trx.updateTable("activity_point").set({ state: "archived", updated_at: new Date() }).where("id", "in", omitted).execute();
   for (const point of points) {
-    // Editing a starter keeps its discussion. Removing and planting again starts a new one.
     const old = point.id ? prior.get(point.id) : undefined;
     const values = {
-      forest: point.forest ? JSON.stringify(point.forest) : null,
-      starter_id: point.forest?.starter ? old?.starter_id ?? randomUUID() : null,
-      starter_planted_at: point.forest?.starter ? old?.starter_planted_at ?? new Date() : null,
+      ...NO_KIND_POINT_COLUMNS, ...server.pointColumns?.(point, old),
       name: point.name, description: point.description ?? null, ordinal: point.ordinal ?? 0, image_asset_id: point.imageAssetId ?? null,
       reward_asset_id: point.rewardAssetId ?? null, ...(point.location === undefined ? {} : { location: locationSql(point.location) }),
       state: point.state ?? "active", updated_at: new Date() };
@@ -153,13 +148,14 @@ export async function updateActivity(actor: Actor, id: string, value: unknown): 
     if (locked.state === "archived" && state !== "active") throw archived("请先恢复活动再编辑");
     const type = typeOf(locked.type);
     const area = parseActivityArea(body, { location: locationOf(locked), radius_meters: locked.radius_meters });
+    const kind = activityKind(type);
     if (body.points !== undefined) {
-      if (type === "danmaku") throw invalid("弹幕活动不包含打卡点");
+      if (!kind.points) throw invalid(kind.noPoints ?? "该活动不包含点位");
       await savePoints(trx, actor, id, access, type, body.points);
     }
-    if (type === "forest") await validateForestSites(trx, id, area);
+    await serverKind(type).validate?.(trx, id, area);
     const config = body.config !== undefined ? effectiveConfig(type, parseActivityConfig(body.config, type))
-      : type === "forest" ? effectiveConfig(type, locked.config) : null;
+      : kind.normaliseOnSave ? effectiveConfig(type, locked.config) : null;
     await trx.updateTable("activity").set({
       ...(body.name === undefined ? {} : { name: requireString(body.name, "name") }),
       ...(body.description === undefined ? {} : { description: optionalString(body.description, "description", { max: 5000 }) }),
@@ -268,7 +264,7 @@ function recordQuery(exec: Executor) {
 type RecordRow = Awaited<ReturnType<ReturnType<typeof recordQuery>["executeTakeFirstOrThrow"]>>;
 function recordDto(row: RecordRow, canEdit: boolean): ActivityRecordDto {
   return { id: row.id, activity_id: row.activity_id, placement_id: row.placement_id, point_id: row.point_id, participant_id: row.participant_id,
-    kind: requireEnum(row.kind, "kind", ["danmaku", "checkin"]), content: row.content, status: requireEnum(row.status, "status", ["visible", "hidden"]),
+    kind: requireEnum(row.kind, "kind", RECORD_KINDS), content: row.content, status: requireEnum(row.status, "status", ["visible", "hidden"]),
     location: locationOf(row), created_at: toIsoRequired(row.created_at), lock_version: row.lock_version, capabilities: { can_read: true, can_edit: canEdit } };
 }
 export async function listActivityRecords(actor: Actor, activityId: string, options: { placementId?: string; limit: number; offset: number }) {

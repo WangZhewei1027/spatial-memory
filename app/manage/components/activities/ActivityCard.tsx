@@ -1,21 +1,20 @@
 "use client";
 
 import Image from "next/image";
-import { MapPin, MessageSquare, Trees } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ActivityDto } from "@/lib/activities/contracts";
 import { CrossOrganizationDuplicateButton } from "../CrossOrganizationDuplicate";
 import { ContentStatusBadge } from "../../content/ContentStatusBadge";
 import { LibraryCard } from "../../content/LibraryCard";
 import { useContentFormat } from "../../content/useContentFormat";
+import { activityKindEditor } from "./kinds";
 
 export function ActivityCard({ activity, href }: { activity: ActivityDto; href: string }) {
   const { t } = useTranslation();
   const format = useContentFormat();
-  const Icon = activity.type === "shop_checkin" ? MapPin : activity?.type === "forest" ? Trees : MessageSquare;
-  const cover = activity.type === "shop_checkin"
-    ? activity.points.find(point => point.state === "active" && point.image_url)?.image_url
-    : null;
+  const Icon = activityKindEditor(activity.type).icon;
+  // The first picture among the activity's points, for the kinds whose points carry one.
+  const cover = activity.points.find(point => point.state === "active" && point.image_url)?.image_url;
   return (
     <LibraryCard
       name={activity.name}

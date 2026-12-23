@@ -57,7 +57,7 @@ Asset 文件取当前 `asset_resource`，Scene 取当前 `scene.document` 并解
 
 ## 活动与普通内容
 
-新版客户端以 `supports_forest=1` 获取林路投放。未声明支持的客户端继续只接收打卡和弹幕。`forest` 点位的 `forest` 字段包含区域、容量、限制半径及可选预置树。林路写入使用 `POST /forest`，`/activity-records` 不接受林路写入。
+新版客户端以 `supports_forest=1` 获取林路投放。未声明支持的客户端继续只接收打卡和弹幕。从跳过未知活动类型的版本起，客户端还带 `skips_unknown_types=1`；以后新增的活动只返回给带这个标记的客户端（见 [ADR 0005](../adr/0005-activity-kinds.md)）。`forest` 点位的 `forest` 字段包含区域、容量、限制半径及可选预置树。林路写入使用 `POST /forest`，`/activity-records` 不接受林路写入。
 
 - `plant` 在 AR 平面上直接种下独立的记忆树，无需预设点位或审核，不接受 `title` 或 `hook`。省略 `point_id` 时，`ar_offset: {east, north}` 为相对手机定位的水平偏移（米）。回访从快照中读取 `trees[].location`，`point_id` 使用独立树自身的 ID。旧点位树的偏移仍相对于活动点位。
 - `leaf` 除通用字段外只接受 `tree_id` 和 `content`。留言为非空单行纯文本，限定参与范围时需附通用定位字段。旧版的分枝、回答、附件、定时信和养料标记仅保留历史读取。各操作的字段、权限及发布顺序见[林路参与协议](../workbench/forest.md)。

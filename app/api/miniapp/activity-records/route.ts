@@ -1,4 +1,5 @@
-import { parseSubmission, publicDanmaku, submitActivityRecord } from "@/lib/activities/runtime.server";
+import { publicDanmaku } from "@/lib/activities/kinds/danmaku.server";
+import { parseSubmission, submitActivityRecord } from "@/lib/activities/runtime.server";
 import { activityFailure } from "@/lib/activities/http.server";
 import { allowRequest } from "@/lib/miniapp/rate-limit";
 import { clientIp, finiteNumber, json, readJson, requireUuid } from "@/lib/miniapp/request";

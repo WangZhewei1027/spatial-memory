@@ -33,17 +33,19 @@ export async function testForestMini(team: string, workspace: string, placement:
     },
   };
   const require = createRequire(import.meta.url);
-  const root = resolve("../spatial-memory-mini-program/miniprogram/utils");
+  const root = resolve("../spatial-memory-mini-program/miniprogram");
   Object.assign(globalThis, { wx });
   try {
-    const backend = require(root + "/backend.ts");
-    const activities = require(root + "/activity-state.ts");
-    const forest = require(root + "/forest-state.ts");
-    const { forestOffset } = require(root + "/forest-location.ts");
-    const response = await backend.fetchActivities(workspace, team);
-    const [activity] = activities.parseActivityPlacements(response.data);
+    // The mini program keeps each kind of activity in its own directory; discovery is the one caller of the list.
+    const activities = require(root + "/utils/activity-state.ts");
+    const { requestActivities } = require(root + "/activities/discovery.ts");
+    const backend = require(root + "/activities/forest/api.ts");
+    const { forestParticipantId } = require(root + "/activities/forest/participant.ts");
+    const forest = require(root + "/activities/forest/state.ts");
+    const { forestOffset } = require(root + "/activities/forest/location.ts");
+    const [activity] = await requestActivities(team, workspace);
     assert.equal(activity.id, placement);
-    const participant_id = await activities.forestParticipantId();
+    const participant_id = await forestParticipantId();
     assert.notEqual(participant_id, activities.activityParticipantId());
     const reply = await backend.submitForestAction({ action: "leaf", participant_id, tree_id: starter, placement_id: placement,
       content: "跨端回声", idempotency_key: activities.activityRequestKey() });

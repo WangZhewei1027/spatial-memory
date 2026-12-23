@@ -303,6 +303,7 @@ export const SERVER_MESSAGES_EN: Record<string, string> = {
   "点位不属于该活动": "This point belongs to another activity",
   "打卡点图片与奖励图必须使用图片素材": "Check-in photos and rewards must be image assets",
   "弹幕活动不包含打卡点": "Live comment activities have no check-in points",
+  "该活动不包含点位": "This kind of activity has no points",
   "活动范围需要同时设置中心位置和半径；整地图活动请同时留空": "Set both a center and a radius, or leave both empty to cover the whole map",
   "points 必须是最多 500 项的数组": "An activity can have up to 500 points",
   "打卡点 ID 不能重复": "Two points share the same ID",

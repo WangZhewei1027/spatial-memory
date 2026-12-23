@@ -15,7 +15,8 @@ async function main() {
   const { loadActor } = await import("../lib/content-model/access.server");
   const { ContentError } = await import("../lib/content-model/errors");
   const service = await import("../lib/activities/service.server");
-  const runtime = await import("../lib/activities/runtime.server");
+  // The shared record endpoint, plus the two kinds' own public reads.
+  const runtime = { ...await import("../lib/activities/runtime.server"), ...await import("../lib/activities/kinds/danmaku.server"), ...await import("../lib/activities/kinds/shop-checkin.server") };
   const assets = await import("../lib/assets/service.server");
   const ordinary = await import("../lib/placements/runtime.server");
   const retention = await import("../lib/storage/retention.server");

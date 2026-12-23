@@ -1,4 +1,5 @@
-import { activityProgress, parseParticipant } from "@/lib/activities/runtime.server";
+import { activityProgress } from "@/lib/activities/kinds/shop-checkin.server";
+import { parseParticipant } from "@/lib/activities/public.server";
 import { activityFailure } from "@/lib/activities/http.server";
 import { json, requireUuid } from "@/lib/miniapp/request";
 export async function GET(request: Request) {

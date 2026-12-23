@@ -18,15 +18,15 @@ test("location and point parsers reject partial, duplicate and malformed input",
   assert.equal(parseLocation(null), null);
   assert.throws(() => parseLocation({ longitude: 121 }));
   assert.throws(() => parseLocation({ longitude: 181, latitude: 20 }));
-  assert.throws(() => parsePoints([{ name: "point", imageAssetId: "arbitrary" }]));
+  assert.throws(() => parsePoints([{ name: "point", imageAssetId: "arbitrary" }], "shop_checkin"));
   const id = "11111111-1111-4111-8111-111111111111";
-  assert.throws(() => parsePoints([{ id, name: "one" }, { id, name: "two" }]));
-  assert.throws(() => parsePoints([{ id, name: "point", enabled: false }]));
-  assert.throws(() => parsePoints([{ id, name: "point", location: { longitude: 121 } }]));
-  assert.deepEqual(parsePoints([{ name: "Point" }])[0], { name: "Point", description: null, ordinal: 0, imageAssetId: null, rewardAssetId: null, state: "active" });
-  assert.equal(parsePoints([{ name: "Point", location: null }])[0].location, null);
+  assert.throws(() => parsePoints([{ id, name: "one" }, { id, name: "two" }], "shop_checkin"));
+  assert.throws(() => parsePoints([{ id, name: "point", enabled: false }], "shop_checkin"));
+  assert.throws(() => parsePoints([{ id, name: "point", location: { longitude: 121 } }], "shop_checkin"));
+  assert.deepEqual(parsePoints([{ name: "Point" }], "shop_checkin")[0], { name: "Point", description: null, ordinal: 0, imageAssetId: null, rewardAssetId: null, state: "active" });
+  assert.equal(parsePoints([{ name: "Point", location: null }], "shop_checkin")[0].location, null);
   const location = { longitude: 121.5, latitude: 31.2 };
-  assert.deepEqual(parsePoints([{ name: "Point", location }])[0].location, location);
+  assert.deepEqual(parsePoints([{ name: "Point", location }], "shop_checkin")[0].location, location);
 });
 test("activity area keeps omitted coordinates and validates a complete shared scope", () => {
   const location = { longitude: 121.5, latitude: 31.2 };
@@ -78,7 +78,7 @@ test("forest settings, legacy ceremony windows and site definitions are type-spe
   }
   const point = { name: "树下", location: { latitude: 31, longitude: 121 }, forest: { zone: "plant" } };
   assert.equal(parsePoints([point], "forest")[0].forest?.capacity, 5);
-  assert.throws(() => parsePoints([point]));
+  assert.throws(() => parsePoints([point], "shop_checkin"));
   assert.throws(() => parsePoints([{ ...point, location: null }], "forest"));
   for (const forest of [{}, { zone: "unsafe" }, { zone: "plant", capacity: 51 }, { zone: "forbid", radiusMeters: 0 },
     { zone: "observe", starter: { title: "记忆", species: "memory" } }, { zone: "plant", starter: { title: "提问", species: "question" } }]) {

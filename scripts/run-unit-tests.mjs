@@ -10,6 +10,7 @@ const tests = [
   "test-upload-http-server.mjs",
   "test-activity-presentation.ts",
   "test-activity-input.ts",
+  "test-activity-kinds.ts",
   "test-content-model-contracts.ts",
   "test-content-model-resource-presentation.ts",
   "test-content-model-url-resources.ts",

@@ -5,7 +5,9 @@ import ts from "typescript";
 const CHINESE = /[\u4e00-\u9fff]/;
 /** Only the Chinese-only mini program calls these. */
 const MINI_PROGRAM = [
-  "app/api/miniapp/", "lib/miniapp/", "lib/activities/runtime.server.ts", "lib/activities/forest.server.ts",
+  "app/api/miniapp/", "lib/miniapp/", "lib/activities/runtime.server.ts", "lib/activities/public.server.ts",
+  // The records visitors send and the public reads of each kind of activity.
+  "lib/activities/kinds/danmaku.server.ts", "lib/activities/kinds/shop-checkin.server.ts", "lib/activities/forest.server.ts",
   "lib/activities/forest-state.server.ts", "lib/placements/runtime.server.ts", "lib/vps/localize.server.ts", "lib/anchor/recognition.server.ts",
 ];
 /** Log-only calls never reach a reader's screen. */

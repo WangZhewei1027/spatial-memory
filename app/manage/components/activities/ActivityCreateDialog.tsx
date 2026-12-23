@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { activityApi } from "../../lib/activity-api";
 import { ActivityFailure } from "./ActivityFeedback";
+import { activityKindEditors } from "./kinds";
 
 /** The map entry uses the same form, creating its initial association atomically. */
 export function ActivityCreateDialog({ organizationId, workspaceId, onCreated, children }: {
@@ -22,7 +23,7 @@ export function ActivityCreateDialog({ organizationId, workspaceId, onCreated, c
   const nameId = useId(), typeId = useId();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
-  const [type, setType] = useState<ActivityType>("shop_checkin");
+  const [type, setType] = useState<ActivityType>(() => activityKindEditors()[0].type);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const intent = useRef<string | null>(null);
@@ -57,9 +58,7 @@ export function ActivityCreateDialog({ organizationId, workspaceId, onCreated, c
               <Select value={type} disabled={pending} onValueChange={value => { setType(value as ActivityType); intent.current = null; }}>
                 <SelectTrigger id={typeId} className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent position="item-aligned">
-                  <SelectItem value="shop_checkin">{t("activities.types.shop_checkin")}</SelectItem>
-                  <SelectItem value="forest">{t("activities.types.forest")}</SelectItem>
-                  <SelectItem value="danmaku">{t("activities.types.danmaku")}</SelectItem>
+                  {activityKindEditors().map(kind => <SelectItem key={kind.type} value={kind.type}>{t(`activities.types.${kind.type}`)}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

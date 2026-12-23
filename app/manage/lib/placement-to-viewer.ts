@@ -10,6 +10,7 @@
  * identities travel alongside for the React side only.
  */
 import type { ActivityDto, ActivityPlacementDto } from "@/lib/activities/contracts";
+import { activityKind } from "@/lib/activities/kinds";
 import type { PlacementAssetContentDto, PlacementContentDto, PlacementDto } from "@/lib/content-model/contracts";
 import { ALL_WORKSPACES_ID } from "../constants";
 
@@ -155,7 +156,9 @@ export function toActivityViewerItems(placements: readonly ActivityPlacementDto[
   return placements.filter((placement) => placement.status !== "archived").flatMap((placement) => {
     const activity = definitions.get(placement.activity_id);
     if (!activity || activity.state !== "active") return [];
-    const points = activity.type === "shop_checkin" || (activity.type === "forest" && activity.points.some(point => point.state === "active"))
+    // A kind with points is marked at its points; one whose points are optional falls back to its centre until it has one.
+    const rules = activityKind(activity.type).points;
+    const points = rules && (!rules.optional || activity.points.some(point => point.state === "active"))
       ? activity.points.filter((point) => point.state === "active").map((point) => ({ id: `${placement.id}:${point.id}`, name: `${activity.name} · ${point.name}`, location: point.location }))
       : [{ id: placement.id, name: activity.name, location: activity.location }];
     return points.flatMap((point) => point.location ? [{
