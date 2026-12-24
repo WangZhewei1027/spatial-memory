@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, Clapperboard, MapPinned, ScanLine, Settings2, Sparkles } from "lucide-react";
+import { Boxes, Clapperboard, LocateFixed, MapPinned, ScanLine, Settings2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { teamHref } from "../lib/content-context";
 import { useIntegrationText, type IntegrationTexts } from "../lib/integration-text";
@@ -12,6 +12,7 @@ export const NAV_TEXTS: IntegrationTexts = {
   "contentModel.integration.nav.assets": ["基础素材", "Assets"],
   "contentModel.integration.nav.anchors": ["识别目标", "Recognition targets"],
   "contentModel.integration.nav.scenes": ["场景", "Scenes"],
+  "contentModel.integration.nav.vps": ["定位地图", "VPS maps"],
   "contentModel.integration.nav.collections": ["地图合集", "Map collections"],
   "contentModel.integration.nav.settings": ["团队设置", "Team settings"],
 };
@@ -21,6 +22,7 @@ const ITEMS = [
   { href: "/manage/activities", key: "activities", icon: Sparkles, active: (path: string) => path === "/manage/activities" || path.startsWith("/manage/activities/") },
   { href: "/manage/anchors", key: "anchors", icon: ScanLine, active: (path: string) => path === "/manage/anchors" || path.startsWith("/manage/anchors/") },
   { href: "/manage/scenes", key: "scenes", icon: Clapperboard, active: (path: string) => path === "/manage/scenes" || path.startsWith("/manage/scenes/") },
+  { href: "/manage/vps", key: "vps", icon: LocateFixed, active: (path: string) => path === "/manage/vps" || path.startsWith("/manage/vps/") },
   { href: "/manage/assets", key: "assets", icon: Boxes, active: (path: string) => path === "/manage" || path === "/manage/assets" || path.startsWith("/manage/assets/") },
   { href: "/admin", key: "settings", icon: Settings2, active: (path: string) => path === "/admin" || path.startsWith("/admin/") },
 ] as const;

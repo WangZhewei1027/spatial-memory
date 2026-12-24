@@ -2,10 +2,11 @@
 import { useEffect, useState } from "react";
 import type { VpsMapSummary } from "@/lib/vps/contracts";
 import { contentRequest } from "../../lib/content-api";
+import { vpsMapsPath } from "../../lib/vps-api";
 import { decodeVpsCloud, type VpsCloud } from "./three-editor/vps-cloud";
 import { densePreviewCount, readDenseVpsCloud } from "./three-editor/dense-vps-cloud";
 
-export const vpsMapsPath = (org: string) => `/api/organizations/${encodeURIComponent(org)}/vps-maps`;
+export { vpsMapsPath };
 const messageOf = (cause: unknown) => cause instanceof Error ? cause.message : String(cause);
 
 export function useSceneVpsMaps(organizationId: string | null, selectedId: string | null, open: boolean, canPreview: boolean) {
@@ -51,6 +52,5 @@ export function useSceneVpsMaps(organizationId: string | null, selectedId: strin
   return {
     catalog, selected, cloud: current?.cloud ?? null, error: catalogError || current?.error || (catalog && selectedId && !selected ? "VPS_MAP_UNAVAILABLE" : ""),
     retry: () => setRevision(n => n + 1),
-    imported: (item: VpsMapSummary) => setCatalog(items => [item, ...(items ?? []).filter(v => v.id !== item.id)]),
   };
 }

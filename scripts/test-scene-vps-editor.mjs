@@ -1,4 +1,4 @@
-// Against a local Next server. All team, upload and signed preview traffic is intercepted.
+// Against a local Next server. All team and signed preview traffic is intercepted.
 import assert from 'node:assert/strict';
 import { Matrix4, Vector3 } from 'three';
 import { chromium } from 'playwright-core';
@@ -39,7 +39,7 @@ try {
       };
     });
     const txt = (en, zh) => language === 'zh' ? zh : en;
-    let uploads = 0, completes = 0, previews = 0, version = depth ? next.id : viewer ? first.id : null;
+    let previews = 0, version = depth ? next.id : viewer ? first.id : null;
     let lock = 1;
     const sceneDetail = () => ({id:scene, organization_id:org, name:'Test', lock_version:lock, state:'active', capabilities:{can_edit:!viewer, can_read:true}, referenced_resources:depth?.resources ?? [], document:depth?.document ?? document, vps_map_version_id:version});
     await context.addCookies([{name:'better-auth.session_token',value:'fixture',url:origin},{name:'language',value:language,url:origin}]);
@@ -58,21 +58,8 @@ try {
         data = sceneDetail();
       }
       if (path === base) {
-        if (req.method() === 'POST') {
-          assert.equal(Object.hasOwn(req.postDataJSON(), 'mapId'),false);
-          assert.equal(req.postDataJSON().name,first.name);
-          assert.deepEqual(req.postDataJSON().calibration,calibration);
-          data = {id:next.id,uploadUrl:origin+'/api/signed-put',uploadHeaders:{'Content-Type':'application/zip','x-oss-forbid-overwrite':'true'}};
-        } else data = depth || completes > 1 ? [next,first] : [first];
-      }
-      if (path === '/api/signed-put') {
-        uploads++; assert.equal(req.method(),'PUT'); assert.equal(req.headers()['x-oss-forbid-overwrite'],'true');
-        return route.fulfill({status:200,body:''});
-      }
-      if (path === base+'/'+next.id+'/complete') {
-        completes++;
-        if (completes === 1) return route.fulfill({status:503,json:{error:'Temporary failure'}});
-        data = next;
+        assert.equal(req.method(),'GET','the scene editor only chooses among finished maps');
+        data = [next,first];
       }
       if (path.endsWith('/preview')) {
         previews++;
@@ -105,43 +92,18 @@ try {
     await button.click();
     const select = page.getByRole('combobox',{name:txt('Map for this scene','场景绑定的地图')});
     await select.locator('option[value="aaa"]').waitFor({state:'attached'});
+    const manage = page.getByRole('dialog').getByRole('link',{name:txt('Manage VPS maps','管理定位地图')});
+    assert.equal(await manage.getAttribute('href'),`/manage/vps?organizationId=${org}`);
+    assert.equal(await page.getByRole('dialog').locator('input[type=file]').count(),0,'maps are uploaded on their own page');
+    assert.equal(await page.getByRole('button',{name:/ZIP/}).count(),0);
     if (viewer) {
       assert.ok(await select.isDisabled());
-      assert.equal(await page.getByRole('button',{name:'Upload map ZIP'}).count(),0);
       assert.equal(previews,0);
     } else {
       await select.selectOption(first.id);
-      const uploadMap = page.getByRole('button',{name:txt('Upload map ZIP','上传地图 ZIP')});
-      await uploadMap.click();
-      await page.getByRole('button',{name:txt('Back','返回'),exact:true}).click();
-      assert.equal(await select.inputValue(),first.id);
-      assert.ok(await uploadMap.evaluate(button => button === document.activeElement));
-      await uploadMap.click();
-      const axes = page.locator('details').filter({has: page.locator('summary').filter({hasText:txt('Origin and axes','原点与坐标轴')})});
-      assert.equal(await axes.evaluate(panel => panel.open),false);
-      await axes.locator('summary').click();
-      assert.equal(await page.getByRole('spinbutton',{name:txt('Up direction Y','向上方向 Y')}).inputValue(),'1');
-      const submit = page.getByRole('button',{name:txt('Import and select','导入并选择')});
-      const footer = await submit.boundingBox();
-      assert.ok(footer && footer.y >= 0 && footer.y + footer.height <= page.viewportSize().height);
-      await axes.locator('summary').click();
-      assert.equal(await page.getByRole('dialog').getByRole('checkbox').count(),0);
-      const mapName = page.getByRole('textbox',{name:txt('Map name','地图名称'),exact:true});
-      assert.equal(await mapName.inputValue(),'');
-      await page.getByRole('dialog').locator('input[type=file]').setInputFiles({name:'Map.zip',mimeType:'application/zip',buffer:Buffer.from('fixture')});
-      await page.getByText('Map.zip',{exact:true}).waitFor();
-      assert.equal(await mapName.inputValue(),'Map');
-      await mapName.fill(first.name);
-      await page.locator('summary').filter({hasText:txt('Calculate scale from a measurement','用实测距离计算比例')}).click();
-      await page.getByRole('spinbutton',{name:txt('Distance in map units','两点在地图中的距离'),exact:true}).fill('2');
-      await page.getByRole('spinbutton',{name:txt('Measured distance (m)','两点的实测距离（米）'),exact:true}).fill('2');
-      await page.getByRole('button',{name:txt('Apply scale','应用比例')}).click();
-      assert.equal(await page.getByRole('spinbutton',{name:txt('Meters per map unit','每地图单位的米数'),exact:true}).inputValue(),'1');
-      await submit.click();
-      await page.getByText('Temporary failure',{exact:true}).waitFor();
-      await page.getByRole('button',{name:txt('Retry import','重试导入')}).click();
+      await select.selectOption(next.id);
+      await page.keyboard.press('Escape');
       await page.getByRole('dialog').waitFor({state:'hidden'});
-      assert.equal(uploads,1); assert.equal(completes,2);
       await canvas.focus(); await page.keyboard.press('ControlOrMeta+z');
       await button.click(); assert.equal(await select.inputValue(),first.id);
       await page.keyboard.press('Escape'); await canvas.focus(); await page.keyboard.press('ControlOrMeta+Shift+z');

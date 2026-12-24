@@ -1,8 +1,8 @@
 # 线上部署与服务说明
 
-[生产网站](https://www.spatialmemory.online/)和小程序 API 共用上海一台 **2 核 2 GiB** 轻量应用服务器。Caddy、Next.js、PostgreSQL 和模型缩略图工作进程常驻。pgAdmin 按需启动，SAGE 网关已退役。手机空间定位和 Google 登录中转不在这台服务器上，运行在[阿里云函数计算](#函数计算)的函数中，模型封面也由函数渲染。
+[生产网站](https://www.spatialmemory.online/)和小程序 API 共用上海一台 **2 核 2 GiB** 轻量应用服务器。Caddy、Next.js、PostgreSQL 和模型缩略图工作进程常驻。pgAdmin 按需启动，SAGE 网关已退役。手机空间定位和 Google 登录中转不在这台服务器上，运行在[阿里云函数计算](#函数计算)的函数中，模型封面和从视频生成定位地图也由函数完成。
 
-**2026-12-23 20:53（北京时间）巡检**。生产 Web 与缩略图进程均运行 [`bb25a4aa`](https://github.com/WangZhewei1027/spatial-memory/commit/bb25a4aa6ef9abca2823e6441cbc75915ff207d3)，由本机发布。首页返回 200，两个应用容器健康、重启次数为 0。配套小程序 1.4.0 已上传微信，见[小程序发布](#小程序发布)。
+**2026-12-24 11:18（北京时间）巡检**。生产 Web 与缩略图进程均运行 [`ce3c6d81`](https://github.com/WangZhewei1027/spatial-memory/commit/ce3c6d810910195f42eec0f6bbda5217ca2772d3)，由本机发布。首页返回 200，两个应用容器健康、重启次数为 0。配套小程序 1.4.0 已上传微信，见[小程序发布](#小程序发布)。
 
 | 需要做什么 | 查阅 |
 | --- | --- |
@@ -22,7 +22,9 @@
 | [林路](../workbench/forest.md) | `20261213000000_forest_activity.sql`、`20261215000000_forest_plane_offset.sql`、`20261215010000_forest_direct_planting.sql`、`20261216000000_forest_independent_trees.sql` |
 | [模型异步缩略图](../assets/asset-thumbnails.md) | `20261221000000_model_thumbnail_jobs.sql` |
 
-VPS 地图桶的 ACL 为私有，抽查对象匿名读取返回 403。12 月 23 日起生产已启用 VPS：导入由同机容器 `spatial-memory-vps-vps-1` 处理，手机定位由函数计算处理，见下方组件表和[配置说明](../scenes/scene-vps.md#存储与服务)。线上已有「办公室 · 会议桌」地图和绑定它的场景「办公室 · 纸飞机绕场」，用测试画面定位 10 / 10 成功。手机现场效果尚未验收。
+12 月 24 日单独应用了 `20261224000000_vps_map_builds.sql`（[定位地图页](../scenes/scene-vps.md)：从视频生成和直接上传建好的地图）。它只给 `vps_map_version` 加列和放宽源文件大小，先在当天备份的副本上演练，账本增至 28 条，19 个场景的内容指纹不变。
+
+VPS 地图桶的 ACL 为私有，抽查对象匿名读取返回 403。12 月 23 日起生产已启用 VPS：ZIP 导入由同机容器 `spatial-memory-vps-vps-1` 处理，手机定位和视频建图由函数计算处理，见下方组件表和[配置说明](../scenes/scene-vps.md#存储与服务)。线上有「办公室 · 会议桌」地图和绑定它的场景「办公室 · 纸飞机绕场」。12 月 24 日这张地图换成新建图流程的结果（864 张图、63,664 个定位点），旧地图已删除；换图前后各用 48 张测试画面经线上接口定位，都是 46 张成功，同一张画面在场景里的位置相差中位数 0.8 厘米。手机现场效果尚未验收。
 
 历史版本与验收见 [Web 发布历史](../history/web-releases.md)。2026-11-01 的生产身份切换与恢复材料见[迁移记录](../history/spatial-memory-migration.md)。
 
@@ -41,20 +43,24 @@ flowchart TB
         pgadmin --> db
         worker["模型缩略图进程"] -->|领取任务| db
         db -.->|pg_dump| backup["每天 03:30 备份"]
-        app -->|导入地图| importer["VPS 地图导入"]
+        app -->|导入 ZIP 地图| importer["VPS 地图导入"]
     end
     subgraph fc["阿里云函数计算"]
         locate["上海 · 手机定位"]
+        build["上海 · 视频建图"]
         cover["上海 · 模型封面渲染"]
         relay["香港 · Google 登录中转"]
     end
     app -->|内网，相机画面| locate
+    app -->|内网，启动建图任务| build
     app -->|换取令牌和公钥| relay
     worker -->|内网，发模型收图片| cover
     relay --> google["Google"]
     importer -->|读源包，写索引和点云| maps[("上海 OSS 地图桶")]
     locate -->|内网读索引| maps
-    client -->|编辑者直传地图| maps
+    build -->|内网读视频，写进度、索引和点云| maps
+    app -->|读建图进度，核对上传的地图文件| maps
+    client -->|编辑者直传视频或地图文件| maps
     client -->|读取媒体| media[("上海 OSS 素材桶")]
     app -->|上传| media
     worker -->|读模型、写封面| media
@@ -100,6 +106,7 @@ Next.js 直接调用微信开放接口和阿里云号码认证服务。函数只
 | 微信开放接口 | 获取 access token、生成合集和 Scene 的小程序码 | Next.js 服务端调用微信 API。生成图片按 `release/trial/develop` 分开缓存在 OSS，access token 缓存在应用进程内 | 生产容器已配应用凭据，到微信的 TLS 握手成功。OSS 有 12 月 18 日的缓存记录，未刷新令牌或生成新码 |
 | 阿里云号码认证服务 | 发送、校验手机号验证码 | Next.js 内的 `lib/auth/sms.ts` 调用 Dypnsapi。使用服务端 RAM 凭据，不额外部署短信进程 | 生产容器到 Dypnsapi 的 TLS 握手成功。账号的短信认证统计查询成功，12 月 14–20 日未返回明细。未发短信或验证收码 |
 | VPS 地图导入 | 校验上传的地图并生成定位索引，也是定位的备用服务 | 独立 Compose 项目 `/opt/spatial-memory-vps`，加入 Web 的内部网络，限 1 核、512 MiB，不开放端口。源码在 `ai-location/deploy/vps` | 12 月 23 日导入办公室地图（263 MB、900 张图）成功，用时 29 秒 |
+| VPS 视频建图 | 把上传的现场视频建成定位地图 | FC 3.0 上海函数 `spatial-memory-vps-build`，16 vCPU、32 GiB，每个实例一次建一张，最多 4 个实例，单次最长 90 分钟。由 `ai-location/deploy/vps-build/deploy.sh` 发布 | 公网入口已关闭。12 月 24 日网站新版上线后经内网调用成功，见[视频建图](#视频建图) |
 | VPS 手机定位 | 计算手机在地图中的位置 | FC 3.0 上海函数 `spatial-memory-vps`，2 vCPU、2 GiB、2 个计算线程，每个实例一次算一帧，最多 30 个实例。由 `ai-location/deploy/vps/fc/deploy.sh` 发布 | 公网入口已关闭，请求返回 403。12 月 23 日换成 2 核后，从网站容器调用 160 / 160 帧成功，每帧中位数 0.31 秒。错误密钥返回 401 |
 | 模型封面渲染 | 把模型画成 512 × 512 PNG | FC 3.0 上海函数 `spatial-memory-model-thumbnail`，2 vCPU、2 GiB，每个实例一次画一张，最多 3 个实例。由 [deploy/model-thumbnail/deploy.sh](../../deploy/model-thumbnail/deploy.sh) 发布 | 12 月 23 日 20:39 网站切换到函数。在生产上传测试模型，9–13 秒后出现封面，此前由服务器渲染时为 29–35 秒。12 个线上模型的渲染结果与原封面几乎逐像素一致。公网入口已关闭，错误密钥返回 401 |
 | Google 认证中转 | Google 令牌交换、刷新与签名公钥获取 | FC 3.0 中国香港 `cn-hongkong` 函数 `spatial-memory-google-oauth-relay`，Node.js 20、128 MiB、0.05 vCPU，按需运行，最多 2 个实例。由 [独立脚本](../../scripts/deploy-google-auth-relay.mjs) 发布，配置见 [中转说明](google-auth-relay.md) | 12 月 23 日复查函数、HTTP 触发器和实例上限。上海应用容器请求 `/jwks`，无密钥返回 401，带密钥返回 200 和两把 RSA 公钥。未执行真实账号授权 |
@@ -124,6 +131,7 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 | `/_sage/*` | 经 Caddy 的 HTTPS 入口 | 已退役，直接返回 HTTP 410 |
 | `spatialmory-vps-xrmyaqatrf.cn-shanghai-vpc.fcapp.run` | 仅阿里云上海内网，函数校验独立密钥 | 手机定位。地址和密钥只在服务端配置 |
 | `spatialhumbnail-ntivtrxehz.cn-shanghai-vpc.fcapp.run` | 仅阿里云上海内网，函数校验独立密钥 | 模型封面渲染。地址和密钥只在服务端配置 |
+| `spatialps-build-ruetubqvjx.cn-shanghai-vpc.fcapp.run` | 仅阿里云上海内网，函数校验独立密钥 | 视频建图。地址和密钥只在服务端配置 |
 | `spatialth-relay-vsuiocyxbq.cn-hongkong.fcapp.run` | 公网 HTTPS 入口，函数校验独立调用密钥 | 香港 Google 中转，仅支持 `POST /token` 和 `GET /jwks`。调用密钥只在服务端配置 |
 
 ### 典型请求路径
@@ -133,12 +141,13 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 - 图片由 sharp 压缩，音视频由 FFmpeg 转码。视频仍在上传时截帧。浏览器和小程序从素材桶读取最终文件，部分网页图片经 Next.js 图片优化接口。
 - 小程序向 Next.js 请求附近的参考图，手机端完成比对，再请求关联投放。这个流程的相机图片留在手机端。
 - 进入绑定了地图的场景时，小程序把灰度相机画面和镜头参数发给 Next.js。Next.js 核对场景和地图版本后，经内网转给上海定位函数。函数从地图桶读取索引，返回手机在地图中的位置和朝向，不保存画面。
-- 上传空间定位地图时，浏览器把 ZIP 直接传到地图桶，不经过 Caddy。随后 Next.js 让同机的导入容器校验源包，写回定位索引和编辑器点云。
+- 在「定位地图」页添加地图时，浏览器把视频或建好的两个地图文件直接传到地图桶，不经过 Caddy。视频交给建图函数，它把进度、定位索引和点云写回地图桶，Next.js 读取进度；建好的地图文件由 Next.js 分段读取核对后直接启用。
+- 用 CLI 导入 COLMAP ZIP 时，Next.js 让同机的导入容器校验源包，写回定位索引和编辑器点云。
 - Google 登录时，浏览器将授权码带回网站 `/api/auth/callback/google`。上海 Next.js 经香港函数获取令牌和公钥，验签后在 PostgreSQL 中创建或关联账号、保存会话。
 
 ### 上传大小与超时
 
-[上传策略](../../lib/upload/policy.ts)限制模型原文件最大 5 MiB，图片、匹配图和音频各 32 MiB，视频最大 512 MiB 且不超过 5 分钟。视频按 512 kbps 视频和 32 kbps 音频转码，其他文件存储上限为 5 MiB，匹配图另有 [4 MiB 上限](../../lib/anchor-matching.ts)。空间定位地图的 ZIP 最大 1 GiB，由浏览器直传 OSS，不受下面的 Caddy 限制。
+[上传策略](../../lib/upload/policy.ts)限制模型原文件最大 5 MiB，图片、匹配图和音频各 32 MiB，视频最大 512 MiB 且不超过 5 分钟。视频按 512 kbps 视频和 32 kbps 音频转码，其他文件存储上限为 5 MiB，匹配图另有 [4 MiB 上限](../../lib/anchor-matching.ts)。空间定位地图的视频最大 2 GB，定位索引最大 250 MB，点云最多 400 万点，CLI 导入的 ZIP 最大 1 GiB，都由浏览器或 CLI 直传 OSS，不受下面的 Caddy 限制。
 
 主、备用 Caddy 配置仅对 `/api/upload` 放宽至 540 MB（十进制），其他请求上限为 35 MB。应用限制 multipart 请求为 513 MiB，上传端点绕过 Next proxy 的请求体复制并流式落盘。路由继续校验会话和团队权限。
 
@@ -192,22 +201,22 @@ Google 的 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` 保存于服务器 `/opt/
 
 ## 函数计算
 
-三个函数都使用函数计算 3.0，按用量计费，没有常驻实例，由网站后端携带独立密钥调用。发布 Web 不会更新它们。下表核对于 2026-12-23（北京时间）。
+四个函数都使用函数计算 3.0，按用量计费，没有常驻实例，由网站后端携带独立密钥调用。发布 Web 不会更新它们。下表核对于 2026-12-23（北京时间），视频建图一列核对于 12 月 24 日。
 
-| | 手机定位 | 模型封面渲染 | Google 登录中转 |
-| --- | --- | --- | --- |
-| 函数 | `spatial-memory-vps` | `spatial-memory-model-thumbnail` | `spatial-memory-google-oauth-relay` |
-| 地域 | 上海 `cn-shanghai` | 上海 `cn-shanghai` | 中国香港 `cn-hongkong` |
-| 运行环境 | `custom.debian12`，代码包自带 Python 3.13 | `custom.debian12`，代码包自带 Node.js 22 和 Chromium | Node.js 20 |
-| 单实例规格 | 2 vCPU、2 GiB、2 个计算线程，一次处理一帧 | 2 vCPU、2 GiB，一次画一张 | 0.05 vCPU、128 MiB |
-| 超时与实例上限 | 30 秒，30 个 | 120 秒，3 个 | 15 秒，2 个 |
-| HTTP 触发器 | `http`，公网入口已关闭，只接受上海内网请求 | `http`，公网入口已关闭，只接受上海内网请求 | `authenticated-http`，公网 HTTPS |
-| 网站 `.env` 配置 | `VPS_LOCALIZE_URL`、`VPS_LOCALIZE_TOKEN` | `MODEL_THUMBNAIL_URL`、`MODEL_THUMBNAIL_TOKEN` | `GOOGLE_RELAY_URL`、`GOOGLE_RELAY_SECRET` |
-| 函数中对应的密钥 | `VPS_WORKER_TOKEN`，值与 `VPS_LOCALIZE_TOKEN` 相同 | `MODEL_THUMBNAIL_TOKEN` | `GOOGLE_RELAY_SECRET`，另存 Google client ID 和 secret |
-| 源码 | 兄弟项目 `ai-location/deploy/vps`，发布文件在 `fc/` | [deploy/model-thumbnail](../../deploy/model-thumbnail/server.ts) | [deploy/google-auth-relay](../../deploy/google-auth-relay/index.mjs) |
-| 故障影响 | 绑定地图的场景无法定位，其他场景照常 | 新模型暂时没有封面，模型本身照常使用 | Google 登录失败，手机号和存量邮箱登录照常 |
+| | 手机定位 | 视频建图 | 模型封面渲染 | Google 登录中转 |
+| --- | --- | --- | --- | --- |
+| 函数 | `spatial-memory-vps` | `spatial-memory-vps-build` | `spatial-memory-model-thumbnail` | `spatial-memory-google-oauth-relay` |
+| 地域 | 上海 `cn-shanghai` | 上海 `cn-shanghai` | 上海 `cn-shanghai` | 中国香港 `cn-hongkong` |
+| 运行环境 | `custom.debian12`，代码包自带 Python 3.13 | `custom.debian12`，代码包自带 Python 3.13、FFmpeg 和 OpenMVS | `custom.debian12`，代码包自带 Node.js 22 和 Chromium | Node.js 20 |
+| 单实例规格 | 2 vCPU、2 GiB、2 个计算线程，一次处理一帧 | 16 vCPU、32 GiB，其中 19 GiB 用作内存里的工作空间，一次建一张地图 | 2 vCPU、2 GiB，一次画一张 | 0.05 vCPU、128 MiB |
+| 超时与实例上限 | 30 秒，30 个 | 90 分钟，4 个，异步任务不自动重试 | 120 秒，3 个 | 15 秒，2 个 |
+| HTTP 触发器 | `http`，公网入口已关闭，只接受上海内网请求 | `http`，公网入口已关闭，只接受上海内网请求 | `http`，公网入口已关闭，只接受上海内网请求 | `authenticated-http`，公网 HTTPS |
+| 网站 `.env` 配置 | `VPS_LOCALIZE_URL`、`VPS_LOCALIZE_TOKEN` | `VPS_BUILD_URL`、`VPS_BUILD_TOKEN` | `MODEL_THUMBNAIL_URL`、`MODEL_THUMBNAIL_TOKEN` | `GOOGLE_RELAY_URL`、`GOOGLE_RELAY_SECRET` |
+| 函数中对应的密钥 | `VPS_WORKER_TOKEN`，值与 `VPS_LOCALIZE_TOKEN` 相同 | `VPS_BUILD_TOKEN` | `MODEL_THUMBNAIL_TOKEN` | `GOOGLE_RELAY_SECRET`，另存 Google client ID 和 secret |
+| 源码 | 兄弟项目 `ai-location/deploy/vps`，发布文件在 `fc/` | 兄弟项目 `ai-location/mapping`，发布文件在 `deploy/vps-build/` | [deploy/model-thumbnail](../../deploy/model-thumbnail/server.ts) | [deploy/google-auth-relay](../../deploy/google-auth-relay/index.mjs) |
+| 故障影响 | 绑定地图的场景无法定位，其他场景照常 | 上传的视频生成不了地图，本机建好的地图照常上传，已有地图照常使用 | 新模型暂时没有封面，模型本身照常使用 | Google 登录失败，手机号和存量邮箱登录照常 |
 
-三个触发器的 `authType` 都是 `anonymous`，由函数代码校验密钥。更换密钥时要同时更新函数和网站 `.env`，再重建应用容器。函数都没有接入日志服务，排查时先看应用容器和缩略图容器的日志，再看函数计算控制台的监控指标。
+四个触发器的 `authType` 都是 `anonymous`，由函数代码校验密钥。更换密钥时要同时更新函数和网站 `.env`，再重建应用容器。函数都没有接入日志服务，排查时先看应用容器和缩略图容器的日志，再看函数计算控制台的监控指标。
 
 ### 更新与回退手机定位
 
@@ -232,6 +241,20 @@ VPS_BUCKET=<地图桶> CODE_BUCKET=spatial-memory-backups bash deploy/vps/fc/dep
 退回 1 核时，把函数改为 1 vCPU、1024 MB，并将环境变量 `VPS_LOCALIZE_THREADS` 改为 1，保留其他环境变量。代码和网站都不用重新发布。
 
 实例达到上限时，函数计算返回 429，手机显示排队并自动重试。调低上限后，已有实例回收前仍会处理请求。
+
+### 视频建图
+
+函数只通过限时签名地址读写地图桶，不持有数据库或 OSS 凭据，也不回调网站。用户传完视频后，网站向函数的内网地址发一次 `POST /build`，带 `X-Fc-Invocation-Type: Async`，函数计算立即应答，任务在后台运行。之后网站从地图桶读 `status.json` 显示进度。视频的时长上限、工作空间和实测结果见 `ai-location/deploy/vps-build/README.md`。
+
+在 `ai-location` 仓库运行以下命令，只更新代码并保留现有设置。需要 Docker。首次创建另需 `VPS_BUILD_TOKEN_FILE`，指向至少 32 个字符的私有密钥文件。更新前先确认「定位地图」页没有正在生成的地图。
+
+```bash
+VPS_BUCKET=<地图桶> CODE_BUCKET=<同地域的私有桶> bash deploy/vps-build/deploy.sh
+```
+
+函数出问题时网站不用改：视频的生成任务会失败并在页面显示原因，用户可以改用本机建图脚本，在同一页上传建好的两个地图文件，这条路不经过函数。删除 `/opt/spatial-memory/.env` 里的 `VPS_BUILD_URL` 和 `VPS_BUILD_TOKEN` 并重建应用容器后，启动生成会直接返回 503。
+
+2026-12-24 网站新版上线后在生产验证：上传办公室的 360 视频（37.5 秒，282 MB），网站启动任务，函数 20 分 38 秒建成地图，864 张图、63,245 个定位点，自测 83 / 91 张能定位，与本机建图的结果一致。当天第一次启动落在一台挂不上内存工作空间的实例上，任务在开始前被拒绝，重新打包函数代码后解决。
 
 ### 模型封面渲染
 
@@ -276,6 +299,8 @@ CODE_BUCKET=spatial-memory-backups bash deploy/model-thumbnail/deploy.sh
 | --- | --- |
 | 03:30 定时备份 | `spatial-memory-20261221-033001.dump` 大小为 5,413,828 字节，主机与 OSS 的大小和校验值相符，`pg_restore -l` 可读取目录。11 月 22 日至 12 月 21 日每天均有定时备份 |
 | 15:15 迁移前备份 | `spatial-memory-20261221-151536.dump` 已核对 SHA-256，并在隔离的 PostgreSQL 17 + PostGIS 实例恢复、演练迁移和复查数据。授权工作站上的恢复记录位于工作区根目录 `.local-db-backups/model-queue-20261221-151536/` |
+
+12 月 24 日应用 `20261224000000_vps_map_builds.sql` 前的备份是 `spatial-memory-20261224-110122.dump`（5,457,540 字节）。主机、OSS 和本机副本的 SHA-256 相符，已在隔离的 PostgreSQL 17 + PostGIS 实例恢复并演练迁移。恢复记录在工作区根目录 `.local-db-backups/vps-map-builds-20261224-110122/`。
 
 临时发布对象使用同一私有桶的 `ops/deploy/` 前缀，按运行编号隔离。清理发布残留时只处理相应的运行目录，保留 `db/` 下的恢复点。
 
