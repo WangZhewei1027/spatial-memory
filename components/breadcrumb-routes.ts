@@ -14,6 +14,7 @@ const PATH_LABELS: Record<string, string> = {
   "/manage/anchors": "contentModel.integration.nav.anchors",
   "/manage/activities": "contentModel.integration.nav.activities",
   "/manage/scenes": "contentModel.integration.nav.scenes",
+  "/manage/vps": "contentModel.integration.nav.vps",
   "/manage/collections": "contentModel.integration.nav.collections",
   "/upload-onsite": "nav.upload",
   "/settings": "settings.title",

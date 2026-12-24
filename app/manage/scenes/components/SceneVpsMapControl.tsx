@@ -1,51 +1,36 @@
 "use client";
-import { ChevronDown, ScanLine, Upload, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { ChevronDown, ExternalLink, ScanLine, X } from "lucide-react";
+import Link from "next/link";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Text } from "@/components/ui/typography";
-import { SceneVpsUpload } from "./SceneVpsUpload";
+import { teamHref } from "../../lib/content-context";
 import type { useSceneVpsMaps } from "./useSceneVpsMaps";
 
+/** A scene only chooses its map. Maps are uploaded, built and adjusted on their own page. */
 export function SceneVpsMapControl({ maps, organizationId, selectedId, readOnly, open, onOpen, onSelect }: {
   maps: ReturnType<typeof useSceneVpsMaps>; organizationId: string; selectedId: string | null; readOnly: boolean;
   open: boolean; onOpen(value: boolean): void; onSelect(value: string | null): void;
 }) {
   const { i18n } = useTranslation();
   const text = (zh: string, en: string) => i18n.language.startsWith("zh") ? zh : en;
-  const [importing, setImporting] = useState(false), [busy, setBusy] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null), uploadButton = useRef<HTMLButtonElement>(null);
-  const wasImporting = useRef(false);
   const id = useId();
   const title = text("VPS 地图", "VPS map");
   const nameCounts = new Map<string, number>();
   for (const map of maps.catalog ?? []) nameCounts.set(map.name, (nameCounts.get(map.name) ?? 0) + 1);
-  useEffect(() => {
-    if (open && importing !== wasImporting.current) {
-      if (importing) heading.current?.focus();
-      else uploadButton.current?.focus();
-    }
-    wasImporting.current = importing;
-  }, [open, importing]);
-
-  function changeOpen(value: boolean) {
-    if (!busy) { setImporting(false); onOpen(value); }
-  }
-  return <Dialog open={open} onOpenChange={changeOpen}>
+  return <Dialog open={open} onOpenChange={onOpen}>
     <DialogTrigger asChild><Button type="button" size="sm" variant={selectedId ? "secondary" : "ghost"} className="h-7 px-2" title={title} aria-label={title}>
       <ScanLine aria-hidden="true"/><span className="hidden sm:inline">{title}</span></Button></DialogTrigger>
     <DialogContent showCloseButton={false} className="scene-workspace-theme flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[34rem]">
       <DialogHeader className="shrink-0 gap-1 border-b px-5 py-4 pr-16 text-left sm:px-6 sm:pr-16">
-        <DialogTitle ref={heading} tabIndex={-1} className="outline-none">{importing ? text("导入 VPS 地图", "Import VPS map") : title}</DialogTitle>
-        <DialogDescription>{importing ? text("导入后会选中新地图，保存场景后生效。", "The imported map will be selected. Save the scene to apply it.") : text("保存场景后，扫码将使用所选地图定位。", "Save the scene to use the selected map for QR localization.")}</DialogDescription>
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription>{text("保存场景后，扫码将使用所选地图定位。新地图在「定位地图」页上传。", "Save the scene to localize with the selected map. New maps are uploaded on the VPS maps page.")}</DialogDescription>
       </DialogHeader>
-      <DialogClose asChild><Button type="button" size="icon" variant="ghost" className="absolute right-3 top-3" disabled={busy} aria-label={text("关闭", "Close")}><X aria-hidden="true"/></Button></DialogClose>
-      {!readOnly && importing
-        ? <SceneVpsUpload organizationId={organizationId} onBusy={setBusy} onBack={() => setImporting(false)}
-            onImported={map => { maps.imported(map); onSelect(map.id); setBusy(false); setImporting(false); onOpen(false); }} />
-        : <>
+      <DialogClose asChild><Button type="button" size="icon" variant="ghost" className="absolute right-3 top-3" aria-label={text("关闭", "Close")}><X aria-hidden="true"/></Button></DialogClose>
+      <>
           <div className="min-h-0 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
             <div className="space-y-2">
               <Label htmlFor={id}>{text("场景绑定的地图", "Map for this scene")}</Label>
@@ -71,10 +56,11 @@ export function SceneVpsMapControl({ maps, organizationId, selectedId, readOnly,
               <Button size="sm" variant="outline" onClick={maps.retry}>{text("重新加载", "Reload")}</Button></div>}
           </div>
           <div className="flex shrink-0 items-center justify-between gap-3 border-t px-5 py-3 sm:px-6">
-            {!readOnly && <Button ref={uploadButton} type="button" variant="outline" onClick={() => setImporting(true)}><Upload aria-hidden="true"/>{text("上传地图 ZIP", "Upload map ZIP")}</Button>}
+            <Button asChild variant="outline"><Link href={teamHref("/manage/vps", organizationId)} target="_blank" rel="noopener noreferrer">
+              <ExternalLink aria-hidden="true"/>{text("管理定位地图", "Manage VPS maps")}</Link></Button>
             <DialogClose asChild><Button className="ml-auto" type="button">{text("完成", "Done")}</Button></DialogClose>
           </div>
-        </>}
+        </>
     </DialogContent>
   </Dialog>;
 }

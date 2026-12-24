@@ -433,8 +433,12 @@ export interface Users {
 }
 
 export interface VpsMapVersion {
+  build_settings: Json | null;
+  build_started_at: Timestamp | null;
+  build_status: Json | null;
   calibration: Json;
   created_at: Generated<Timestamp>;
+  failed_at: Timestamp | null;
   id: Generated<string>;
   image_count: number | null;
   map_id: string;
@@ -444,6 +448,8 @@ export interface VpsMapVersion {
   ready_at: Timestamp | null;
   revision: number;
   source_bytes: number;
+  source_kind: Generated<string>;
+  source_name: string | null;
   storage_prefix: string;
 }
 

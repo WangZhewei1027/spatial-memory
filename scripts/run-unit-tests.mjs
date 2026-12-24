@@ -37,6 +37,8 @@ const tests = [
   "test-viewer-resources.mjs",
   "test-viewer-location-picking.mjs",
   "test-tianditu.ts",
+  "test-vps-calibration.ts",
+  "test-vps-map-files.ts",
   "test-map-region.mjs",
   "test-map-scan-model.mjs",
   "test-sms-auth.cjs",

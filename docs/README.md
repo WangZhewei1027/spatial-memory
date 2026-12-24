@@ -23,7 +23,7 @@
 ## 场景与播放 · `scenes/`
 
 - [场景文档与播放协议](scenes/scene-asset.md) 说明场景结构、保存行为与验证方法。编辑器交互见[设计说明](../app/manage/scenes/DESIGN.md)。
-- [场景 VPS 地图](scenes/scene-vps.md) 说明如何导入 COLMAP 地图、对照点云摆放素材和扫码定位。
+- [场景 VPS 地图](scenes/scene-vps.md) 说明如何上传视频生成地图或上传本机建好的地图、调整位置和比例、对照点云摆放素材和扫码定位。
 - [本地 Agent 编排](scenes/scene-agent.md) 介绍通过 CLI 导入素材、编排草稿、截图与保存的流程。
 - [DeepSeek Harness 接入方案](scenes/dsh-integration.md) 记录浏览器端集成设计、版本基线与升级流程。**该方案尚未实施。**
 
