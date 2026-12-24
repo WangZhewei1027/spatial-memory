@@ -52,7 +52,7 @@ Lengths in a style are written `calc(24 * var(--rpx))`; 750 of these units span 
 - A change to what a page does goes into the page code in the mini program repository. When it adds a data field or a handler, use it in the view here.
 - A new page or component needs a view here under the same path, a line in `views/index.js`, and a style if it has one.
 
-The browser version's tests (`8thwall-slam-test`, `npm test`) check that every page and component has a view, that every element, property and event a view uses is provided, and that every handler a view binds exists in the page code.
+The browser version's tests (`spatial-memory-mobile-web`, `npm test`) check that every page and component has a view, that every element, property and event a view uses is provided, and that every handler a view binds exists in the page code.
 
 ## Hosts
 
