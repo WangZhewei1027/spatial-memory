@@ -44,6 +44,41 @@
 	import site_proxy
 }
 
+# The mobile web version: static files released by scripts/deploy.sh in the
+# spatial-memory-mobile-web repository. `current` is a link to the release in use.
+# The page reaches the platform through its own address, because the platform API
+# answers without CORS headers.
+{$MOBILE_WEB_DOMAIN:m.spatialmemory.online} {
+	encode zstd gzip
+
+	handle /api/* {
+		request_body {
+			max_size 35MB
+		}
+		reverse_proxy app:3000
+	}
+	handle {
+		root * /srv/mobile-web/current
+		# Vite names the files in app/ after their contents. The engine keeps its
+		# file names between releases, and every other file may change with one.
+		@named path /app/*
+		header @named Cache-Control "public, max-age=31536000, immutable"
+		@engine path /vendor/*
+		header @engine Cache-Control "public, max-age=86400"
+		@other not path /app/* /vendor/*
+		header @other Cache-Control "no-cache"
+		file_server
+	}
+	handle_errors 502 503 504 {
+		respond "Spatial Memories is restarting. Try again in a moment." 503
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
+
 {$PGADMIN_DOMAIN:db.spatialmemory.online} {
 	encode zstd gzip
 	reverse_proxy pgadmin:80

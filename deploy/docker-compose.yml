@@ -3,7 +3,8 @@
 # Released by
 # scripts/deploy.sh, which copies this file and Caddyfile. The .env file stays on the server.
 #
-#   caddy  — TLS termination (Let's Encrypt) and reverse proxy
+#   caddy  — TLS termination (Let's Encrypt), reverse proxy, and the static files of
+#            the mobile web version in ./mobile-web
 #   app    — Next.js standalone server (image built locally, loaded over SSH)
 #   db     — PostgreSQL 17 + PostGIS; data in the db-data volume, bound to
 #            127.0.0.1 only so migrations run through an SSH tunnel
@@ -95,6 +96,7 @@ services:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
       SITE_DOMAIN: ${SITE_DOMAIN:-}
       SITE_IP: ${SITE_IP:-}
+      MOBILE_WEB_DOMAIN: ${MOBILE_WEB_DOMAIN:-m.spatialmemory.online}
       PGADMIN_DOMAIN: ${PGADMIN_DOMAIN:-db.spatialmemory.online}
     ports:
       - "80:80"
@@ -102,6 +104,8 @@ services:
       - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Releases of the mobile web version; empty until its first release.
+      - ./mobile-web:/srv/mobile-web:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
