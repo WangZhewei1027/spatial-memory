@@ -42,7 +42,12 @@
   "workspace": {
     "qrButton": "显示二维码",
     "qrTitle": "扫码进入小程序",
-    "qrError": "二维码加载失败"
+    "qrError": "二维码加载失败",
+    "qrKind": "二维码类型",
+    "qrWeChat": "小程序码",
+    "qrPlain": "普通二维码",
+    "qrPlainTitle": "用 iOS App 扫码进入",
+    "qrPlainHint": "在 App 主页右上角点击扫码按钮。"
   },
   "invite": {
     "title": "团队邀请",

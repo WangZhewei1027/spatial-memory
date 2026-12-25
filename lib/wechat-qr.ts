@@ -48,3 +48,17 @@ export function buildWorkspaceMiniProgramPath(organizationId: string, workspaceI
 export function buildSceneMiniProgramPath(organizationId: string, sceneId: string): string {
   return `pages/index/index?${new URLSearchParams({ organizationId, sceneId })}`;
 }
+
+/**
+ * The address in the ordinary QR code. It carries the same entry parameters as the mini-program
+ * path, so the iOS app's scanner and the mobile web version read them the same way.
+ */
+export function buildEntryLink(base: string, organizationId: string, target: { workspaceId?: string | null; sceneId?: string } = {}): string {
+  const url = new URL(base);
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("organizationId", organizationId);
+  if (target.sceneId) url.searchParams.set("sceneId", target.sceneId);
+  else if (target.workspaceId) url.searchParams.set("workspaceId", target.workspaceId);
+  return url.href;
+}

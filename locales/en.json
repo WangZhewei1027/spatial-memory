@@ -42,7 +42,12 @@
   "workspace": {
     "qrButton": "Show QR Code",
     "qrTitle": "Scan to enter mini-program",
-    "qrError": "Failed to load QR code"
+    "qrError": "Failed to load QR code",
+    "qrKind": "QR code type",
+    "qrWeChat": "Mini program",
+    "qrPlain": "QR code",
+    "qrPlainTitle": "Scan with the iOS app",
+    "qrPlainHint": "Tap the scan button at the top right of the app's home page."
   },
   "invite": {
     "title": "Team Invitation",

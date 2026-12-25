@@ -54,6 +54,19 @@ async function main() {
     assert.equal(query.get("organizationId"), team);
     assert.equal(query.has(parameter === "sceneId" ? "workspaceId" : "sceneId"), false);
   }
+  // The ordinary QR code carries the same parameters as the mini-program path, whatever the base address already holds.
+  for (const base of ["https://m.example.test", "https://m.example.test/app/?old=1#/pages/me/me"]) {
+    for (const [link, parameter] of [[keys.buildEntryLink(base, team, { sceneId: scene }), "sceneId"], [keys.buildEntryLink(base, team, { workspaceId: scene }), "workspaceId"]]) {
+      const url = new URL(link);
+      assert.equal(url.origin, "https://m.example.test");
+      assert.equal(url.hash, "");
+      assert.deepEqual([...url.searchParams.keys()], ["organizationId", parameter]);
+      assert.equal(url.searchParams.get("organizationId"), team);
+      assert.equal(url.searchParams.get(parameter), scene);
+    }
+  }
+  assert.equal(keys.buildEntryLink("https://m.example.test", team), `https://m.example.test/?organizationId=${team}`);
+  assert.equal(keys.buildEntryLink("https://m.example.test", team, { workspaceId: null }), `https://m.example.test/?organizationId=${team}`);
   for (const environment of keys.WECHAT_QR_ENVIRONMENTS) {
     assert.equal(keys.isWeChatQrEnvironment(environment), true);
     const sceneKey = keys.buildSceneQrObjectKey(team, scene, environment);

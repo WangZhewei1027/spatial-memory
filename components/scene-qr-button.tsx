@@ -9,5 +9,5 @@ export function SceneQrButton({ sceneId, dirty = false, portalContainer }: { sce
   const [environment] = useWeChatQrEnvironment();
   const load = useCallback(() => getOrCreateSceneQRCode(sceneId, environment), [sceneId, environment]);
   const version = t(`admin.settings.wechatQr.versions.${environment}`);
-  return <WeChatQrButton key={`${sceneId}:${environment}`} portalContainer={portalContainer} label={t("sceneEditor.qrButton")} title={t("sceneEditor.qrTitle")} description={`${t("admin.settings.wechatQr.currentVersion", { version })} ${t(dirty ? "sceneEditor.qrUnsaved" : "sceneEditor.qrHint")}`} load={load} />;
+  return <WeChatQrButton key={`${sceneId}:${environment}`} portalContainer={portalContainer} label={t("sceneEditor.qrButton")} title={t("sceneEditor.qrTitle")} description={`${t("admin.settings.wechatQr.currentVersion", { version })} ${t(dirty ? "sceneEditor.qrUnsaved" : "sceneEditor.qrHint")}`} plainDescription={t(dirty ? "sceneEditor.qrUnsaved" : "sceneEditor.qrHint")} load={load} />;
 }
