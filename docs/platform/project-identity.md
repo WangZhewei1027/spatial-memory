@@ -16,7 +16,7 @@
 | RAM 应用身份与存储策略 | `spatial-memory-app`、`SpatialMemoryStorageAccess` |
 | Google 香港中转函数 | `spatial-memory-google-oauth-relay` |
 
-GitHub 仓库均位于 `WangZhewei1027`：Web 和小程序维持原公开范围，`spatial-memory-web-cli` 与 `ai-location` 是私有仓库。
+GitHub 仓库均位于 `WangZhewei1027`：Web 和小程序维持原公开范围，`spatial-memory-web-cli` 与 `ai-location` 是私有仓库。2026-12-25 从 `ai-location` 拆出的 `spatial-memory-vps` 和 `spatial-memory-mapping` 目前只有本机仓库，还没有建远程仓库。
 
 ## 数据与资源迁移
 

@@ -105,9 +105,9 @@ Next.js 直接调用微信开放接口和阿里云号码认证服务。函数只
 | OSS 地图桶 | 保存空间定位地图的源包、定位索引和点云 | 上海独立私有桶，桶名见服务器 `.env` 的 `VPS_OSS_BUCKET`。网站的 RAM 用户只能读写其中的 `vps/*`，浏览器和定位服务使用限时签名地址 | `private`，匿名读取返回 403 |
 | 微信开放接口 | 获取 access token、生成合集和 Scene 的小程序码 | Next.js 服务端调用微信 API。生成图片按 `release/trial/develop` 分开缓存在 OSS，access token 缓存在应用进程内 | 生产容器已配应用凭据，到微信的 TLS 握手成功。OSS 有 12 月 18 日的缓存记录，未刷新令牌或生成新码 |
 | 阿里云号码认证服务 | 发送、校验手机号验证码 | Next.js 内的 `lib/auth/sms.ts` 调用 Dypnsapi。使用服务端 RAM 凭据，不额外部署短信进程 | 生产容器到 Dypnsapi 的 TLS 握手成功。账号的短信认证统计查询成功，12 月 14–20 日未返回明细。未发短信或验证收码 |
-| VPS 地图导入 | 校验上传的地图并生成定位索引，也是定位的备用服务 | 独立 Compose 项目 `/opt/spatial-memory-vps`，加入 Web 的内部网络，限 1 核、512 MiB，不开放端口。源码在 `ai-location/deploy/vps` | 12 月 23 日导入办公室地图（263 MB、900 张图）成功，用时 29 秒 |
-| VPS 视频建图 | 把上传的现场视频建成定位地图 | FC 3.0 上海函数 `spatial-memory-vps-build`，16 vCPU、32 GiB，每个实例一次建一张，最多 4 个实例，单次最长 90 分钟。由 `ai-location/deploy/vps-build/deploy.sh` 发布 | 公网入口已关闭。12 月 24 日网站新版上线后经内网调用成功，见[视频建图](#视频建图) |
-| VPS 手机定位 | 计算手机在地图中的位置 | FC 3.0 上海函数 `spatial-memory-vps`，2 vCPU、2 GiB、2 个计算线程，每个实例一次算一帧，最多 30 个实例。由 `ai-location/deploy/vps/fc/deploy.sh` 发布 | 公网入口已关闭，请求返回 403。12 月 23 日换成 2 核后，从网站容器调用 160 / 160 帧成功，每帧中位数 0.31 秒。错误密钥返回 401 |
+| VPS 地图导入 | 校验上传的地图并生成定位索引，也是定位的备用服务 | 独立 Compose 项目 `/opt/spatial-memory-vps`，加入 Web 的内部网络，限 1 核、512 MiB，不开放端口。源码在 `spatial-memory-vps/deploy/vps` | 12 月 23 日导入办公室地图（263 MB、900 张图）成功，用时 29 秒 |
+| VPS 视频建图 | 把上传的现场视频建成定位地图 | FC 3.0 上海函数 `spatial-memory-vps-build`，16 vCPU、32 GiB，每个实例一次建一张，最多 4 个实例，单次最长 90 分钟。由 `spatial-memory-mapping/deploy/vps-build/deploy.sh` 发布 | 公网入口已关闭。12 月 24 日网站新版上线后经内网调用成功，见[视频建图](#视频建图) |
+| VPS 手机定位 | 计算手机在地图中的位置 | FC 3.0 上海函数 `spatial-memory-vps`，2 vCPU、2 GiB、2 个计算线程，每个实例一次算一帧，最多 30 个实例。由 `spatial-memory-vps/deploy/vps/fc/deploy.sh` 发布 | 公网入口已关闭，请求返回 403。12 月 23 日换成 2 核后，从网站容器调用 160 / 160 帧成功，每帧中位数 0.31 秒。错误密钥返回 401 |
 | 模型封面渲染 | 把模型画成 512 × 512 PNG | FC 3.0 上海函数 `spatial-memory-model-thumbnail`，2 vCPU、2 GiB，每个实例一次画一张，最多 3 个实例。由 [deploy/model-thumbnail/deploy.sh](../../deploy/model-thumbnail/deploy.sh) 发布 | 12 月 23 日 20:39 网站切换到函数。在生产上传测试模型，9–13 秒后出现封面，此前由服务器渲染时为 29–35 秒。12 个线上模型的渲染结果与原封面几乎逐像素一致。公网入口已关闭，错误密钥返回 401 |
 | Google 认证中转 | Google 令牌交换、刷新与签名公钥获取 | FC 3.0 中国香港 `cn-hongkong` 函数 `spatial-memory-google-oauth-relay`，Node.js 20、128 MiB、0.05 vCPU，按需运行，最多 2 个实例。由 [独立脚本](../../scripts/deploy-google-auth-relay.mjs) 发布，配置见 [中转说明](google-auth-relay.md) | 12 月 23 日复查函数、HTTP 触发器和实例上限。上海应用容器请求 `/jwks`，无密钥返回 401，带密钥返回 200 和两把 RSA 公钥。未执行真实账号授权 |
 | 微信小程序 | 扫码入口、地图内容与 Scene 播放、手机端 AR | 兄弟项目 `spatial-memory-mini-program` 通过微信开发者工具独立编译、上传和发布。通过 `/api/miniapp/*` 访问 Web 后端 | 1.4.0 已于 12 月 23 日上传，需在微信后台设为体验版、提交审核并发布。真机 AR 未验收 |
@@ -213,14 +213,14 @@ Google 的 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` 保存于服务器 `/opt/
 | HTTP 触发器 | `http`，公网入口已关闭，只接受上海内网请求 | `http`，公网入口已关闭，只接受上海内网请求 | `http`，公网入口已关闭，只接受上海内网请求 | `authenticated-http`，公网 HTTPS |
 | 网站 `.env` 配置 | `VPS_LOCALIZE_URL`、`VPS_LOCALIZE_TOKEN` | `VPS_BUILD_URL`、`VPS_BUILD_TOKEN` | `MODEL_THUMBNAIL_URL`、`MODEL_THUMBNAIL_TOKEN` | `GOOGLE_RELAY_URL`、`GOOGLE_RELAY_SECRET` |
 | 函数中对应的密钥 | `VPS_WORKER_TOKEN`，值与 `VPS_LOCALIZE_TOKEN` 相同 | `VPS_BUILD_TOKEN` | `MODEL_THUMBNAIL_TOKEN` | `GOOGLE_RELAY_SECRET`，另存 Google client ID 和 secret |
-| 源码 | 兄弟项目 `ai-location/deploy/vps`，发布文件在 `fc/` | 兄弟项目 `ai-location/mapping`，发布文件在 `deploy/vps-build/` | [deploy/model-thumbnail](../../deploy/model-thumbnail/server.ts) | [deploy/google-auth-relay](../../deploy/google-auth-relay/index.mjs) |
+| 源码 | 兄弟项目 `spatial-memory-vps/deploy/vps`，发布文件在 `fc/` | 兄弟项目 `spatial-memory-mapping/mapping`，发布文件在 `deploy/vps-build/` | [deploy/model-thumbnail](../../deploy/model-thumbnail/server.ts) | [deploy/google-auth-relay](../../deploy/google-auth-relay/index.mjs) |
 | 故障影响 | 绑定地图的场景无法定位，其他场景照常 | 上传的视频生成不了地图，本机建好的地图照常上传，已有地图照常使用 | 新模型暂时没有封面，模型本身照常使用 | Google 登录失败，手机号和存量邮箱登录照常 |
 
 四个触发器的 `authType` 都是 `anonymous`，由函数代码校验密钥。更换密钥时要同时更新函数和网站 `.env`，再重建应用容器。函数都没有接入日志服务，排查时先看应用容器和缩略图容器的日志，再看函数计算控制台的监控指标。
 
 ### 更新与回退手机定位
 
-在 `ai-location` 仓库运行以下命令，只更新代码并保留现有设置。首次创建和密钥用法见 `ai-location/deploy/vps/README.md`。
+在 `spatial-memory-vps` 仓库运行以下命令，只更新代码并保留现有设置。首次创建和密钥用法见 `spatial-memory-vps/deploy/vps/README.md`。
 
 ```bash
 VPS_BUCKET=<地图桶> CODE_BUCKET=spatial-memory-backups bash deploy/vps/fc/deploy.sh
@@ -236,7 +236,7 @@ VPS_BUCKET=<地图桶> CODE_BUCKET=spatial-memory-backups bash deploy/vps/fc/dep
 | 之后每帧 | 约 0.3 秒（2 核），此前 1 核约 0.55–0.7 秒 | 约 1.2 秒 |
 | 30 部手机同时进入 8 张地图，首次定位中位数 / 最慢 | 2.3 / 3.3 秒 | 29 / 51 秒 |
 
-除“之后每帧”外，表中函数数据测于 1 核 1 GiB，尚未在 2 核下重测。换成 2 核后，每帧计算时间中位数从 0.52 秒降到 0.33 秒，每帧费用约增加三成。30 个实例全部占满时，目录价约每小时 27 元。对比方法和数据见 `ai-location/deploy/vps/README.md` 的「函数计算」。
+除“之后每帧”外，表中函数数据测于 1 核 1 GiB，尚未在 2 核下重测。换成 2 核后，每帧计算时间中位数从 0.52 秒降到 0.33 秒，每帧费用约增加三成。30 个实例全部占满时，目录价约每小时 27 元。对比方法和数据见 `spatial-memory-vps/deploy/vps/README.md` 的「函数计算」。
 
 退回 1 核时，把函数改为 1 vCPU、1024 MB，并将环境变量 `VPS_LOCALIZE_THREADS` 改为 1，保留其他环境变量。代码和网站都不用重新发布。
 
@@ -244,9 +244,9 @@ VPS_BUCKET=<地图桶> CODE_BUCKET=spatial-memory-backups bash deploy/vps/fc/dep
 
 ### 视频建图
 
-函数只通过限时签名地址读写地图桶，不持有数据库或 OSS 凭据，也不回调网站。用户传完视频后，网站向函数的内网地址发一次 `POST /build`，带 `X-Fc-Invocation-Type: Async`，函数计算立即应答，任务在后台运行。之后网站从地图桶读 `status.json` 显示进度。视频的时长上限、工作空间和实测结果见 `ai-location/deploy/vps-build/README.md`。
+函数只通过限时签名地址读写地图桶，不持有数据库或 OSS 凭据，也不回调网站。用户传完视频后，网站向函数的内网地址发一次 `POST /build`，带 `X-Fc-Invocation-Type: Async`，函数计算立即应答，任务在后台运行。之后网站从地图桶读 `status.json` 显示进度。视频的时长上限、工作空间和实测结果见 `spatial-memory-mapping/deploy/vps-build/README.md`。
 
-在 `ai-location` 仓库运行以下命令，只更新代码并保留现有设置。需要 Docker。首次创建另需 `VPS_BUILD_TOKEN_FILE`，指向至少 32 个字符的私有密钥文件。更新前先确认「定位地图」页没有正在生成的地图。
+在 `spatial-memory-mapping` 仓库运行以下命令，只更新代码并保留现有设置。需要 Docker，并且 `spatial-memory-vps` 仓库要在它旁边：打包时取那里的 `deploy/vps/map_index.py`。首次创建另需 `VPS_BUILD_TOKEN_FILE`，指向至少 32 个字符的私有密钥文件。更新前先确认「定位地图」页没有正在生成的地图。
 
 ```bash
 VPS_BUCKET=<地图桶> CODE_BUCKET=<同地域的私有桶> bash deploy/vps-build/deploy.sh
@@ -335,7 +335,7 @@ aliyun ossutil api list-objects-v2 --bucket spatial-memory-backups --prefix db/ 
   jq '{IsTruncated,latest: ([.Contents[] | select(.Key | endswith(".dump"))] | max_by(.LastModified) | {Key,LastModified,Size})}'
 ```
 
-身份查询成功只证明凭据有效。各项服务仍需单独核验权限。本次 FC 列举触发器返回 `AccessDenied`，按已知名称查询 `authenticated-http` 成功，地址与实际访问的中转入口一致。定位函数的 `Version` 末尾是 `ai-location` 的提交号，封面函数的是 Web 仓库的提交号。定位函数的 `triggerConfig` 应包含 `"disableURLInternet":true`。`GetFunction` 的完整输出含有密钥，查询时保留 `--cli-query`。不要将完整的函数配置或登录凭据复制进巡检记录。
+身份查询成功只证明凭据有效。各项服务仍需单独核验权限。本次 FC 列举触发器返回 `AccessDenied`，按已知名称查询 `authenticated-http` 成功，地址与实际访问的中转入口一致。定位函数的 `Version` 末尾是 `spatial-memory-vps` 的提交号（2026-12-25 拆分仓库前发布的版本是 `ai-location` 的提交号，原仓库里仍能查到），封面函数的是 Web 仓库的提交号。定位函数的 `triggerConfig` 应包含 `"disableURLInternet":true`。`GetFunction` 的完整输出含有密钥，查询时保留 `--cli-query`。不要将完整的函数配置或登录凭据复制进巡检记录。
 
 ### 主机和公网入口
 

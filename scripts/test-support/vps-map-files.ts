@@ -4,7 +4,7 @@ import { pointsHeader } from "../../lib/vps/map-files";
 const PAGE = 4096;
 type Arrays = Record<string, { dtype: string; shape: number[]; offset: number }>;
 
-/** The layout of write_index in ai-location/deploy/vps/map_index.py: 3 pictures, 5 points, 2 words, 7 observations. */
+/** The layout of write_index in spatial-memory-vps/deploy/vps/map_index.py: 3 pictures, 5 points, 2 words, 7 observations. */
 export function sampleIndex(change: (parts: { info: Record<string, unknown>; arrays: Arrays; view: DataView }) => void = () => {}) {
   const shapes: [string, string, number, number[]][] = [
     ["words", "<f4", 4, [2, 128]], ["xyz", "<f8", 8, [5, 3]], ["starts", "<i8", 8, [4]], ["vlad", "|i1", 1, [3, 256]], ["points", "<u4", 4, [7]], ["descriptors", "|u1", 1, [7, 128]],

@@ -2,7 +2,7 @@
  * Checks of a map that was built on someone's own computer and uploaded as its two final files.
  * The localization service and the editor read these files as they are, so nothing in them may
  * point outside the file or outside the map. The layout is the one written by write_index in
- * ai-location/deploy/vps/map_index.py and by write_points in ai-location/mapping/package.py.
+ * spatial-memory-vps/deploy/vps/map_index.py and by write_points in spatial-memory-mapping/mapping/package.py.
  */
 import { invalid } from "@/lib/content-model/errors";
 import { VPS_INDEX_BYTES, VPS_PREVIEW_POINTS } from "./contracts";
