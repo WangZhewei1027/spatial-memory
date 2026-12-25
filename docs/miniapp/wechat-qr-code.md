@@ -20,7 +20,7 @@
 
 弹窗里可以在「小程序码」和「普通二维码」之间切换，一次只显示一个，避免扫到另一个。普通二维码是一个网址，查询参数与小程序路径相同：`?organizationId=…`，再加 `sceneId` 或 `workspaceId`。[iOS 版](../../../spatial-memory-ios/README.md)主页右上角的扫码按钮读取这些参数，不看网址的其余部分；手机网页版本来就接受同样的 `/?sceneId=…`。
 
-网址由 `lib/wechat-qr.ts` 的 `buildEntryLink` 生成，和小程序码一起由 `app/manage/actions/wechat-qr.ts` 在通过权限检查后返回，在浏览器里用 `qrcode.react` 画出。它不请求微信，所以微信或其凭据出错时仍然可用。网址的前半部分取 `MOBILE_WEB_URL`，没有设置时取 `NEXT_PUBLIC_SITE_URL`。手机网页版的地址定为 `https://m.spatialmemory.online`，发布方法见[手机网页版 README](../../../spatial-memory-mobile-web/README.md#发布到上海服务器)。它上线之前生产环境不设置 `MOBILE_WEB_URL`：这时用手机相机扫码打开的是本网站首页，只有 iOS 版能读出入口。
+网址由 `lib/wechat-qr.ts` 的 `buildEntryLink` 生成，和小程序码一起由 `app/manage/actions/wechat-qr.ts` 在通过权限检查后返回，在浏览器里用 `qrcode.react` 画出。它不请求微信，所以微信或其凭据出错时仍然可用。网址的前半部分取 `MOBILE_WEB_URL`，没有设置时取 `NEXT_PUBLIC_SITE_URL`。生产环境设置为手机网页版的地址 `https://m.spatialmemory.online`（2026-12-25 上线，发布方法见[手机网页版 README](../../../spatial-memory-mobile-web/README.md#发布到上海服务器)），所以用手机相机扫码会带着参数打开手机网页版。
 
 环境变量仅需 `WECHAT_APPID`、`WECHAT_APPSECRET` 和 OSS 配置，二维码版本不再由环境变量控制。
 

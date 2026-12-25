@@ -96,7 +96,7 @@ Next.js 直接调用微信开放接口和阿里云号码认证服务。函数只
 | Next.js | Web 页面、管理 API、小程序 API、Better Auth 登录鉴权、上传、识别候选与内容接口 | Compose 的 `app`，容器 `spatial-memory-app-1`，镜像 `spatial-memory:latest`，Node.js 22 + Next standalone，`linux/amd64` | `healthy`。匿名会话接口返回 200 和 `null`，用测试 UUID 查询小程序团队返回 200 和空数组。镜像内有 FFmpeg 和 ffprobe |
 | PostgreSQL + PostGIS | 账号会话、团队、地图合集、素材、Scene、投放和空间查询 | Compose 的 `db`，容器 `spatial-memory-db-1`，镜像 `postgis/postgis:17-3.5`。数据库 `spatial_memory`，数据卷 `spatial-memory_db-data` | `healthy`。只读 SQL 确认 PostgreSQL 17.5、PostGIS 3.5.2，数据库处于主库模式，主机端口只绑定回环地址 |
 | 模型缩略图 | 保存模型后异步生成 PNG | `model-thumbnail` 与 `app` 运行同一镜像，单并发，数据库连接池上限 3，无公网端口 | `healthy`，心跳正常。两个应用容器重启次数均为 0 |
-| 手机网页版 | 8th Wall 版的静态文件 | Caddy 的站点 `m.spatialmemory.online`，文件在 `/opt/spatial-memory/mobile-web/current`，`/api/` 转发给 `app`。由手机网页版仓库的 `npm run deploy` 发布 | 配置已写入仓库，尚未发布；域名解析和首次发布未做 |
+| 手机网页版 | 8th Wall 版的静态文件 | Caddy 的站点 `m.spatialmemory.online`，文件在 `/opt/spatial-memory/mobile-web/current`，`/api/` 转发给 `app`。由手机网页版仓库的 `npm run deploy` 发布 | 2026-12-25 首次发布，证书由 Let's Encrypt 签发，首页和 `/api/` 转发返回 200。手机上的 AR 未实测 |
 | pgAdmin 4 | 数据库管理 | Compose 的 `admin` 配置组，保留 `spatial-memory_pgadmin-data` 卷和私有凭据 | 默认关闭，管理域名返回 503，见 [按需启停](pgadmin.md) |
 | SAGE 网关 | 已退役的图片特征网关 | 主机 `sage-fallback.service` | 进程已停止并禁用自启 |
 | SAGE 推理 | 保留已停止的模型服务 | 阿里云上海 PAI-EAS | 5 个服务均为 `Stopped`，运行实例合计 0 |
