@@ -22,9 +22,22 @@ class SceneVps {
 
   tick(now) {
     if (this.stopped) return;
+    const { camera, canvas } = this.host._runtime;
+    if (this.rebase) {
+      // A restarted native tracker may assign a new world origin. Keep the
+      // last visible camera-relative placement as the start of the slide.
+      const root = this.host._mountedScenePreviewPlayer?.root;
+      if (root && this.lastCamera) {
+        root.applyMatrix4(camera.matrixWorld.clone().multiply(this.lastCamera.invert()));
+        root.scale.setScalar(1);
+        root.quaternion.normalize();
+      }
+      this.rebase = false;
+    }
+    if (this.lastCamera) this.lastCamera.copy(camera.matrixWorld);
+    else this.lastCamera = camera.matrixWorld.clone();
     this.correction.tick(now);
     if (this.request || now < this.nextProbeAt) return;
-    const { camera, canvas } = this.host._runtime;
     let data;
     try {
       if (this.capture) {
@@ -121,6 +134,7 @@ class SceneVps {
     this.anchored = false;
     const player = this.host._mountedScenePreviewPlayer;
     if (player) {
+      this.rebase = true;
       player.root.visible = false;
       if (player.state === "playing") {
         this.resumePlayback = true;
