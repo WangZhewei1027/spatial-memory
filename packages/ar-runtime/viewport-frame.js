@@ -1,3 +1,6 @@
+const TRANSPARENT = new Float32Array(4);
+const EMPTY_PIXEL = new Uint8Array(4);
+
 // The shared renderer has drawn the native camera background but no virtual content yet.
 // Sampling the displayed viewport keeps the camera's crop and rotation identical to its projection.
 export class ViewportFrameReader {
@@ -33,6 +36,15 @@ export class ViewportFrameReader {
       this.allocate(width, height);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.target);
+      // A failed GL command can leave old pixels in place without throwing. Invalidate
+      // both destinations before reuse. Every valid camera pixel has opaque alpha.
+      if (gl.clearBufferfv) gl.clearBufferfv(gl.COLOR, 0, TRANSPARENT);
+      else {
+        // Some native bridges only implement the WebGL 1 clear. Three's reset
+        // after drawing the background also leaves the clear color transparent.
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
       // Bottom row of the readback should be the FIRST (top) row of the uploaded photo.
       gl.blitFramebuffer(0, 0, sourceWidth, sourceHeight, 0, height, width, 0, gl.COLOR_BUFFER_BIT, gl.LINEAR);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.target);
@@ -43,7 +55,10 @@ export class ViewportFrameReader {
             if (!this.pack) throw new Error('GPU readback buffer unavailable');
             gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pack);
             gl.bufferData(gl.PIXEL_PACK_BUFFER, width * height * 4, gl.STREAM_READ);
-          } else gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pack);
+          } else {
+            gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pack);
+            gl.bufferSubData(gl.PIXEL_PACK_BUFFER, 0, EMPTY_PIXEL);
+          }
           gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, 0);
           this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
           if (!this.fence) throw new Error('GPU fence unavailable');

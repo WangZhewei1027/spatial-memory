@@ -109,7 +109,9 @@ async function main() {
     if (locateFailure) return Response.json({detail:locateFailure[1]},{status:locateFailure[0]});
     assert.equal(url.searchParams.get("fx"),"32");
     assert.deepEqual(new Uint8Array(await request.arrayBuffer()),new Uint8Array(4096).fill(11));
-    return Response.json({ok:true,map_id:wrongMap ? f.run : url.pathname.split("/")[2],frame_id:wrongFrame ? "stale-frame" : "phone-1",map_from_camera:pose,private_index:index.href});
+    const extra = url.searchParams.has("refresh")
+      ? {focal_candidate:{scale:0.97,map_from_camera:pose,private_index:index.href}} : {};
+    return Response.json({ok:true,map_id:wrongMap ? f.run : url.pathname.split("/")[2],frame_id:wrongFrame ? "stale-frame" : "phone-1",map_from_camera:pose,private_index:index.href,...extra});
   };
 
   const client = new Client({connectionString:process.env.DATABASE_URL, application_name:"vps-route-test"});
@@ -186,10 +188,11 @@ async function main() {
     await result(frame(ready.id,4095),400);
     await result(frame(ready.id,4096,{width:"4096"}),400);
     assert.equal(localizations.length,0);
-    const response = await result(frame(ready.id),200);
+    const response = await result<Record<string, unknown>>(frame(ready.id),200);
     assert.deepEqual(response,{ok:true,frame_id:"phone-1",version_id:ready.id,map_from_camera:pose});
     assert.deepEqual(localizations,[`/maps/${ready.id}/localize`]);
-    await result(frame(ready.id,4096,{refresh:"1"}),200);
+    const refreshed = await result(frame(ready.id,4096,{refresh:"1"}),200);
+    assert.deepEqual(refreshed,{...response,focal_candidate:{scale:0.97,map_from_camera:pose}});
     assert.deepEqual(refreshes,[null,"true"]);
     // Phones can use an elastic copy. Imports stay on the server, and only the worker gets internal addresses.
     Object.assign(process.env,{VPS_LOCALIZE_URL:"https://vps-elastic.invalid",VPS_LOCALIZE_TOKEN:"elastic-token",OSS_INTERNAL:"true"});

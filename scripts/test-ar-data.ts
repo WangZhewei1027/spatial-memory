@@ -82,6 +82,30 @@ test("a locating request can be cancelled and its answer must belong to the fram
   await assert.rejects(backend.locateSceneVpsFrame(uuid(3), uuid(1), "v2", frame, { fx: 1, fy: 1, cx: 1, cy: 0.5 }, () => {}), /与本次相机帧不符/);
 });
 
+test("optional focal fits cannot override the fixed-intrinsics pose or bypass the frame checks", async () => {
+  const pose = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]];
+  const fitted = [[1, 0, 0, 0.1], pose[1], pose[2]];
+  let candidate: unknown;
+  const fake = fakeHost(options => ({ statusCode: 200, data: {
+    frame_id: new URL(options.url).searchParams.get("frame_id"), version_id: "v1", ok: true,
+    map_from_camera: pose, focal_candidate: candidate,
+  } }));
+  const received: unknown[] = [];
+  const backend = createBackend(fake.host);
+  const query = (version = "v1") => backend.locateSceneVpsFrame(uuid(3), uuid(1), version,
+    { width: 1, height: 1, data: new ArrayBuffer(4) }, { fx: 1, fy: 1, cx: 0.5, cy: 0.5 },
+    () => {}, true, value => received.push(value));
+  for (candidate of [undefined, null, { scale: 1.001 }, { scale: 1.1, map_from_camera: fitted },
+    { scale: NaN, map_from_camera: fitted }, { scale: 0.95, map_from_camera: [[1]] }]) {
+    assert.deepEqual(await query(), pose);
+  }
+  candidate = { scale: 0.95, map_from_camera: fitted, diagnostic: "discard" };
+  await assert.rejects(query("stale"), /与本次相机帧不符/);
+  assert.deepEqual(received, []);
+  assert.deepEqual(await query(), pose);
+  assert.deepEqual(received, [{ scale: 0.95, map_from_camera: fitted }]);
+});
+
 test("an error is reported once per minute, under the player's name, and never throws", () => {
   const posts: { url: string; body: Record<string, unknown> }[] = [], logged: string[] = [];
   const report = createErrorReporter({ client: "mobile-web", baseUrl: () => "https://example.test", post: (url, body) => { posts.push({ url, body }); },

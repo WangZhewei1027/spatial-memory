@@ -8,7 +8,7 @@ AR 视图的逻辑：图像识别、普通素材的排队与放置、特效、�
 | `view/matching/` | 图像识别：候选、参考图、注意力判断、诊断 | `components/xr-start/matching/` |
 | `view/assets/` | 素材队列与各类型的放置 | `components/xr-start/assets/` |
 | `view/effects/`、`view/render-modules/` | 彩带、避让，渲染层的登记 | 同名目录 |
-| `view/scene-preview.js`、`view/scene-vps.js` | 场景预览与场景定位 | 同名文件 |
+| `view/scene-preview.js`、`view/scene-vps.js`、`view/vps-correction.js` | 场景预览、定位、多帧确认与平滑纠偏 | 同名文件 |
 | `activities/` | 弹幕和林路在 AR 里的图层 | `activities/` |
 | `image-matcher/` | 识别的判定规则和模型规格 | `lib/image-matcher/` |
 | `vps-pose.js` | 定位结果到相机姿态的换算 | `utils/vps-pose.js` |

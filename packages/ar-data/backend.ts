@@ -3,6 +3,7 @@
 // activities have their own endpoints; only the final AR display is shared with the viewer.
 import type { ActivityLocation, ActivitySubmission } from "./activities/state";
 import type { ApiResponse, KeyValueStorage, RequestFunction } from "./platform";
+import { isVpsPose, parseFocalCandidate, type FocalCandidate } from "./vps";
 
 /** What a host passes in: where the Web platform is and how this platform sends and stores. */
 export interface BackendHost {
@@ -398,6 +399,7 @@ export function createBackend(host: BackendHost) {
     sceneId: string, organizationId: string, versionId: string,
     frame: VpsFrame, intrinsics: CameraIntrinsics, onTask: (task: { abort(): void }) => void,
     refresh = false,
+    onFocalCandidate?: (candidate: FocalCandidate) => void,
   ) {
     const frameId = "scene-" + Date.now() + "-" + Math.random().toString(36).slice(2, 9);
     const parameters = { scene_id: sceneId, organization_id: organizationId, version_id: versionId,
@@ -419,11 +421,13 @@ export function createBackend(host: BackendHost) {
     }
     const result = response.data;
     if (result?.frame_id !== frameId || result.version_id !== versionId || typeof result.ok !== "boolean"
-      || (result.ok && (!Array.isArray(result.map_from_camera) || result.map_from_camera.length !== 3
-        || !result.map_from_camera.every((row: unknown) => isVector(row, 4))))) {
+      || (result.ok && !isVpsPose(result.map_from_camera))) {
       throw new Error("定位结果与本次相机帧不符，正在重试…");
     }
-    return result.ok ? result.map_from_camera as number[][] : null;
+    if (!result.ok) return null;
+    const candidate = parseFocalCandidate(result.focal_candidate);
+    if (candidate) onFocalCandidate?.(candidate);
+    return result.map_from_camera as number[][];
   }
 
   return { loadScanHistory, saveScanHistory, recordScanHistory, CONFIG, setConfig, fetchPublicScenes, fetchScenes, fetchOrganizations, fetchWorkspaces, fetchTeamWorkspaces, backendRpc, fetchScenePreview, fetchActivities, postMiniapp, miniappMediaUrl, fetchActivityProgress, fetchActivityRecords, submitActivityRecord, fetchAnchorCandidates, fetchAnchorContent, locateSceneVpsFrame };

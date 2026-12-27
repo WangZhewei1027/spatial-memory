@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { isRecord } from "@/lib/content-model/input";
 import { finiteNumber, MiniappError, requireUuid } from "@/lib/miniapp/request";
+import { isVpsPose, parseFocalCandidate } from "@/packages/ar-data/vps";
 import { callVpsWorker } from "./maps.server";
 import { versionObjectUrl } from "./storage.server";
 
@@ -102,11 +103,7 @@ export async function locateScene(request: Request) {
   const base = { ok: result.ok, frame_id: frameId, version_id: row.id };
   if (!result.ok) return base;
   const pose = result.map_from_camera;
-  if (
-    !Array.isArray(pose) ||
-    pose.length !== 3 ||
-    !pose.every((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite))
-  )
-    throw new MiniappError("无效的定位姿态", 502);
-  return { ...base, map_from_camera: pose };
+  if (!isVpsPose(pose)) throw new MiniappError("无效的定位姿态", 502);
+  const candidate = parseFocalCandidate(result.focal_candidate);
+  return { ...base, map_from_camera: pose, ...(candidate && { focal_candidate: candidate }) };
 }

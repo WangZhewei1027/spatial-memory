@@ -1,6 +1,8 @@
 const { locateSceneVpsFrame } = require("#host/backend");
 const { captureQueryCamera, mapFromScene, alignScene } = require("../vps-pose");
 const { ViewportFrameReader } = require("#host/viewport-frame");
+const { VpsCorrection } = require("./vps-correction");
+const MAX_FIX_AGE_MS = 6000;
 
 // Owns one map/version for the lifetime of a QR scene. The ARRuntime tick is
 // after the camera background and before world layers draw any content.
@@ -14,11 +16,14 @@ class SceneVps {
     this.versionId = binding.versionId;
     this.metersPerUnit = binding.calibration.metersPerUnit;
     this.reader = new ViewportFrameReader(host._runtime.gl);
+    this.correction = new VpsCorrection();
     this.nextProbeAt = 0;
   }
 
   tick(now) {
-    if (this.stopped || this.request || now < this.nextProbeAt) return;
+    if (this.stopped) return;
+    this.correction.tick(now);
+    if (this.request || now < this.nextProbeAt) return;
     const { camera, canvas } = this.host._runtime;
     let data;
     try {
@@ -27,15 +32,16 @@ class SceneVps {
       } else {
         // GPU readback can complete on a later frame. Copy the pose and
         // projection before starting it, while they still match these pixels.
-        this.capture = { pose: camera.matrixWorld.toArray(), projection: camera.projectionMatrix.toArray() };
+        this.capture = { pose: camera.matrixWorld.toArray(), projection: camera.projectionMatrix.toArray(), at: now };
         data = this.reader.begin(canvas.width, canvas.height);
       }
       if (!data) return;
       const { width, height } = this.reader;
       const capture = captureQueryCamera(this.capture.pose, this.capture.projection, width, height);
+      const at = this.capture.at;
       this.capture = null;
-      if (!capture) { this.nextProbeAt = now + 1200; return; }
-      void this.query({ width, height, data }, capture);
+      if (!capture) { this.correction.miss(); this.nextProbeAt = now + 1200; return; }
+      void this.query({ width, height, data }, { ...capture, at, width, height });
     } catch (error) {
       this.fail(error.message || "无法读取定位所需的相机帧");
     }
@@ -45,13 +51,26 @@ class SceneVps {
     const request = this.request = {};
     const host = this.host, sentAt = Date.now();
     let interval = 1200;
+    let confirm = false;
     try {
+      let candidate;
       const pose = await locateSceneVpsFrame(host.data.sceneId, host.data.sceneOrganizationId, this.versionId,
-        frame, capture.intrinsics, task => { request.task = task; }, !!this.anchored);
-      if (!this.current(request) || !pose || !host._arReady) return;
-      const rootMatrix = alignScene(this.sceneToMap, this.metersPerUnit, pose, capture.worldFromCamera);
-      if (!rootMatrix) return;
+        frame, capture.intrinsics, task => { request.task = task; }, !!this.anchored, fit => { candidate = fit; });
+      if (!this.current(request)) return;
+      const now = Date.now();
+      if (!pose || !host._arReady || now - capture.at > MAX_FIX_AGE_MS) {
+        this.correction.miss();
+        return;
+      }
+      const align = rows => alignScene(this.sceneToMap, this.metersPerUnit, rows, capture.worldFromCamera);
+      const rootMatrix = align(pose);
+      if (!rootMatrix) { this.correction.miss(); return; }
+      const fitted = candidate && align(candidate.map_from_camera);
       let player = host._mountedScenePreviewPlayer;
+      const decision = this.correction.accept(player?.root, rootMatrix, capture, now,
+        fitted && { scale: candidate.scale, matrix: fitted });
+      confirm = decision === "confirm";
+      if (decision !== "accepted") return;
       if (!player) {
         player = host._scenePreviewPlayer;
         if (!player) return;
@@ -59,7 +78,6 @@ class SceneVps {
         host._scenePreviewPlaced = host._mountScenePlayer(host._scenePreviewAsset, player, rootMatrix);
         if (!host._scenePreviewPlaced) { this.fail("场景放置失败，请重试"); return; }
       } else {
-        rootMatrix.decompose(player.root.position, player.root.quaternion, player.root.scale);
         player.root.visible = true;
         if (this.resumePlayback) player.play();
       }
@@ -68,6 +86,7 @@ class SceneVps {
       if (host._scenePreviewState !== "ready") host._scenePreviewStatus("ready", "");
     } catch (error) {
       if (!this.current(request)) return;
+      this.correction.miss();
       if ([400, 401, 403, 404, 409, 422, 426].includes(error.statusCode)) this.fail(error.message);
       else if (!this.anchored) host._scenePreviewStatus("localizing", error.message || "正在重试定位…");
       if (error.statusCode === 429 || error.statusCode === 503) interval = 2000;
@@ -75,7 +94,8 @@ class SceneVps {
       if (this.request === request) {
         this.request = null;
         // SLAM holds the scene between corrections. A slow answer means a busy server, so ask it less often.
-        if (this.anchored) interval = Math.min(20000, Math.max(4500, 6 * (Date.now() - sentAt)));
+        if (confirm) interval = 600;
+        else if (this.anchored) interval = Math.min(20000, Math.max(4500, 6 * (Date.now() - sentAt)));
         // Phones that scanned together would otherwise keep arriving together.
         this.nextProbeAt = Date.now() + interval * (1 + Math.random() * 0.3);
       }
@@ -114,6 +134,7 @@ class SceneVps {
     clearTimeout(this.gapTimer);
     const task = this.request?.task;
     this.request = this.capture = null;
+    this.correction.reset();
     task?.abort();
     this.reader.cancel();
     this.nextProbeAt = 0;

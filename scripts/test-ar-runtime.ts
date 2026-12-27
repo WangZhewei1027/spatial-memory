@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, type WebGLRenderer } from 'three';
-import { ARRuntime, CameraSessionController, RenderLayers, applyHitMatrix, syncCamera, validMatrix, type CameraFrame, type NativeCameraSession } from '../packages/ar-runtime';
+import { ARRuntime, CameraSessionController, RenderLayers, ViewportFrameReader, applyHitMatrix, syncCamera, validMatrix, type CameraFrame, type NativeCameraSession } from '../packages/ar-runtime';
 
 type Tick = () => void;
 function engine(overrides: Partial<NativeCameraSession> = {}) {
@@ -27,6 +27,72 @@ const renderer = () => ({
   setClearColor() {}, setSize() {}, resetState() {}, clear() {}, clearDepth() {}, render() {}, dispose() {}, getRenderTarget: () => null,
 }) as unknown as WebGLRenderer;
 const lighting = () => ({ apply() {}, renderGlass() {}, dispose() {} }) as never;
+
+// Two one-pixel rows in GL order. A rejected GL command can leave its destination untouched.
+function viewport(asyncRead: boolean) {
+  const screen = new Uint8Array(8), target = new Uint8Array(8);
+  let read: Uint8Array = screen, draw: Uint8Array = screen, pack: Uint8Array | null = null;
+  const gl = {
+    FRAMEBUFFER: 1, READ_FRAMEBUFFER: 2, DRAW_FRAMEBUFFER: 3, FRAMEBUFFER_COMPLETE: 4, ALREADY_SIGNALED: 5,
+    skipBlit: false, skipPack: false, syncReads: 0,
+    frame(top: number) { screen.set([top + 1, 0, 0, 255, top, 0, 0, 255]); },
+    createFramebuffer: () => target, createRenderbuffer: () => ({}),
+    bindRenderbuffer() {}, renderbufferStorage() {}, framebufferRenderbuffer() {}, checkFramebufferStatus: () => 4,
+    bindFramebuffer(mode: number, fb: Uint8Array | null) {
+      if (mode !== this.DRAW_FRAMEBUFFER) read = fb ?? screen;
+      if (mode !== this.READ_FRAMEBUFFER) draw = fb ?? screen;
+    },
+    clearBufferfv: asyncRead ? (_buffer: number, _index: number, rgba: Float32Array) => draw.fill(rgba[3] * 255) : undefined,
+    clearColor(...rgba: number[]) { assert.deepEqual(rgba, [0, 0, 0, 0]); },
+    clear() { draw.fill(0); },
+    blitFramebuffer(...coords: number[]) {
+      assert.deepEqual(coords.slice(0, 8), [0, 0, 1, 2, 0, 2, 1, 0]);
+      if (this.skipBlit) return;
+      draw.set(read.subarray(4)); draw.set(read.subarray(0, 4), 4);
+    },
+    createBuffer: () => new Uint8Array(8),
+    bindBuffer(_mode: number, bytes: Uint8Array | null) { pack = bytes; },
+    bufferData() { pack!.fill(0); },
+    bufferSubData(_mode: number, offset: number, bytes: Uint8Array) { pack!.set(bytes, offset); },
+    readPixels(_x: number, _y: number, _w: number, _h: number, _format: number, _type: number, to: Uint8Array | 0) {
+      if (to === 0) { if (!this.skipPack) pack!.set(read); }
+      else { assert.equal(pack, null); this.syncReads++; to.set(read); }
+    },
+    fenceSync: () => ({}), flush() {}, deleteSync() {}, clientWaitSync: () => 5,
+    getBufferSubData: asyncRead ? (_mode: number, _offset: number, bytes: Uint8Array) => bytes.set(pack!) : undefined,
+    restored() { assert.equal(read, screen); assert.equal(draw, screen); assert.equal(pack, null); },
+  };
+  return { gl, reader: new ViewportFrameReader(gl) };
+}
+
+test('a failed async read recovers the submitted camera frame even after the screen changes', () => {
+  const { reader, gl } = viewport(true);
+  gl.frame(11);
+  assert.equal(reader.begin(1, 2), null);
+  assert.deepEqual([...new Uint8Array(reader.poll()!)], [11, 0, 0, 255, 12, 0, 0, 255]);
+  assert.equal(gl.syncReads, 0);
+  gl.frame(21);
+  gl.skipPack = true;
+  assert.equal(reader.begin(1, 2), null);
+  gl.restored();
+  gl.frame(31);
+  assert.deepEqual([...new Uint8Array(reader.poll()!)], [21, 0, 0, 255, 22, 0, 0, 255]);
+  assert.equal(gl.syncReads, 1);
+  gl.restored();
+});
+
+test('a silent viewport blit failure cannot submit the previous picture with a new pose', () => {
+  for (const asyncRead of [false, true]) {
+    const { reader, gl } = viewport(asyncRead);
+    const read = () => reader.begin(1, 2) ?? reader.poll();
+    gl.frame(11);
+    assert.equal(new Uint8Array(read()!)[0], 11);
+    gl.frame(21);
+    gl.skipBlit = true;
+    assert.throws(read, /无法读取/);
+    gl.restored();
+  }
+});
 
 test('a camera session paces frames, reports state and names its own engine in every message', () => {
   const states: [string, string?][] = [], frames: number[] = [];
