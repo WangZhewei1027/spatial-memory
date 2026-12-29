@@ -108,7 +108,7 @@ Next.js 直接调用微信开放接口和阿里云号码认证服务。函数只
 | 阿里云号码认证服务 | 发送、校验手机号验证码 | Next.js 内的 `lib/auth/sms.ts` 调用 Dypnsapi。使用服务端 RAM 凭据，不额外部署短信进程 | 生产容器到 Dypnsapi 的 TLS 握手成功。账号的短信认证统计查询成功，12 月 14–20 日未返回明细。未发短信或验证收码 |
 | VPS 地图导入 | 校验上传的地图并生成定位索引，也是定位的备用服务 | 独立 Compose 项目 `/opt/spatial-memory-vps`，加入 Web 的内部网络，限 1 核、512 MiB，不开放端口。源码在 `spatial-memory-vps/deploy/vps` | 12 月 23 日导入办公室地图（263 MB、900 张图）成功，用时 29 秒 |
 | VPS 视频建图 | 把上传的现场视频建成定位地图 | FC 3.0 上海函数 `spatial-memory-vps-build`，16 vCPU、32 GiB，每个实例一次建一张，最多 4 个实例，单次最长 90 分钟。由 `spatial-memory-mapping/deploy/vps-build/deploy.sh` 发布 | 公网入口已关闭。12 月 24 日网站新版上线后经内网调用成功，见[视频建图](#视频建图) |
-| VPS 手机定位 | 计算手机在地图中的位置 | FC 3.0 上海函数 `spatial-memory-vps`，2 vCPU、2 GiB、2 个计算线程，每个实例一次算一帧，最多 30 个实例。由 `spatial-memory-vps/deploy/vps/fc/deploy.sh` 发布 | 公网入口已关闭，请求返回 403。12 月 23 日换成 2 核后，从网站容器调用 160 / 160 帧成功，每帧中位数 0.31 秒。错误密钥返回 401 |
+| VPS 手机定位 | 计算手机在地图中的位置 | FC 3.0 上海函数 `spatial-memory-vps`，2 vCPU、2 GiB、2 个计算线程，10 GiB 临时磁盘和 1.2 GB 索引缓存，每个实例一次算一帧，最多 30 个实例。由 `spatial-memory-vps/deploy/vps/fc/deploy.sh` 发布 | 公网入口已关闭，请求返回 403。12 月 23 日换成 2 核后，从网站容器调用 160 / 160 帧成功，每帧中位数 0.31 秒。错误密钥返回 401 |
 | 模型封面渲染 | 把模型画成 512 × 512 PNG | FC 3.0 上海函数 `spatial-memory-model-thumbnail`，2 vCPU、2 GiB，每个实例一次画一张，最多 3 个实例。由 [deploy/model-thumbnail/deploy.sh](../../deploy/model-thumbnail/deploy.sh) 发布 | 12 月 23 日 20:39 网站切换到函数。在生产上传测试模型，9–13 秒后出现封面，此前由服务器渲染时为 29–35 秒。12 个线上模型的渲染结果与原封面几乎逐像素一致。公网入口已关闭，错误密钥返回 401 |
 | Google 认证中转 | Google 令牌交换、刷新与签名公钥获取 | FC 3.0 中国香港 `cn-hongkong` 函数 `spatial-memory-google-oauth-relay`，Node.js 20、128 MiB、0.05 vCPU，按需运行，最多 2 个实例。由 [独立脚本](../../scripts/deploy-google-auth-relay.mjs) 发布，配置见 [中转说明](google-auth-relay.md) | 12 月 23 日复查函数、HTTP 触发器和实例上限。上海应用容器请求 `/jwks`，无密钥返回 401，带密钥返回 200 和两把 RSA 公钥。未执行真实账号授权 |
 | 微信小程序 | 扫码入口、地图内容与 Scene 播放、手机端 AR | 兄弟项目 `spatial-memory-mini-program` 通过微信开发者工具独立编译、上传和发布。通过 `/api/miniapp/*` 访问 Web 后端 | 1.4.0 已于 12 月 23 日上传，需在微信后台设为体验版、提交审核并发布。真机 AR 未验收 |
@@ -148,7 +148,7 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 
 ### 上传大小与超时
 
-[上传策略](../../lib/upload/policy.ts)限制模型原文件最大 5 MiB，图片、匹配图和音频各 32 MiB，视频最大 512 MiB 且不超过 5 分钟。视频按 512 kbps 视频和 32 kbps 音频转码，其他文件存储上限为 5 MiB，匹配图另有 [4 MiB 上限](../../lib/anchor-matching.ts)。空间定位地图的视频最大 2 GB，定位索引最大 250 MB，点云最多 400 万点，CLI 导入的 ZIP 最大 1 GiB，都由浏览器或 CLI 直传 OSS，不受下面的 Caddy 限制。
+[上传策略](../../lib/upload/policy.ts)限制模型原文件最大 5 MiB，图片、匹配图和音频各 32 MiB，视频最大 512 MiB 且不超过 5 分钟。视频按 512 kbps 视频和 32 kbps 音频转码，其他文件存储上限为 5 MiB，匹配图另有 [4 MiB 上限](../../lib/anchor-matching.ts)。空间定位地图的视频最大 2 GB，定位索引最大 600 MB，点云最多 400 万点，CLI 导入的 ZIP 最大 1 GiB，都由浏览器或 CLI 直传 OSS，不受下面的 Caddy 限制。
 
 主、备用 Caddy 配置仅对 `/api/upload` 放宽至 540 MB（十进制），其他请求上限为 35 MB。应用限制 multipart 请求为 513 MiB，上传端点绕过 Next proxy 的请求体复制并流式落盘。路由继续校验会话和团队权限。
 

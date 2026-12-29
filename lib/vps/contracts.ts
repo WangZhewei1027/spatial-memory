@@ -20,8 +20,8 @@ export const VPS_IDENTITY: VpsCalibration = { origin: [0, 0, 0], up: [0, 1, 0], 
 /** Largest video the website accepts, in bytes. */
 export const VPS_VIDEO_BYTES = 2147483647;
 export const VPS_VIDEO_TYPES = [".360", ".mp4", ".mov", ".m4v"] as const;
-/** A map built on one's own computer arrives as its two final files. The localization function keeps an index on a small disk. */
-export const VPS_INDEX_BYTES = 250_000_000;
+/** Decimal MB, shared with the mapping script. The localization function caches whole indexes. */
+export const VPS_INDEX_BYTES = 600_000_000;
 export const VPS_PREVIEW_POINTS = 4_000_000;
 export const VPS_POINTS_BYTES = 1024 + 15 * VPS_PREVIEW_POINTS;
 

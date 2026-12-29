@@ -336,7 +336,8 @@ async function main() {
       const files = (extra = {}) => maps.POST(jsonRequest(path(team),"POST",{kind:"files",name:"Office, built locally",indexSize:sampleIndex().length,pointsSize:samplePoints(4).length,...extra}),context(team));
       as(f.users.viewer); await result(files(),403);
       as(owner);
-      for (const bad of [{indexSize:0},{indexSize:250_000_001},{pointsSize:60_001_025},{calibration},{fileName:"index.bin"}]) await result(files(bad),400);
+      for (const bad of [{indexSize:0},{indexSize:600_000_001},{pointsSize:60_001_025},{calibration},{fileName:"index.bin"}]) await result(files(bad),400);
+      await result(files({indexSize:600_000_000}),201);
       type Upload = {uploadUrl:string;uploadHeaders:Record<string,string>};
       const local = (await result<Data<{id:string;index:Upload;points:Upload}>>(files(),201)).data;
       const folder = signed(local.index.uploadUrl,"index.bin").pathname.slice(1).replace("/index.bin","");

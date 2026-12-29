@@ -17,7 +17,7 @@
 
 相邻仓库 `spatial-memory-mapping` 的 `make_map.command` 在本机把视频建成地图，结果是 `output/index.bin`（手机定位用）和 `output/points.ply`（编辑器里的点云）。视频超出云端工作空间的上限时（见 `spatial-memory-mapping/deploy/vps-build/README.md`）走这条路，也可以一直用它。「添加地图」对话框的第二个页签接受这两个文件，拖入整个 `output` 文件夹也可以，其余文件会被忽略。
 
-1. `POST /api/organizations/{团队}/vps-maps` 提交 `{ kind: "files", name, indexSize, pointsSize }`，得到地图版本 ID 和两组 3 小时有效的签名上传地址（`index`、`points`）。`index.bin` 最大 250 MB，`points.ply` 最多 400 万点。
+1. `POST /api/organizations/{团队}/vps-maps` 提交 `{ kind: "files", name, indexSize, pointsSize }`，得到地图版本 ID 和两组 3 小时有效的签名上传地址（`index`、`points`）。`index.bin` 最大 600 MB，`points.ply` 最多 400 万点。
 2. 浏览器把两个文件直接传到私有桶。对象不可覆盖，长度参与签名。
 3. `POST …/vps-maps/{版本}/complete`：Web 服务端分段读取存储里的两个文件，逐项核对，写入 `points.json`，再把版本标为就绪。这一步不经过导入工作进程，也不启动建图。
 
