@@ -94,6 +94,30 @@ test('a silent viewport blit failure cannot submit the previous picture with a n
   }
 });
 
+test('SLAM requests forced v2 even when the capability check would reject it', () => {
+  const native = engine({ version: undefined });
+  const states: string[] = [];
+  let requested: unknown;
+  const api = {
+    isVKSupport: () => false,
+    createVKSession(config: unknown) {
+      requested = config;
+      return native.session;
+    },
+  };
+  const controller = new CameraSessionController({
+    api, gl: {}, mode: 'slam', size: () => ({ width: 2, height: 2 }),
+    onFrame() {}, onState: state => states.push(state),
+  });
+  controller.start();
+  assert.deepEqual(requested, { version: 'v2', track: { plane: { mode: 1, force: true } }, gl: {} });
+  assert.deepEqual(states, ['starting']);
+  native.session.version = 'v2';
+  native.begin();
+  assert.equal(controller.running, true);
+  controller.stop();
+});
+
 test('a camera session paces frames, reports state and names its own engine in every message', () => {
   const states: [string, string?][] = [], frames: number[] = [];
   let now = 0;

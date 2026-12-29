@@ -27,7 +27,7 @@ export class CameraSessionController {
     const current = () => generation === this.generation;
     try {
       if (typeof this.api?.createVKSession !== 'function') throw new Error(`当前环境没有 ${this.name}，请用支持 AR 的真机`);
-      if (this.api.isVKSupport && !this.api.isVKSupport('v2')) throw new Error(`当前设备不支持 ${this.metricName}，不能进行米制空间追踪`);
+      // A capability probe can reject a working device. Check the actual version after start.
       const session = (this.session = this.api.createVKSession({
         version: 'v2',
         // VisionKit exposes metric SLAM through the v2 plane configuration.

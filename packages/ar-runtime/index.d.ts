@@ -23,7 +23,7 @@ export interface NativeCameraSession {
 }
 /** How a host reaches its AR engine, and what the engine is called in messages. */
 export interface CameraPlatform {
-  api: { createVKSession(config: { version: 'v2'; track: unknown; gl: unknown }): NativeCameraSession | null | undefined; isVKSupport?(version: string): boolean };
+  api: { createVKSession(config: { version: 'v2'; track: unknown; gl: unknown }): NativeCameraSession | null | undefined };
   /** e.g. "VisionKit", "ARKit", "8th Wall". */
   name?: string;
   /** The name of the metric tracking mode when it differs, e.g. "VisionKit v2". */
