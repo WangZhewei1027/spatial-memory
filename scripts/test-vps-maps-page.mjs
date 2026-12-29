@@ -1,5 +1,8 @@
 // Against a local Next server. All team, upload and signed storage traffic is intercepted.
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, truncate, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { chromium } from 'playwright-core';
 
@@ -157,6 +160,24 @@ try {
       await uploadButton.click();
       await dialog.getByRole('tab',{name:txt('Upload a built map','上传建好的地图')}).click();
       assert.equal(await dialog.getByRole('spinbutton').count(),0,'a finished map needs no ceiling height');
+      await dialog.getByText(/index\.bin.*600 MB/).waitFor();
+      // Sparse files exercise the real browser size check without uploading the test payload.
+      const directory = await mkdtemp(join(tmpdir(), 'vps-index-'));
+      try {
+        const index = join(directory, 'index.bin'), choose = dialog.locator('input[type=file]');
+        await writeFile(index, '');
+        await choose.setInputFiles(index);
+        await dialog.getByRole('alert').getByText(/index\.bin.*(empty|空文件)/).waitFor();
+        await truncate(index, 600_000_001);
+        await choose.setInputFiles(index);
+        await dialog.getByRole('alert').getByText(/index\.bin.*600 MB/).waitFor();
+        await truncate(index, 600_000_000);
+        await choose.setInputFiles(index);
+        await dialog.getByText('600 MB', {exact:true}).waitFor();
+        await dialog.getByRole('alert').waitFor({state:'hidden'});
+      } finally {
+        await rm(directory, { recursive:true, force:true });
+      }
       const send = dialog.getByRole('button',{name:txt('Upload','上传'),exact:true});
       await send.click();
       const twoFiles = txt('Choose the two files written by the mapping script: index.bin and points.ply.','请选择建图脚本生成的 index.bin 和 points.ply 两个文件。');

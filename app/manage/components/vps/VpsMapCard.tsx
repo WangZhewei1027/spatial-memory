@@ -65,7 +65,7 @@ export function VpsJobRow({ map, upload, now, canWrite, onRebuild, onCancel, onH
         <StateBadge state={map.state} />
       </div>
       <Text as="p" variant="bodyXs" tone="subdued" truncate title={map.sourceName ?? undefined}>
-        {[map.sourceName, format.size(map.sourceBytes), format.dateTime(map.createdAt)].filter(Boolean).join(" · ")}
+        {[map.sourceName, format.size(map.sourceBytes, map.source === "files" ? 1000 : 1024), format.dateTime(map.createdAt)].filter(Boolean).join(" · ")}
       </Text>
       {map.state === "uploading" && (upload ? (
         upload.error ? (

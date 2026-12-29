@@ -66,7 +66,8 @@ export function VpsUploadDialog({ onUpload, onUploadFiles, children }: {
       const next: Built = {};
       for (const [key, fileName, most] of BUILT) {
         const found = dropped.find((item) => item.name.toLowerCase() === fileName);
-        if (found && (!found.size || found.size > most)) return setError(t("vpsMaps.files.tooLarge", { file: fileName, size: format.size(most) }));
+        if (found && !found.size) return setError(t("vpsMaps.files.empty", { file: fileName }));
+        if (found && found.size > most) return setError(t("vpsMaps.files.tooLarge", { file: fileName, size: format.size(most, 1000) }));
         if (found) next[key] = found;
       }
       const first = next.index ?? next.points;
@@ -124,12 +125,12 @@ export function VpsUploadDialog({ onUpload, onUploadFiles, children }: {
                     <span key={key} className="flex min-w-0 items-center gap-2">
                       {built[key] ? <CircleCheck className="size-4 shrink-0 text-success" aria-hidden /> : <CircleDashed className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
                       <Text as="span" variant="bodySm" fontWeight="semibold" className="font-mono">{fileName}</Text>
-                      <Text as="span" variant="bodyXs" tone="subdued" truncate className="min-w-0">{built[key] ? format.size(built[key].size) : t("vpsMaps.files.missing")}</Text>
+                      <Text as="span" variant="bodyXs" tone="subdued" truncate className="min-w-0">{built[key] ? format.size(built[key].size, 1000) : t("vpsMaps.files.missing")}</Text>
                     </span>
                   ))}
                   <Text as="span" variant="bodyXs" tone="subdued">{t("vpsMaps.files.choose")}</Text>
                 </div>
-                <Text id={`${id}-built-hint`} as="p" variant="bodyXs" tone="subdued">{t("vpsMaps.files.hint")}</Text>
+                <Text id={`${id}-built-hint`} as="p" variant="bodyXs" tone="subdued">{t("vpsMaps.files.hint", { limit: format.size(VPS_INDEX_BYTES, 1000) })}</Text>
               </div>
             )}
             {mode === "video" && <div className="grid min-w-0 gap-2">

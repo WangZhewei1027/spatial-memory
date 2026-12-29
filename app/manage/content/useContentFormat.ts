@@ -18,11 +18,11 @@ export function useContentFormat() {
     return {
       date: (iso: string) => safe(date, iso),
       dateTime: (iso: string) => safe(dateTime, iso),
-      size: (bytes: number) => {
-        if (bytes < 1024) return `${bytes} B`;
-        if (bytes < 1024 ** 2) return `${number.format(bytes / 1024)} KB`;
-        if (bytes < 1024 ** 3) return `${number.format(bytes / 1024 ** 2)} MB`;
-        return `${number.format(bytes / 1024 ** 3)} GB`;
+      size: (bytes: number, base: 1000 | 1024 = 1024) => {
+        if (bytes < base) return `${bytes} B`;
+        if (bytes < base ** 2) return `${number.format(bytes / base)} KB`;
+        if (bytes < base ** 3) return `${number.format(bytes / base ** 2)} MB`;
+        return `${number.format(bytes / base ** 3)} GB`;
       },
     };
   }, [locale]);
