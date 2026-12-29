@@ -465,7 +465,10 @@ module.exports = {
       this._matchLog('内容就绪', { anchorId: candidate.id, prefetched: !!prefetched, assets: assets.length, elapsedMs: Date.now() - matchedAt });
       this._pendingMatchPlacement = { epoch, matchedAt, candidate, assets };
       this._setMatchPhase(PHASES.TRACKING);
-      if (!this._arReady) this._recognitionStatus(`已识别：${candidate.name || '目标'} · 请缓慢左右移动手机，建立空间定位`);
+      if (!this._arReady) {
+        const hint = this._runtime?.session?.trackingHint || '请缓慢左右移动手机，建立空间定位';
+        this._recognitionStatus(`已识别：${candidate.name || '目标'} · ${hint}`);
+      }
       this._finishMatchPlacement();
     } catch (error) {
       if (!this._recognitionCurrent(epoch)) return;

@@ -249,7 +249,7 @@ const methods = {
       this.setData({
         renderStatus:
           state === "running"
-            ? "请缓慢左右移动手机，建立空间定位…"
+            ? message || "请缓慢左右移动手机，建立空间定位…"
             : "正在启动 AR 相机…",
       });
     if (this._sceneVps && (state === "tracking" || state === "trackingrestored")) {

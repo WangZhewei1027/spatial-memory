@@ -37,6 +37,12 @@ new ARRuntime(canvas, {
 `platform.createRenderer` and `platform.createBackground` replace the WebGL check, the
 renderer and the camera picture; tests use them to run without a GPU.
 
+The controller requests forced v2 first. A host can provide `camera.shouldRetryV1`
+to accept an SDK downgrade or retry once with v1 on a compatibility error. The
+old session is released before retrying. V1 uses a single center hit to establish
+the reference plane, and its distances are relative. Consumers that save metric
+positions must require v2. Sessions with `planeHitTest` always require v2.
+
 ## Rules for this package
 
 The rules of [Scene player](../scene-player/README.md) apply: ES modules, no platform

@@ -125,7 +125,7 @@ export class ARRuntime {
     if (this.tracking === valid) return;
     this.tracking = valid;
     this.onState(valid ? (this.ready ? "trackingrestored" : "trackingready") : "tracking",
-      valid ? "空间追踪已就绪" : "请缓慢左右移动手机，建立空间定位…");
+      valid ? "空间追踪已就绪" : this.session.trackingHint || "请缓慢左右移动手机，建立空间定位…");
   }
   frame(frame, { now, acquireMs }) {
     const start = Date.now();

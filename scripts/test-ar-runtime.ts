@@ -118,6 +118,59 @@ test('SLAM requests forced v2 even when the capability check would reject it', (
   controller.stop();
 });
 
+test('a v2 rejection releases the camera before a single v1 retry and ignores late callbacks', () => {
+  const first = engine(), second = engine({ version: 'v1' });
+  const states: string[] = [], attempts: unknown[] = [];
+  const controller = new CameraSessionController({
+    api: { createVKSession(config) {
+      attempts.push({ version: config.version, track: config.track, released: [...first.log] });
+      return config.version === 'v2' ? first.session : second.session;
+    } },
+    gl: {}, mode: 'slam', shouldRetryV1: error => error === 'unsupported',
+    size: () => ({ width: 2, height: 2 }), onFrame() {}, onState: state => states.push(state),
+  });
+  controller.start();
+  first.begin('unsupported');
+  first.begin();
+  assert.equal(controller.running, false);
+  second.begin();
+  first.begin('unsupported');
+  assert.equal(controller.version, 'v1');
+  assert.equal(controller.running, true);
+  assert.equal(states.includes('error'), false);
+  assert.deepEqual(attempts, [
+    { version: 'v2', track: { plane: { mode: 1, force: true } }, released: [] },
+    { version: 'v1', track: { plane: { mode: 1 } }, released: ['stop', 'destroy'] },
+  ]);
+  controller.stop();
+  assert.deepEqual(second.log, ['stop', 'destroy']);
+});
+
+test('a native downgrade keeps camera frames flowing but waits for a single plane before placement', () => {
+  let now = 0, hits = 0, frames = 0;
+  const native = engine({ version: 'v1', hitTest(x, y) {
+    assert.deepEqual([x, y], [.5, .5]);
+    return ++hits === 1 ? [] : [{ transform: new Object3D().matrix.toArray() }];
+  } });
+  const controller = new CameraSessionController({
+    api: native.api, gl: {}, mode: 'slam', shouldRetryV1: () => true, now: () => now,
+    size: () => ({ width: 2, height: 2 }), onFrame() { frames++; }, onState() {},
+  });
+  controller.start(); native.begin(); native.tick();
+  assert.equal(controller.isTracking(), false);
+  assert.match(controller.trackingHint!, /地面/);
+  native.session.state = 3;
+  now = 300; native.tick();
+  assert.equal(controller.isTracking(), false, 'a hit alone cannot replace tracking');
+  native.session.state = 1;
+  now = 600; native.tick();
+  assert.equal(controller.isTracking(), true);
+  assert.equal(frames, 3);
+  assert.equal(hits, 2, 'the reference plane remains fixed');
+  assert.deepEqual(native.log, [], 'the SDK already chose v1');
+  controller.stop();
+});
+
 test('a camera session paces frames, reports state and names its own engine in every message', () => {
   const states: [string, string?][] = [], frames: number[] = [];
   let now = 0;

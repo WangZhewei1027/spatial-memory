@@ -30,6 +30,8 @@ module.exports = {
       const { statusCode, data } = await fetchScenePreview(asset.id, this.data.sceneOrganizationId, true);
       if (request !== this._scenePreviewRequest || !this._isAssetPlacementCurrent(asset)) return;
       if (statusCode !== 200) throw new Error(data?.error || "场景加载失败");
+      if (data.vps != null && this._runtime?.session?.version === "v1")
+        throw new Error("此场景需要真实距离才能对齐空间地图，当前设备的兼容模式无法定位");
       player = await this._loadScenePlayer(asset, data);
       if (request !== this._scenePreviewRequest || !this._isAssetPlacementCurrent(asset)) { player?.dispose(); return; }
       if (!player) { this._scenePreviewStatus("empty", "场景中还没有内容，请在管理端添加并保存"); return; }
@@ -42,7 +44,7 @@ module.exports = {
         this._scenePreviewStatus("localizing", "请环顾场地，正在匹配空间地图…");
         return;
       }
-      this._scenePreviewStatus("tracking", "请缓慢左右移动手机，等待空间定位就绪…");
+      this._scenePreviewStatus("tracking", this._runtime?.session?.trackingHint || "请缓慢左右移动手机，等待空间定位就绪…");
     } catch (error) {
       player?.dispose();
       if (request === this._scenePreviewRequest && this._isAssetPlacementCurrent(asset))
@@ -62,7 +64,7 @@ module.exports = {
     if (this._sceneVps || !this._scenePreviewMode || !this._arReady || this._retrievalPaused || this._disposed || this._scenePreviewPlaced || !this._scenePreviewPlayer) return false;
     // Reject a click against an old camera pose after tracking has stopped.
     if (this._scenePreviewFrameAt === null || now - this._scenePreviewFrameAt > MAX_FRAME_GAP_MS) {
-      this._scenePreviewStatus("tracking", "请缓慢左右移动手机，等待空间定位恢复…");
+      this._scenePreviewStatus("tracking", this._runtime?.session?.trackingHint || "请缓慢左右移动手机，等待空间定位恢复…");
       return false;
     }
     const player = this._scenePreviewPlayer;

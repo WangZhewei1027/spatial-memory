@@ -11,30 +11,45 @@ export class CameraSessionController {
     api, gl, size, onFrame, onState, onAnchors,
     now = Date.now, maxFps = 30, mode = 'plane', planeHitTest = false,
     // What the user is told the engine is called, e.g. "VisionKit", "ARKit", "8th Wall".
-    name = 'AR', metricName = name,
+    name = 'AR', metricName = name, shouldRetryV1,
     describeStartError = error => `${error?.errMsg || error?.message || `${name} 启动失败`}`,
   }) {
-    Object.assign(this, { api, gl, size, onFrame, onState, onAnchors, now, mode, planeHitTest, name, metricName, describeStartError });
+    Object.assign(this, { api, gl, size, onFrame, onState, onAnchors, now, mode, planeHitTest, name, metricName, shouldRetryV1, describeStartError });
     // Bound camera rendering work independently of native recognition events.
     this.frameIntervalMs = maxFps > 0 ? 1000 / maxFps : 0;
     this.generation = 0;
     this.running = false;
+    this.version = null;
   }
   start() {
+    this.startSession('v2');
+  }
+  startSession(version) {
+    // Release the previous camera and invalidate its callbacks before a retry.
     this.stop();
     this.anchorEvents = {};
+    this.requestedVersion = version;
     const generation = this.generation;
     const current = () => generation === this.generation;
+    const allowV1 = this.mode === 'slam' && !this.planeHitTest && !!this.shouldRetryV1;
+    const retry = error => {
+      if (!allowV1 || version !== 'v2' || (error != null && !this.shouldRetryV1(error))) return false;
+      this.startSession('v1');
+      return true;
+    };
     try {
-      if (typeof this.api?.createVKSession !== 'function') throw new Error(`当前环境没有 ${this.name}，请用支持 AR 的真机`);
+      if (typeof this.api?.createVKSession !== 'function') throw new Error(`当前环境没有 ${this.name}，请使用支持 AR 的客户端和设备`);
       // A capability probe can reject a working device. Check the actual version after start.
       const session = (this.session = this.api.createVKSession({
-        version: 'v2',
+        version,
         // VisionKit exposes metric SLAM through the v2 plane configuration.
-        track: { plane: { mode: 1, ...(this.mode === 'slam' ? { force: true } : {}) } },
+        track: { plane: { mode: 1, ...(this.mode === 'slam' && version === 'v2' ? { force: true } : {}) } },
         gl: this.gl,
       }));
-      if (!session) throw new Error(`${this.name} 未返回会话`);
+      if (!session) {
+        if (!retry()) this.fail(new Error(`${this.name} ${version} 未返回会话`));
+        return;
+      }
       this.listeners = (this.mode === 'slam' ? [] : ['addAnchors', 'updateAnchors', 'removeAnchors']).map(name => {
         const handler = anchors => {
           if (!current()) return;
@@ -45,28 +60,35 @@ export class CameraSessionController {
         return [name, handler];
       });
       this.onState('starting');
+      if (!current()) return;
       this.timer = setTimeout(() => {
         if (current()) this.fail(new Error(`${this.name} 启动超过 15 秒，请检查相机权限并重试`));
       }, 15000);
       session.start(error => {
-        if (!current()) return;
+        if (!current() || this.running) return;
         clearTimeout(this.timer);
         if (error) {
-          this.fail(new Error(this.describeStartError(error)));
+          if (!retry(error)) this.fail(new Error(this.describeStartError(error, version)));
           return;
         }
-        // Metric SLAM needs v2; the lab plane mode tolerates a v1 fallback.
-        if (this.mode === 'slam' && session.version !== 'v2') {
+        // Older SDKs may omit the version. Never infer metric tracking from the request.
+        if (session.version == null && retry()) return;
+        this.version = session.version ?? (version === 'v1' ? 'v1' : null);
+        const singlePlane = allowV1 && this.version === 'v1';
+        if (this.mode === 'slam' && this.version !== 'v2' && !singlePlane) {
           this.fail(new Error(`当前设备未启用 ${this.metricName}，无法将内容固定在真实空间中`));
           return;
         }
-        if (this.planeHitTest && typeof session.hitTest !== 'function') {
-          this.fail(new Error(`当前设备无法检测 AR 平面，请使用支持 ${this.metricName} 的真机`));
+        if ((this.planeHitTest || singlePlane) && typeof session.hitTest !== 'function') {
+          this.fail(new Error(`当前设备无法检测 AR 平面，请使用支持 ${singlePlane ? this.name : this.metricName} 的真机`));
           return;
         }
         this.running = true;
+        this.waitingForPlane = singlePlane;
+        let nextPlaneCheck = 0;
         this.lastFrameAt = null;
-        this.onState('running');
+        this.onState('running', this.trackingHint);
+        if (!current()) return;
         const tick = () => {
           if (!current() || !this.running) return;
           this.raf = null;
@@ -79,6 +101,12 @@ export class CameraSessionController {
               const { width, height } = this.size();
               const start = this.now();
               const frame = session.getVKFrame(width, height);
+              // V1 creates its single reference plane on the first successful hit.
+              // Do not wait for a pose to do this, or reset the plane on later frames.
+              if (frame && this.waitingForPlane && now >= nextPlaneCheck) {
+                nextPlaneCheck = now + 200;
+                if (session.hitTest(0.5, 0.5)?.length) this.waitingForPlane = false;
+              }
               // Process native textures immediately; never retain a camera frame across ticks.
               this.onFrame(frame, { now, acquireMs: this.now() - start });
             }
@@ -91,7 +119,9 @@ export class CameraSessionController {
         this.raf = session.requestAnimationFrame(tick);
       });
     } catch (error) {
-      this.fail(error);
+      if (!current()) return;
+      if (!this.running && retry(error)) return;
+      this.fail(error instanceof Error ? error : new Error(this.describeStartError(error, version)));
     }
   }
   fail(error) {
@@ -99,11 +129,14 @@ export class CameraSessionController {
     this.onState('error', error.message || String(error));
   }
   isTracking() {
-    return this.running && this.session?.state === 1;
+    return this.running && !this.waitingForPlane && this.session?.state === 1;
+  }
+  get trackingHint() {
+    return this.version === 'v1' ? '兼容模式下距离为估算值，请将镜头斜向下对准有纹理的地面' : undefined;
   }
   getDiagnostics() {
     return { running: this.running, mode: this.mode, sessionGeneration: this.generation,
-      actualVersion: this.session?.version ?? null, state: this.session?.state ?? null,
+      requestedVersion: this.requestedVersion, actualVersion: this.session?.version ?? null, state: this.session?.state ?? null,
       anchorEvents: { ...this.anchorEvents } };
   }
   hitTest(x = 0.5, y = 0.5) {
@@ -113,6 +146,7 @@ export class CameraSessionController {
   stop() {
     this.generation++;
     this.running = false;
+    this.version = null;
     clearTimeout(this.timer);
     const session = this.session;
     this.session = null;

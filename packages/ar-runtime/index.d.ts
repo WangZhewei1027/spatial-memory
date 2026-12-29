@@ -23,12 +23,14 @@ export interface NativeCameraSession {
 }
 /** How a host reaches its AR engine, and what the engine is called in messages. */
 export interface CameraPlatform {
-  api: { createVKSession(config: { version: 'v2'; track: unknown; gl: unknown }): NativeCameraSession | null | undefined };
+  api: { createVKSession(config: { version: 'v2' | 'v1'; track: unknown; gl: unknown }): NativeCameraSession | null | undefined };
   /** e.g. "VisionKit", "ARKit", "8th Wall". */
   name?: string;
   /** The name of the metric tracking mode when it differs, e.g. "VisionKit v2". */
   metricName?: string;
-  describeStartError?(error: unknown): string;
+  /** Opt into single-plane tracking. Return true for native v2 compatibility errors only. */
+  shouldRetryV1?(error: unknown): boolean;
+  describeStartError?(error: unknown, version: 'v2' | 'v1'): string;
 }
 export type CameraState = 'starting' | 'running' | 'error';
 export interface CameraSessionOptions extends CameraPlatform {
@@ -45,6 +47,8 @@ export interface CameraSessionOptions extends CameraPlatform {
 export class CameraSessionController {
   constructor(options: CameraSessionOptions);
   readonly mode: string;
+  readonly version: string | null;
+  readonly trackingHint?: string;
   readonly running: boolean;
   start(): void;
   stop(): void;
