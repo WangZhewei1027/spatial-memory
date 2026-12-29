@@ -77,7 +77,7 @@ async function main() {
   const prepares: string[] = [], localizations: string[] = [];
   const refreshes: (string | null)[] = [];
   let prepareStatus = 200, wrongFrame = false, wrongMap = false, locateFailure: [number, string] | null = null;
-  const builds: {id:string;attempt:string;source:{url:string;name:string};settings:object;put:Record<string,string>}[] = [];
+  const builds: {id:string;attempt:string;source:{url:string;name:string;bytes:number};settings:object;put:Record<string,string>}[] = [];
   let buildStatus = 202;
   globalThis.fetch = async (input, init) => {
     const request = new Request(input,init), url = new URL(request.url);
@@ -230,7 +230,7 @@ async function main() {
     const bytesOf = (key: string) => { const value = stored.get(key); return value instanceof Uint8Array ? value : Buffer.from(JSON.stringify(value)); };
     const head = mock.method(OSS.prototype,"head", async (key: string) => {
       if (!stored.has(key)) throw missing();
-      return {res:{headers:{"content-length":String(bytesOf(key).length)}}};
+      return {res:{headers:{"content-length":String(typeof stored.get(key) === "number" ? stored.get(key) : bytesOf(key).length)}}};
     });
     const get = mock.method(OSS.prototype,"get", async (key: string, options?: {headers?: {Range?: string}}) => {
       if (!stored.has(key)) throw missing();
@@ -246,16 +246,18 @@ async function main() {
       const change = (id: string, body: object) => version.PATCH(jsonRequest(path(team)+"/"+id,"PATCH",body),versionContext(team,id));
       as(f.users.viewer); await result(video(),403);
       as(owner);
-      for (const bad of [{fileName:"notes.txt"},{size:2147483648},{ceilingHeight:280},{calibration}]) await result(video(bad),400);
+      for (const bad of [{fileName:"notes.txt"},{size:20_000_000_001},{ceilingHeight:280},{calibration}]) await result(video(bad),400);
       const sent = (await result<Data<{id:string;uploadUrl:string;uploadHeaders:Record<string,string>}>>(video(),201)).data;
       const object = signed(sent.uploadUrl,"source.360").pathname.slice(1), prefix = object.replace("/source.360","");
       assert.equal(sent.uploadHeaders["Content-Type"],"application/octet-stream");
-      assert.equal(new URL(sent.uploadUrl).searchParams.get("x-oss-expires"),"10800","a large video needs time to upload");
+      assert.equal(new URL(sent.uploadUrl).searchParams.get("x-oss-expires"),"43200","a large video needs time to upload");
       let item = (await library()).find(map => map.id === sent.id)!;
       assert.deepEqual([item.state,item.source,item.sourceName,item.build,item.pointCount],["uploading","video","GS010210.360",null,null]);
       assert.equal((await result<Data<VpsMapSummary[]>>(list(team),200)).data.some(map => map.id === sent.id),false,"scenes can only choose finished maps");
       assert.match((await result<{error:string}>(start(sent.id),400)).error,/还没有上传完成/);
-      stored.set(object,true);
+      stored.set(object,281911515);
+      await result(start(sent.id),400);
+      stored.set(object,281911516);
       as(f.users.viewer); await result(start(sent.id),403);
       as(f.users.foreign); await result(start(sent.id,foreign),404);
       as(owner);
@@ -269,7 +271,7 @@ async function main() {
       assert.equal(signed(job.source.url,"source.360",true).pathname,"/"+object);
       for (const [name,file] of Object.entries({status:"status.json",index:"index.bin",points:"points.ply",manifest:"points.json",preview:"preview.jpg"}))
         assert.equal(signed(job.put[name],file,true).pathname,"/"+prefix+"/"+file);
-      assert.equal(new URL(job.put.index).searchParams.get("x-oss-expires"),"43200","the last file is written hours later");
+      assert.equal(new URL(job.put.index).searchParams.get("x-oss-expires"),"64800","the last file is written hours later");
       await result(start(sent.id),200);
       assert.equal(builds.length,1,"asking again while the job is alive starts nothing");
 
@@ -336,8 +338,8 @@ async function main() {
       const files = (extra = {}) => maps.POST(jsonRequest(path(team),"POST",{kind:"files",name:"Office, built locally",indexSize:sampleIndex().length,pointsSize:samplePoints(4).length,...extra}),context(team));
       as(f.users.viewer); await result(files(),403);
       as(owner);
-      for (const bad of [{indexSize:0},{indexSize:600_000_001},{pointsSize:60_001_025},{calibration},{fileName:"index.bin"}]) await result(files(bad),400);
-      await result(files({indexSize:600_000_000}),201);
+      for (const bad of [{indexSize:0},{indexSize:1_500_000_001},{pointsSize:60_001_025},{calibration},{fileName:"index.bin"}]) await result(files(bad),400);
+      await result(files({indexSize:1_500_000_000}),201);
       type Upload = {uploadUrl:string;uploadHeaders:Record<string,string>};
       const local = (await result<Data<{id:string;index:Upload;points:Upload}>>(files(),201)).data;
       const folder = signed(local.index.uploadUrl,"index.bin").pathname.slice(1).replace("/index.bin","");
@@ -376,6 +378,40 @@ async function main() {
       const unbuilt = (await result<Data<{id:string}>>(video(),201)).data;
       assert.match((await result<{error:string}>(finish(unbuilt.id),400)).error,/建图服务/,"a video becomes a map only through the build");
       console.log("PASS finished map files are checked in storage before they become a map");
+
+      const size = 20_000_000_000;
+      const init = mock.method(OSS.prototype,"initMultipartUpload",async () => ({uploadId:"server-upload-123"}));
+      const complete = mock.method(OSS.prototype,"completeMultipartUpload",async (key:string, uploadId:string, parts:{number:number;etag:string}[], options:{headers:Record<string,string>}) => {
+        assert.equal(uploadId,"server-upload-123");
+        assert.equal(options.headers["x-oss-forbid-overwrite"],"true");
+        assert.equal(parts.length,299);
+        assert.deepEqual(parts.at(-1),{number:299,etag:"a".repeat(32)});
+        stored.set(key,size);
+        return {};
+      });
+      try {
+        const big = (await result<Data<{id:string;partBytes:number;parts:string[]}>>(video({size}),201)).data;
+        assert.equal((await record(big.id)).sourceBytes,size);
+        assert.equal(big.partBytes,64*1024**2);
+        assert.equal(big.parts.length,299);
+        for (const [i,part] of big.parts.entries()) {
+          const url = signed(part,"source.360");
+          assert.equal(url.searchParams.get("partNumber"),String(i+1));
+          assert.equal(url.searchParams.get("uploadId"),"server-upload-123");
+          assert.ok(url.searchParams.get("x-oss-additional-headers")?.includes("content-length"));
+        }
+        const finishVideo = (etags:string[]) => build.POST(jsonRequest(path(team)+"/"+big.id+"/build","POST",{etags}),versionContext(team,big.id));
+        const tags = big.parts.map(()=>"a".repeat(32));
+        await result(finishVideo(tags.slice(1)),400);
+        await result(finishVideo([...tags.slice(1),"<invalid>"]),400);
+        as(f.users.viewer); await result(finishVideo(tags),403); as(owner);
+        assert.equal(complete.mock.callCount(),0);
+        await result(finishVideo(tags),200);
+        await result(start(big.id),200);
+        assert.equal(complete.mock.callCount(),1);
+        assert.equal(builds.at(-1)?.source.bytes,size);
+        console.log("PASS 20 GB video: signed parts, strict receipts, checked size and one build");
+      } finally { init.mock.restore(); complete.mock.restore(); }
     } finally { head.mock.restore(); get.mock.restore(); put.mock.restore(); }
   } finally {
     acl.mock.restore();

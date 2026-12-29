@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { VpsMapRecord } from "@/lib/vps/contracts";
 import { subscribeContentChanges } from "../../lib/content-events";
-import { putFile, vpsApi } from "../../lib/vps-api";
+import { putFile, putVideo, vpsApi } from "../../lib/vps-api";
 
 export interface VpsUploadState {
   percent: number;
@@ -32,6 +32,7 @@ export function useVpsMapLibrary(organizationId: string) {
   const [hidden, setHidden] = useState<string[]>([]);
   const [now, setNow] = useState(0);
   const latest = useRef(0);
+  const receipts = useRef(new Map<string, string[]>());
   const sending = useRef(new Map<string, () => void>());
 
   const reload = useCallback(async () => {
@@ -87,14 +88,16 @@ export function useVpsMapLibrary(organizationId: string) {
     const target = await vpsApi.startVideo(organizationId, { name, size: file.size, fileName: file.name, ...(ceilingHeight === null ? {} : { ceilingHeight }) });
     const set = (state: VpsUploadState) => setUploads((all) => ({ ...all, [target.id]: state }));
     set({ percent: 0, error: null });
-    const transfer = putFile(target, file, (share) => set({ percent: Math.min(99, Math.floor(share * 100)), error: null }));
+    const transfer = putVideo(target, file, (share) => set({ percent: Math.min(99, Math.floor(share * 100)), error: null }));
     sending.current.set(target.id, transfer.stop);
     void transfer.done.then(async (status) => {
       sending.current.delete(target.id);
       if (status === "stopped") return;
       if (status < 200 || status >= 300) return set({ percent: 0, error: status ? t("vpsMaps.form.uploadFailed", { status }) : t("vpsMaps.form.networkFailed") });
       try {
-        await vpsApi.build(organizationId, target.id);
+        if (transfer.etags) receipts.current.set(target.id, transfer.etags);
+        await vpsApi.build(organizationId, target.id, transfer.etags);
+        receipts.current.delete(target.id);
         setUploads(({ [target.id]: _, ...rest }) => rest);
       } catch (cause) {
         set({ percent: 100, error: messageOf(cause) });
@@ -146,7 +149,8 @@ export function useVpsMapLibrary(organizationId: string) {
 
   /** Start the build again: after a failure, or when the job stopped reporting. */
   const rebuild = useCallback(async (id: string) => {
-    await vpsApi.build(organizationId, id);
+    await vpsApi.build(organizationId, id, receipts.current.get(id));
+    receipts.current.delete(id);
     setUploads(({ [id]: _, ...rest }) => rest);
     await reload();
   }, [organizationId, reload]);

@@ -9,6 +9,8 @@ export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S, I | undefined, U>
   : ColumnType<T, T | undefined, T>;
 
+export type Int8 = ColumnType<string, bigint | number | string, bigint | number | string>;
+
 export type Json = JsonValue;
 
 export type JsonArray = JsonValue[];
@@ -447,10 +449,11 @@ export interface VpsMapVersion {
   point_count: number | null;
   ready_at: Timestamp | null;
   revision: number;
-  source_bytes: number;
+  source_bytes: Int8;
   source_kind: Generated<string>;
   source_name: string | null;
   storage_prefix: string;
+  video_upload_id: string | null;
 }
 
 export interface Workspace {

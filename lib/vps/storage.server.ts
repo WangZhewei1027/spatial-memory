@@ -1,6 +1,6 @@
 import "server-only";
 import OSS from "ali-oss";
-import { ContentError } from "@/lib/content-model/errors";
+import { ContentError, invalid } from "@/lib/content-model/errors";
 
 /** This bucket is never served through the public media URL builder. */
 function privateStore(internal = false) {
@@ -13,12 +13,51 @@ function privateStore(internal = false) {
   return new OSS({ bucket, region, internal, secure: true, accessKeyId, accessKeySecret, timeout: 15000 });
 }
 
-export async function signSourceUpload(prefix: string, size: number, file = "source.zip", type = "application/zip", seconds = 1800) {
+async function checkedStore() {
   const store = privateStore();
   const { acl } = await store.getBucketACL(process.env.VPS_OSS_BUCKET!).catch(() => {
     throw new ContentError("INTERNAL", "无法读取 VPS 存储桶权限，请检查私有桶和 RAM 配置", undefined, 503);
   });
   if (acl !== "private") throw new ContentError("INTERNAL", "VPS 地图存储桶必须为私有", undefined, 503);
+  return store;
+}
+
+// Use the existing upload protocol for small files. Larger videos go to one private OSS
+// object in signed 64 MiB parts. Only the server may finalize the object.
+const PART_BYTES = 64 * 1024 * 1024;
+export async function signVideoUpload(prefix: string, size: number, file: VpsObject, seconds: number) {
+  const type = "application/octet-stream";
+  if (size <= 512 * 1024 * 1024) return { uploadId: null, target: await signSourceUpload(prefix, size, file, type, seconds) };
+  const store = await checkedStore();
+  const key = prefix + "/" + file;
+  const { uploadId } = await store.initMultipartUpload(key, { headers: { "Content-Type": type } });
+  const parts = await Promise.all(Array.from({ length: Math.ceil(size / PART_BYTES) }, (_, i) => {
+    const length = Math.min(PART_BYTES, size - i * PART_BYTES);
+    return store.signatureUrlV4("PUT", seconds, {
+      headers: { "Content-Type": type, "Content-Length": String(length) },
+      queries: { partNumber: String(i + 1), uploadId },
+    }, key, ["content-length"]);
+  }));
+  return { uploadId, target: { parts, partBytes: PART_BYTES } };
+}
+
+export async function completeVideoUpload(prefix: string, file: VpsObject, size: number, uploadId: string, tags: unknown) {
+  if (!Array.isArray(tags) || tags.length !== Math.ceil(size / PART_BYTES)
+    || !tags.every(tag => typeof tag === "string" && /^[0-9a-f]{32}$/i.test(tag)))
+    throw invalid("视频分片不完整，请重新上传");
+  const store = privateStore(process.env.OSS_INTERNAL === "true");
+  try {
+    await store.completeMultipartUpload(prefix + "/" + file, uploadId,
+      tags.map((etag, index) => ({ number: index + 1, etag })),
+      { headers: { "x-oss-forbid-overwrite": "true" }, timeout: 60_000 });
+  } catch {
+    // Another request may have just completed the same upload.
+    if (await versionObjectSize(prefix, file) !== size) throw unreadable();
+  }
+}
+
+export async function signSourceUpload(prefix: string, size: number, file = "source.zip", type = "application/zip", seconds = 1800) {
+  const store = await checkedStore();
   const uploadHeaders = { "Content-Type": type, "x-oss-forbid-overwrite": "true" };
   // Fetch sets Content-Length from the File. Sign it without asking the browser to set a forbidden header.
   const uploadUrl = await store.signatureUrlV4(

@@ -41,6 +41,8 @@ try {
   for (const [width, language, viewer] of [[1440, 'zh', false], [390, 'en', false], [1440, 'en', true]]) {
     const context = await browser.newContext({viewport:{width, height:width < 500 ? 760 : 900}, colorScheme:width < 500 ? 'dark' : 'light'});
     const txt = (en, zh) => language === 'zh' ? zh : en;
+    const tags = [1,2,3].map(n => String(n).repeat(32));
+    let attempts = 0;
     let maps = fixtures(), lists = 0, puts = 0, started = null, built = 0, completed = 0, patches = [], conflict = false, stored = identity;
     await context.addCookies([{name:'better-auth.session_token',value:'fixture',url:origin},{name:'language',value:language,url:origin}]);
     await context.route('**/api/**', async route => {
@@ -50,6 +52,13 @@ try {
       if (path === '/api/auth/role') return route.fulfill({json:{role:'user'}});
       if (path === '/api/organizations') data = [{id:org,name:'Team',role:viewer?'viewer':'owner',allowed_file_types:['model']}];
       if (path === '/api/preview.png') return route.fulfill({contentType:'image/png',body:png});
+      if (path.startsWith('/api/part/')) {
+        const part = Number(path.split('/').at(-1));
+        assert.equal(req.method(), 'PUT');
+        assert.equal(req.postDataBuffer().length, [900,900,248][part]);
+        if (part === 1 && attempts++ === 0) return route.fulfill({status:503,body:''});
+        return route.fulfill({status:200,headers:{ETag:'"'+tags[part]+'"'},body:''});
+      }
       if (path === '/api/signed-put') {
         puts++; assert.equal(req.method(),'PUT'); assert.equal(req.headers()['x-oss-forbid-overwrite'],'true'); assert.equal(req.headers()['content-type'],'application/octet-stream');
         return route.fulfill({status:200,body:''});
@@ -65,11 +74,16 @@ try {
             data = {id:'ggg',index:upload,points:upload};
           } else {
             maps = [record('ccc',started.name,'uploading',{sourceName:started.fileName,sourceBytes:started.size,createdAt:ago(0)}),...maps];
-            data = {id:'ccc',...upload};
+            data = width < 500 ? {id:'ccc',partBytes:900,parts:tags.map((_,i)=>origin+'/api/part/'+i)} : {id:'ccc',...upload};
           }
         } else { assert.equal(url.searchParams.get('view'),'library'); lists++; data = maps; }
       }
       if (path === base+'/ccc/build') {
+        if (width < 500) {
+          assert.deepEqual(req.postDataJSON(), {etags:tags});
+          assert.equal(attempts, 2, 'only the failed part was retried');
+          puts++;
+        }
         built++; assert.equal(puts,1,'the build starts after the video has arrived');
         maps = maps.map(map => map.id === 'ccc' ? {...map,state:'building',build:status('running',{step:1,stage:'starting',progress:0,startedAt:null,updatedAt:null})} : map);
         data = maps[0];
@@ -127,7 +141,7 @@ try {
       const dialog = page.getByRole('dialog');
       const submit = dialog.getByRole('button',{name:txt('Upload and build','上传并生成')});
       await submit.click();
-      await dialog.getByRole('alert').getByText(txt('Choose one .360, MP4 or MOV video up to 2 GB.','请选择一个 .360、MP4 或 MOV 视频，最大 2 GB。')).waitFor();
+      await dialog.getByRole('alert').getByText(txt('Choose one .360, MP4 or MOV video up to 20 GB.','请选择一个 .360、MP4 或 MOV 视频，最大 20 GB。')).waitFor();
       await dialog.locator('input[type=file]').setInputFiles({name:'notes.txt',mimeType:'text/plain',buffer:Buffer.from('x')});
       assert.equal(await dialog.getByText('notes.txt').count(),0);
       await dialog.locator('input[type=file]').setInputFiles({name:'Hall walk.MP4',mimeType:'video/mp4',buffer:Buffer.alloc(2048,1)});
@@ -160,7 +174,7 @@ try {
       await uploadButton.click();
       await dialog.getByRole('tab',{name:txt('Upload a built map','上传建好的地图')}).click();
       assert.equal(await dialog.getByRole('spinbutton').count(),0,'a finished map needs no ceiling height');
-      await dialog.getByText(/index\.bin.*600 MB/).waitFor();
+      await dialog.getByText(/index\.bin.*1\.5 GB/).waitFor();
       // Sparse files exercise the real browser size check without uploading the test payload.
       const directory = await mkdtemp(join(tmpdir(), 'vps-index-'));
       try {
@@ -174,10 +188,10 @@ try {
         };
         await selectIndex(0);
         await dialog.getByRole('alert').getByText(/index\.bin.*(empty|空文件)/).waitFor();
-        await selectIndex(600_000_001);
-        await dialog.getByRole('alert').getByText(/index\.bin.*600 MB/).waitFor();
-        await selectIndex(600_000_000);
-        await dialog.getByText('600 MB', {exact:true}).waitFor();
+        await selectIndex(1_500_000_001);
+        await dialog.getByRole('alert').getByText(/index\.bin.*1\.5 GB/).waitFor();
+        await selectIndex(1_500_000_000);
+        await dialog.getByText('1.5 GB', {exact:true}).waitFor();
         await dialog.getByRole('alert').waitFor({state:'hidden'});
       } finally {
         await rm(directory, { recursive:true, force:true });
@@ -273,6 +287,9 @@ try {
       // p_scene = s·R·(p − o) puts the map's origin at x = 1.5: R·o = −1.5/s along x, and x reads the map's z.
       near(turned.origin[2],-1.5/size,1e-3); near(turned.origin[0],0); near(turned.origin[1],0);
       assert.equal(await heading.inputValue(),'90.0'); assert.equal(await x.inputValue(),'1.500');
+      // On narrow screens hovering the save toast pauses its timer over the toolbar.
+      await page.mouse.move(1, 500);
+      await page.locator('[data-sonner-toast][data-type="success"]').first().waitFor({state:'hidden'});
       // Resizing by hand: dragging up enlarges the map evenly around the origin, by the same share for the same distance.
       await x.fill('0'); await x.press('Enter');
       await toolbar.getByRole('button',{name:txt('Show whole map','看全图')}).click();

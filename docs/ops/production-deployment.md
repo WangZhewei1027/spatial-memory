@@ -107,8 +107,8 @@ Next.js 直接调用微信开放接口和阿里云号码认证服务。函数只
 | 微信开放接口 | 获取 access token、生成合集和 Scene 的小程序码 | Next.js 服务端调用微信 API。生成图片按 `release/trial/develop` 分开缓存在 OSS，access token 缓存在应用进程内 | 生产容器已配应用凭据，到微信的 TLS 握手成功。OSS 有 12 月 18 日的缓存记录，未刷新令牌或生成新码 |
 | 阿里云号码认证服务 | 发送、校验手机号验证码 | Next.js 内的 `lib/auth/sms.ts` 调用 Dypnsapi。使用服务端 RAM 凭据，不额外部署短信进程 | 生产容器到 Dypnsapi 的 TLS 握手成功。账号的短信认证统计查询成功，12 月 14–20 日未返回明细。未发短信或验证收码 |
 | VPS 地图导入 | 校验上传的地图并生成定位索引，也是定位的备用服务 | 独立 Compose 项目 `/opt/spatial-memory-vps`，加入 Web 的内部网络，限 1 核、512 MiB，不开放端口。源码在 `spatial-memory-vps/deploy/vps` | 12 月 23 日导入办公室地图（263 MB、900 张图）成功，用时 29 秒 |
-| VPS 视频建图 | 把上传的现场视频建成定位地图 | FC 3.0 上海函数 `spatial-memory-vps-build`，16 vCPU、32 GiB，每个实例一次建一张，最多 4 个实例，单次最长 90 分钟。由 `spatial-memory-mapping/deploy/vps-build/deploy.sh` 发布 | 公网入口已关闭。12 月 24 日网站新版上线后经内网调用成功，见[视频建图](#视频建图) |
-| VPS 手机定位 | 计算手机在地图中的位置 | FC 3.0 上海函数 `spatial-memory-vps`，2 vCPU、2 GiB、2 个计算线程，10 GiB 临时磁盘和 1.2 GB 索引缓存，每个实例一次算一帧，最多 30 个实例。由 `spatial-memory-vps/deploy/vps/fc/deploy.sh` 发布 | 公网入口已关闭，请求返回 403。12 月 23 日换成 2 核后，从网站容器调用 160 / 160 帧成功，每帧中位数 0.31 秒。错误密钥返回 401 |
+| VPS 视频建图 | 把上传的现场视频建成定位地图 | FC 3.0 上海函数 `spatial-memory-vps-build`，16 vCPU、32 GiB，每个实例一次建一张，最多 4 个实例，单次最长 12 小时。由 `spatial-memory-mapping/deploy/vps-build/deploy.sh` 发布 | 公网入口已关闭。12 月 24 日网站新版上线后经内网调用成功，见[视频建图](#视频建图) |
+| VPS 手机定位 | 计算手机在地图中的位置 | FC 3.0 上海函数 `spatial-memory-vps`，2 vCPU、2 GiB、2 个计算线程，10 GiB 临时磁盘和 3 GB 索引缓存，每个实例一次算一帧，最多 30 个实例。由 `spatial-memory-vps/deploy/vps/fc/deploy.sh` 发布 | 公网入口已关闭，请求返回 403。12 月 23 日换成 2 核后，从网站容器调用 160 / 160 帧成功，每帧中位数 0.31 秒。错误密钥返回 401 |
 | 模型封面渲染 | 把模型画成 512 × 512 PNG | FC 3.0 上海函数 `spatial-memory-model-thumbnail`，2 vCPU、2 GiB，每个实例一次画一张，最多 3 个实例。由 [deploy/model-thumbnail/deploy.sh](../../deploy/model-thumbnail/deploy.sh) 发布 | 12 月 23 日 20:39 网站切换到函数。在生产上传测试模型，9–13 秒后出现封面，此前由服务器渲染时为 29–35 秒。12 个线上模型的渲染结果与原封面几乎逐像素一致。公网入口已关闭，错误密钥返回 401 |
 | Google 认证中转 | Google 令牌交换、刷新与签名公钥获取 | FC 3.0 中国香港 `cn-hongkong` 函数 `spatial-memory-google-oauth-relay`，Node.js 20、128 MiB、0.05 vCPU，按需运行，最多 2 个实例。由 [独立脚本](../../scripts/deploy-google-auth-relay.mjs) 发布，配置见 [中转说明](google-auth-relay.md) | 12 月 23 日复查函数、HTTP 触发器和实例上限。上海应用容器请求 `/jwks`，无密钥返回 401，带密钥返回 200 和两把 RSA 公钥。未执行真实账号授权 |
 | 微信小程序 | 扫码入口、地图内容与 Scene 播放、手机端 AR | 兄弟项目 `spatial-memory-mini-program` 通过微信开发者工具独立编译、上传和发布。通过 `/api/miniapp/*` 访问 Web 后端 | 1.4.0 已于 12 月 23 日上传，需在微信后台设为体验版、提交审核并发布。真机 AR 未验收 |
@@ -148,7 +148,7 @@ SMTP 邮件发送是可选功能，核对时未配置 `SMTP_HOST` / `SMTP_FROM`�
 
 ### 上传大小与超时
 
-[上传策略](../../lib/upload/policy.ts)限制模型原文件最大 5 MiB，图片、匹配图和音频各 32 MiB，视频最大 512 MiB 且不超过 5 分钟。视频按 512 kbps 视频和 32 kbps 音频转码，其他文件存储上限为 5 MiB，匹配图另有 [4 MiB 上限](../../lib/anchor-matching.ts)。空间定位地图的视频最大 2 GB，定位索引最大 600 MB，点云最多 400 万点，CLI 导入的 ZIP 最大 1 GiB，都由浏览器或 CLI 直传 OSS，不受下面的 Caddy 限制。
+[上传策略](../../lib/upload/policy.ts)限制模型原文件最大 5 MiB，图片、匹配图和音频各 32 MiB，视频最大 512 MiB 且不超过 5 分钟。视频按 512 kbps 视频和 32 kbps 音频转码，其他文件存储上限为 5 MiB，匹配图另有 [4 MiB 上限](../../lib/anchor-matching.ts)。空间定位地图的视频最大 20 GB，定位索引最大 1.5 GB，点云最多 400 万点，CLI 导入的 ZIP 最大 1 GiB，都由浏览器或 CLI 直传 OSS，不受下面的 Caddy 限制。
 
 主、备用 Caddy 配置仅对 `/api/upload` 放宽至 540 MB（十进制），其他请求上限为 35 MB。应用限制 multipart 请求为 513 MiB，上传端点绕过 Next proxy 的请求体复制并流式落盘。路由继续校验会话和团队权限。
 
@@ -209,8 +209,8 @@ Google 的 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` 保存于服务器 `/opt/
 | 函数 | `spatial-memory-vps` | `spatial-memory-vps-build` | `spatial-memory-model-thumbnail` | `spatial-memory-google-oauth-relay` |
 | 地域 | 上海 `cn-shanghai` | 上海 `cn-shanghai` | 上海 `cn-shanghai` | 中国香港 `cn-hongkong` |
 | 运行环境 | `custom.debian12`，代码包自带 Python 3.13 | `custom.debian12`，代码包自带 Python 3.13、FFmpeg 和 OpenMVS | `custom.debian12`，代码包自带 Node.js 22 和 Chromium | Node.js 20 |
-| 单实例规格 | 2 vCPU、2 GiB、2 个计算线程，一次处理一帧 | 16 vCPU、32 GiB，其中 19 GiB 用作内存里的工作空间，一次建一张地图 | 2 vCPU、2 GiB，一次画一张 | 0.05 vCPU、128 MiB |
-| 超时与实例上限 | 30 秒，30 个 | 90 分钟，4 个，异步任务不自动重试 | 120 秒，3 个 | 15 秒，2 个 |
+| 单实例规格 | 2 vCPU、2 GiB、2 个计算线程，一次处理一帧 | 16 vCPU、32 GiB，专用内网 NAS，单任务预估工作空间上限 300 GB，一次建一张地图 | 2 vCPU、2 GiB，一次画一张 | 0.05 vCPU、128 MiB |
+| 超时与实例上限 | 30 秒，30 个 | 12 小时，4 个，异步任务不自动重试 | 120 秒，3 个 | 15 秒，2 个 |
 | HTTP 触发器 | `http`，公网入口已关闭，只接受上海内网请求 | `http`，公网入口已关闭，只接受上海内网请求 | `http`，公网入口已关闭，只接受上海内网请求 | `authenticated-http`，公网 HTTPS |
 | 网站 `.env` 配置 | `VPS_LOCALIZE_URL`、`VPS_LOCALIZE_TOKEN` | `VPS_BUILD_URL`、`VPS_BUILD_TOKEN` | `MODEL_THUMBNAIL_URL`、`MODEL_THUMBNAIL_TOKEN` | `GOOGLE_RELAY_URL`、`GOOGLE_RELAY_SECRET` |
 | 函数中对应的密钥 | `VPS_WORKER_TOKEN`，值与 `VPS_LOCALIZE_TOKEN` 相同 | `VPS_BUILD_TOKEN` | `MODEL_THUMBNAIL_TOKEN` | `GOOGLE_RELAY_SECRET`，另存 Google client ID 和 secret |
@@ -245,7 +245,7 @@ VPS_BUCKET=<地图桶> CODE_BUCKET=spatial-memory-backups bash deploy/vps/fc/dep
 
 ### 视频建图
 
-函数只通过限时签名地址读写地图桶，不持有数据库或 OSS 凭据，也不回调网站。用户传完视频后，网站向函数的内网地址发一次 `POST /build`，带 `X-Fc-Invocation-Type: Async`，函数计算立即应答，任务在后台运行。之后网站从地图桶读 `status.json` 显示进度。视频的时长上限、工作空间和实测结果见 `spatial-memory-mapping/deploy/vps-build/README.md`。
+建图函数在专用 VPC 的 NAS 挂载点 `/mnt/vps-build` 隔离每个任务的原片和工作文件，结束后清理。视频上传签名有效期 12 小时，建图读写签名有效期 18 小时。函数只通过限时签名地址读写地图桶，不持有数据库或 OSS 凭据，也不回调网站。用户传完视频后，网站向函数的内网地址发一次 `POST /build`，带 `X-Fc-Invocation-Type: Async`，函数计算立即应答，任务在后台运行。之后网站从地图桶读 `status.json` 显示进度。视频的时长上限、工作空间和实测结果见 `spatial-memory-mapping/deploy/vps-build/README.md`。
 
 在 `spatial-memory-mapping` 仓库运行以下命令，只更新代码并保留现有设置。需要 Docker，并且 `spatial-memory-vps` 仓库要在它旁边：打包时取那里的 `deploy/vps/map_index.py`。首次创建另需 `VPS_BUILD_TOKEN_FILE`，指向至少 32 个字符的私有密钥文件。更新前先确认「定位地图」页没有正在生成的地图。
 

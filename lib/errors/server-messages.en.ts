@@ -289,6 +289,8 @@ export const SERVER_MESSAGES_EN: Record<string, string> = {
   "请上传 GoPro MAX 的 .360 文件，或 MP4、MOV 视频": "Upload a GoPro MAX .360 file, or an MP4 or MOV video",
   "尚未配置 VPS 建图服务": "Map building isn’t set up on this server",
   "这张地图不是由视频生成的": "This map was not built from a video",
+  "视频大小不匹配，请重新上传": "The uploaded video has the wrong size. Upload it again",
+  "视频分片不完整，请重新上传": "Some video parts are missing or invalid. Upload the video again",
   "视频还没有上传完成，请重新上传": "The video hasn’t finished uploading. Upload it again",
   "文件还没有上传完成，请重新上传": "The files haven’t finished uploading. Upload them again",
   "视频地图由建图服务生成，不能这样完成": "A map from a video is built by the build service and can’t be completed this way",

@@ -14,10 +14,10 @@ test("a genuine index passes and reports what it holds", async () => {
   assert.deepEqual(await checkIndexFile(bytes.length, reader(bytes)), { imageCount: 3, pointCount: 5 });
 });
 
-test("a large local index fits the 600 MB limit and is checked in bounded reads", async () => {
-  assert.equal(VPS_INDEX_BYTES, 600_000_000);
-  // Simulate a 594 MB index without allocating its descriptors. All extra observations reference point zero.
-  const count = 4_500_000;
+test("a large local index fits the 1.5 GB limit and is checked in bounded reads", async () => {
+  assert.equal(VPS_INDEX_BYTES, 1_500_000_000);
+  // Simulate a 1.49 GB index without allocating its descriptors. All extra observations reference point zero.
+  const count = 11_300_000;
   let size = 0, pointsStart = 0;
   const prefix = index(({ arrays, info, view }) => {
     pointsStart = arrays.points.offset;
@@ -28,13 +28,13 @@ test("a large local index fits the 600 MB limit and is checked in bounded reads"
     info.size = size;
     view.setBigInt64(arrays.starts.offset + 24, BigInt(count), true);
   });
-  assert.ok(size > 590_000_000 && size <= VPS_INDEX_BYTES);
+  assert.ok(size > 1_490_000_000 && size <= VPS_INDEX_BYTES);
   const checked = await checkIndexFile(size, async (start, end) => {
     assert.ok(end - start <= (4 << 20));
     return start >= pointsStart ? new Uint8Array(end - start) : prefix.subarray(start, end);
   });
   assert.deepEqual(checked, { imageCount: 3, pointCount: 5 });
-  await refused(checkIndexFile(600_000_001, async () => assert.fail("oversize index was read")), "index.bin");
+  await refused(checkIndexFile(1_500_000_001, async () => assert.fail("oversize index was read")), "index.bin");
 });
 
 test("an index that points outside itself or outside the map is refused", async () => {

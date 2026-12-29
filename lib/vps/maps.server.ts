@@ -28,7 +28,7 @@ import {
 } from "./contracts";
 import { checkIndexFile, checkPointsFile } from "./map-files";
 import {
-  readVersionJson, readVersionRange, signSourceUpload, versionObjectExists, versionObjectSize, versionObjectUrl, writeVersionJson, type VpsObject,
+  completeVideoUpload, readVersionJson, readVersionRange, signSourceUpload, signVideoUpload, versionObjectSize, versionObjectUrl, writeVersionJson, type VpsObject,
 } from "./storage.server";
 
 type MapRow = Selectable<VpsMapVersion>;
@@ -36,8 +36,8 @@ type MapRow = Selectable<VpsMapVersion>;
 const SILENT_MS = 3 * 60_000;
 const START_MS = 6 * 60_000;
 /** A long video takes hours, and the last address is used at the very end. */
-const BUILD_URL_SECONDS = 12 * 3600;
-const UPLOAD_URL_SECONDS = 3 * 3600;
+const BUILD_URL_SECONDS = 18 * 3600;
+const UPLOAD_URL_SECONDS = 12 * 3600;
 
 function videoType(fileName: string) {
   return /\.(360|mp4|mov|m4v)$/i.exec(fileName)?.[0].toLowerCase() as ".360" | ".mp4" | ".mov" | ".m4v" | undefined;
@@ -91,7 +91,7 @@ async function startVideoUpload(actor: Actor, org: string, body: JsonRecord) {
   const id = randomUUID();
   const prefix = `vps/${org}/${mapId}/${id}`;
   await requireOrgWrite(db, actor, org);
-  const upload = await signSourceUpload(prefix, size, videoObject({ source_name: fileName }), "application/octet-stream", UPLOAD_URL_SECONDS);
+  const { uploadId, target } = await signVideoUpload(prefix, size, videoObject({ source_name: fileName }), UPLOAD_URL_SECONDS);
   await contentTransaction(async (trx) => {
     await lockOrgForWrite(trx, org);
     await requireOrgWrite(trx, actor, org);
@@ -106,6 +106,7 @@ async function startVideoUpload(actor: Actor, org: string, body: JsonRecord) {
         storage_prefix: prefix,
         source_bytes: size,
         source_kind: "video",
+        video_upload_id: uploadId,
         source_name: fileName,
         build_settings: ceiling === null ? null : JSON.stringify({ "align.ceiling_height": ceiling }),
         // The build aligns the map itself: meters, Y up, floor at zero.
@@ -113,7 +114,7 @@ async function startVideoUpload(actor: Actor, org: string, body: JsonRecord) {
       })
       .execute();
   });
-  return { id, ...upload };
+  return { id, ...target };
 }
 
 /** A map built with the script on one's own computer: the two finished files, already in meters with the floor at zero. */
@@ -329,7 +330,7 @@ async function mapRecord(row: MapRow, sceneCount: number, live: VpsBuildStatus |
     state,
     source: row.source_kind === "video" ? "video" : row.source_kind === "files" ? "files" : "colmap-zip",
     sourceName: row.source_name,
-    sourceBytes: row.source_bytes,
+    sourceBytes: Number(row.source_bytes),
     createdAt: new Date(row.created_at).toISOString(),
     readyAt: row.ready_at ? new Date(row.ready_at).toISOString() : null,
     calibration,
@@ -400,7 +401,7 @@ export async function listMapLibrary(actor: Actor, org: string): Promise<VpsMapR
         eb.and([
           eb("source_kind", "in", ["video", "files"]),
           // An upload that never finished cannot be continued once its page is gone.
-          eb("created_at", ">", eb.case().when("build_started_at", "is", null).then(sql<Date>`now() - interval '3 hours'`).else(sql<Date>`now() - interval '7 days'`).end()),
+          eb("created_at", ">", eb.case().when("build_started_at", "is", null).then(sql<Date>`now() - interval '12 hours'`).else(sql<Date>`now() - interval '7 days'`).end()),
         ]),
       ]),
     )
@@ -423,7 +424,7 @@ export async function getMapRecord(actor: Actor, org: string, id: string): Promi
 }
 
 /** Hand an uploaded video to the build function. Asking again while a job is alive starts nothing. */
-export async function startMapBuild(actor: Actor, org: string, id: string): Promise<VpsMapRecord> {
+export async function startMapBuild(actor: Actor, org: string, id: string, body: JsonRecord = {}): Promise<VpsMapRecord> {
   await requireOrgWrite(db, actor, org);
   const { row, live } = await followBuild(await findMap(org, id));
   if (row.source_kind !== "video") throw invalid("这张地图不是由视频生成的");
@@ -432,7 +433,15 @@ export async function startMapBuild(actor: Actor, org: string, id: string): Prom
   if (current.state === "ready" || (current.state === "building" && !current.build?.stalled)) return current;
   const prefix = row.storage_prefix;
   const source = videoObject(row);
-  if (!(await versionObjectExists(prefix, source))) throw invalid("视频还没有上传完成，请重新上传");
+  rejectUnknown(body, ["etags"]);
+  const bytes = Number(row.source_bytes);
+  let uploaded = await versionObjectSize(prefix, source);
+  if (uploaded === null && row.video_upload_id && body.etags !== undefined) {
+    await completeVideoUpload(prefix, source, bytes, row.video_upload_id, body.etags);
+    uploaded = await versionObjectSize(prefix, source);
+  }
+  if (uploaded === null) throw invalid("视频还没有上传完成，请重新上传");
+  if (uploaded !== bytes) throw invalid("视频大小不匹配，请重新上传");
   const [sourceUrl, status, index, points, manifest, preview] = await Promise.all([
     versionObjectUrl(prefix, source, false, BUILD_URL_SECONDS),
     versionObjectUrl(prefix, "status.json", true, BUILD_URL_SECONDS),
@@ -468,7 +477,7 @@ export async function startMapBuild(actor: Actor, org: string, id: string): Prom
         body: JSON.stringify({
           id,
           attempt: attemptOf(claimed.build_started_at),
-          source: { url: sourceUrl, name: source, bytes: row.source_bytes },
+          source: { url: sourceUrl, name: source, bytes: Number(row.source_bytes) },
           settings: isRecord(row.build_settings) ? row.build_settings : {},
           put: { status, index, points, manifest, preview },
         }),

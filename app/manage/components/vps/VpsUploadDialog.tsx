@@ -143,7 +143,7 @@ export function VpsUploadDialog({ onUpload, onUploadFiles, children }: {
                 </span>
                 <span className="min-w-0 flex-1">
                   <Text as="span" variant="bodySm" fontWeight="semibold" className="block truncate" title={file?.name}>{file?.name ?? t("vpsMaps.form.choose")}</Text>
-                  <Text as="span" variant="bodyXs" tone="subdued" className="block">{file ? `${format.size(file.size)} · ${t("vpsMaps.form.replace")}` : t("vpsMaps.form.formats")}</Text>
+                  <Text as="span" variant="bodyXs" tone="subdued" className="block">{file ? `${format.size(file.size, 1000)} · ${t("vpsMaps.form.replace")}` : t("vpsMaps.form.formats")}</Text>
                 </span>
               </div>
               {file && <Text id={`${id}-formats`} as="p" variant="bodyXs" tone="subdued">{t("vpsMaps.form.formats")}</Text>}
