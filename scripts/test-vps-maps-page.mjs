@@ -166,13 +166,17 @@ try {
       try {
         const index = join(directory, 'index.bin'), choose = dialog.locator('input[type=file]');
         await writeFile(index, '');
-        await choose.setInputFiles(index);
+        const selectIndex = async bytes => {
+          // Dropzone clears the value before opening the picker. Direct setInputFiles bypasses that click.
+          await choose.evaluate(input => { input.value = ''; });
+          await truncate(index, bytes);
+          await choose.setInputFiles(index);
+        };
+        await selectIndex(0);
         await dialog.getByRole('alert').getByText(/index\.bin.*(empty|空文件)/).waitFor();
-        await truncate(index, 600_000_001);
-        await choose.setInputFiles(index);
+        await selectIndex(600_000_001);
         await dialog.getByRole('alert').getByText(/index\.bin.*600 MB/).waitFor();
-        await truncate(index, 600_000_000);
-        await choose.setInputFiles(index);
+        await selectIndex(600_000_000);
         await dialog.getByText('600 MB', {exact:true}).waitFor();
         await dialog.getByRole('alert').waitFor({state:'hidden'});
       } finally {
