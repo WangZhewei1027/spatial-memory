@@ -6,7 +6,7 @@
 
 接受 GoPro MAX 的 `.360` 原始文件，以及手机或全景相机导出的 MP4、MOV、M4V，单个文件最大 20 GB。上传时可以填房间层高：手机视频没有运动传感器数据，层高用来确定真实大小；`.360` 文件自带传感器数据，可以不填。
 
-1. `POST /api/organizations/{团队}/vps-maps` 提交 `{ kind: "video", name, size, fileName, ceilingHeight? }`，得到地图版本 ID、12 小时有效的签名上传地址和必须携带的请求头。浏览器把视频直接传到私有桶。超过 512 MiB 的视频返回 `parts` 和 `partBytes`，按顺序对应每个 64 MiB 分片的签名 PUT 地址，末片按实际长度签名。浏览器同时上传最多三片，失败的分片最多重试两次。桶的 CORS 必须向站点公开 `ETag`。
+1. `POST /api/organizations/{团队}/vps-maps` 提交 `{ kind: "video", name, size, fileName, ceilingHeight? }`，得到地图版本 ID、12 小时有效的签名上传地址和必须携带的请求头。浏览器把视频直接传到私有桶。超过 512 MiB 的视频返回 `parts` 和 `partBytes`，按顺序对应每个 64 MiB 分片的签名 PUT 地址，末片按实际长度签名。浏览器同时上传最多三片，失败的分片最多重试两次。桶的 CORS 必须向站点公开 `ETag`。私有桶通过 `vps-incomplete-parts-7d` 规则清理 `vps/` 前缀下发起 7 天后仍未完成的分片上传，保留已合并的文件。
 2. `POST …/vps-maps/{版本}/build` 大视频需提交按分片顺序排列的 `{ etags: [...] }`。服务器使用该版本保存的上传 ID 合并原片，核对总字节数。确认视频已到达，再把任务交给建图函数：视频的签名读取地址，以及 `status.json`、`index.bin`、`points.ply`、`points.json`、`preview.jpg` 的签名写入地址，有效期 12 小时。请求带 `X-Fc-Invocation-Type: Async`，函数计算立即应答，任务在后台运行。同一版本在任务存活期间重复请求不会再启动。
 3. 建图函数运行相邻仓库的 `spatial-memory-mapping/mapping/cloud.py`：下载视频、抽帧、遮挡路人、COLMAP 稀疏重建、OpenMVS 稠密点云、自动对齐、写出索引和点云、用未参与建图的画面自测定位。它每 15 秒把进度写到 `status.json`，结束时写入结果或失败原因。函数只访问 `VPS_OSS_HOSTS` 列出的存储主机，不回调 Web。
 4. `GET …/vps-maps?view=library` 和 `GET …/vps-maps/{版本}` 由 Web 服务端读取 `status.json`。状态为 `ready` 时记下点数和图像数并把版本标为就绪，为 `failed` 时记下失败原因。页面在有任务进行时每 5 秒查询一次，关掉页面不影响生成。超过 3 分钟没有新进度的任务显示为可能中断，可以重新生成。每次启动带一个 `attempt` 编号，旧任务留下的报告不会被当成新任务的进度。

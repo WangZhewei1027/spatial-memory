@@ -255,6 +255,13 @@ async function main() {
       assert.deepEqual([item.state,item.source,item.sourceName,item.build,item.pointCount],["uploading","video","GS010210.360",null,null]);
       assert.equal((await result<Data<VpsMapSummary[]>>(list(team),200)).data.some(map => map.id === sent.id),false,"scenes can only choose finished maps");
       assert.match((await result<{error:string}>(start(sent.id),400)).error,/还没有上传完成/);
+      // Next wraps an empty POST in a body stream, unlike new Request(..., {method:"POST"}).
+      for (const headers of [new Headers(), new Headers({"Content-Type":"application/json","Content-Length":"0"})]) {
+        const empty = new Request(new URL(path(team)+"/"+sent.id+"/build","https://web.invalid"), {method:"POST",headers,body:new Uint8Array()});
+        assert.ok(empty.body);
+        const reply = await result<{error:string}>(build.POST(empty,versionContext(team,sent.id)),400);
+        assert.match(reply.error,/还没有上传完成/);
+      }
       stored.set(object,281911515);
       await result(start(sent.id),400);
       stored.set(object,281911516);
